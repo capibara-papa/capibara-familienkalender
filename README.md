@@ -38,6 +38,9 @@ Browser. **Keine Cloud. Kein Abo. Keine Werbung.** Alles läuft auf einem kleine
 Das Herzstück ist die **Wochenansicht an der Wand**: eine Spalte pro Person. Gemeinsame Termine, Ferien und Feiertage
 stehen direkt bei jedem mit drin – wer mag, schaltet dafür eine eigene Spalte „Familie“ dazu. Ein Blick reicht, und man weiß, wer heute zum Training muss und wer den Turnbeutel vergessen wird.
 
+<p align="center"><img src="github_bilder/woche_gesamt.jpg" width="900" alt="Der ganze Wandbildschirm: Wochenansicht mit vier Spalten, Countdowns und Kacheln unten"><br>
+<sub>So sieht der ganze Wandbildschirm aus – mit einer erfundenen Beispiel-Familie (Mama, Papa, Lena, Max). Ohne eigenes Foto sitzt ein Capibara im Namensschild.</sub></p>
+
 - **Deine Kalender kommen mit (iCal):** Google, Outlook, iCloud, Schul- und Vereinskalender – einfach den iCal-Link
   (endet auf `.ics`) einfügen, der Rest läuft von allein. Für WEB.DE und GMX geht es per Datei-Upload.
   Für jeden Anbieter gibt es eine Schritt-für-Schritt-Hilfe direkt auf der Seite.
