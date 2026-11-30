@@ -386,9 +386,6 @@ events, school and public holidays, “leave now!” travel reminders, and a sma
 meals & shopping, family messages, countdowns, mood of the day, music & radio, a talking wall (local voices), photos &
 screensaver, and more. Plus Home Assistant integration, phone notifications via ntfy, nightly backups and 330+ tests.
 
-**Join in:** ideas, bug reports and modules are welcome – you don’t have to be a pro (I’m not either). Plain-language
-issues are perfect. AI-assisted pull requests are welcome, as long as you say so.
-
 **Snap the appointment card:** photograph a doctor’s or physio appointment slip (or a PDF letter from school) – the
 calendar reads date and time on the computer at home, you check and add them with one tap. Nothing goes to the internet.
 
@@ -401,6 +398,9 @@ watching your finger learn nothing.
 **And finally, the games:** 33 mini-games in the screensaver, five minutes at a time, with a family high-score
 list. Classic game ideas you’ll recognise – but the code, art, characters and names are all our own.
 Favourites: **Cookie Hedgehog**, **Light Bikes** and **Water Sort**.
+
+**Join in:** ideas, bug reports and modules are welcome – you don’t have to be a pro (I’m not either). Plain-language
+issues are perfect. AI-assisted pull requests are welcome, as long as you say so.
 
 **License:** EUPL-1.2. The UI is currently German only.
 
