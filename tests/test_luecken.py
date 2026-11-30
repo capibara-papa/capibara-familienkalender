@@ -171,7 +171,7 @@ def test_luecke_abo_sicherheit(leute):
         tf = gast.get(familie_link).get_data(as_text=True)
         assert all(x in tf for x in ("Prüf-E4-Abo-Kind", "Prüf-E4-Abo-Andere", "Prüf-E4-Abo-Familie"))
         # falsche / geratene Schlüssel
-        for falsch in ("/abo/falsch.ics", kind_link[:-5] + "x.ics", kind_link.replace(".ics", "A.ics"), "/abo/familie.ics",
+        for falsch in ("/abo/falsch.ics", kind_link[:-5] + ("y" if kind_link[-5] == "x" else "x") + ".ics", kind_link.replace(".ics", "A.ics"), "/abo/familie.ics",
                        f"/abo/{kind['id']}.ics", "/abo/%27%20OR%201=1.ics"):
             assert gast.get(falsch).status_code == 404, falsch
         # neuer Familien-Schlüssel (nur Eltern) → alter Link tot, neuer geht, Kind-Link bleibt

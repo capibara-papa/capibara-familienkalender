@@ -1082,9 +1082,11 @@ def test_handy_mitmachen_knoepfe(leute):
 
 
 def test_muell_direkt_vom_entsorger(leute, monkeypatch):
-    """Schönmackers/abfall.io: Klick-Auswahl, Übernehmen, Aktualisieren – mit nachgebauten Antworten (kein Netz)."""
+    """abfall.io (Beispiel-Entsorger): Klick-Auswahl, Übernehmen, Aktualisieren – mit nachgebauten Antworten (kein Netz)."""
     import json
     import neu_funktionen as N
+    import bereich_muell
+    monkeypatch.setitem(bereich_muell.ABFALL_DIENSTE, "schoenmackers", {"name": "Beispiel-Entsorger", "key": "0" * 32})
     H = '<input type="hidden" name="f_posts_json[]" value="a:0:{}" /><input type="hidden" name="abc" value="{w}" />'
     SEL = '<select name="{f}"><option value="0">Bitte auswählen...</option><option value="{v}">{t}</option></select>'
     morgen = date.today() + timedelta(days=1)

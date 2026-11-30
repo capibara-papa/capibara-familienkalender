@@ -479,7 +479,7 @@ STICHWORTE["/kalender"] = (STICHWORTE.get("/kalender", "") + " ical ics google i
 
 # ---------------------------------------------------------------------------
 # test003 (Wunsch 15.11. „so wie bei Chefkoch“): Abfuhrtermine direkt beim Entsorger holen.
-# Schönmackers' MüllALARM holt seine Daten bei abfall.io. Der Pi fragt dort Schritt für Schritt
+# Viele Entsorger (z. B. „MüllALARM“) holen ihre Daten bei abfall.io. Der Pi fragt dort Schritt für Schritt
 # (Gemeinde → Ortsteil → Straße → Hausnummer → Abfallarten) und lädt den fertigen Kalender (.ics).
 # Gesendet wird nur diese Auswahl – keine Namen, keine Konten. Ablauf nach dem quelloffenen Projekt
 # „hacs_waste_collection_schedule“ (MIT-Lizenz), Quelle abfall_io.py.

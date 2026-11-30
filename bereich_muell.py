@@ -428,8 +428,11 @@ def neu_muell():
     con.close()
     return render_template("neu_muell.html", **daten)
 
+# Entsorger mit abfall.io-Widget (z. B. „MüllALARM“-Seiten): Name + Widget-Schlüssel eintragen. Den Schlüssel findest du im
+# Quelltext der Abfuhrkalender-Seite deines Entsorgers (Liste auch im Projekt „hacs_waste_collection_schedule“, abfall_io.md).
+# Leer = Karte „Direkt vom Entsorger holen“ ist ausgeblendet; iCal-Links vom Entsorger gehen immer.
 ABFALL_DIENSTE = {
-    "schoenmackers": {"name": "Schönmackers (MüllALARM)", "key": "e5543a3e190cb8d91c645660ad60965f"},
+    # "mein_entsorger": {"name": "Mein Entsorger", "key": "…32 Zeichen…"},
 }
 _AIO_MODUS = "d6c5855a62cf32a4dadbc2831f0f295f"
 _AIO_REIHE = ["f_id_kommune", "f_id_bezirk", "f_id_strasse", "f_id_strasse_hnr"]

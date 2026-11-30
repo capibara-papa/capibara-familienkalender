@@ -40,7 +40,7 @@
   "In test003 gibt es keine Zeitpläne: Die Vorabend-Aufgabe entsteht, sobald nach der eingestellten Uhrzeit jemand die Übersicht öffnet."
 ] %}{% include "neu_hilfe.html" %}{% endwith %}
 
-<div class="karte" id="muDienst">
+{% if abfall_dienste %}<div class="karte" id="muDienst">
   <h2>🏢 Direkt vom Entsorger holen</h2>
   <p><small>Wie bei Chefkoch: Du wählst hier aus, der Kalender holt die Abfuhrtermine selbst und hält sie <b>jeden Tag von selbst aktuell</b>.
      Gesendet wird nur Gemeinde, Straße und Hausnummer.</small></p>
@@ -54,7 +54,7 @@
     <button type="button" id="mdLos">🏢 Termine holen und übernehmen</button>
   </div>
   <div id="mdMeldung" style="margin-top:6px; color:#666;"></div>
-</div>
+</div>{% endif %}
 
 <div class="karte">
   <h2>🗑️ Abfuhrkalender einbinden</h2>
@@ -208,6 +208,7 @@
     var dienst = document.getElementById("mdDienst"), schritte = document.getElementById("mdSchritte");
     var artenBox = document.getElementById("mdArten"), artenListe = document.getElementById("mdArtenListe"), meldung = document.getElementById("mdMeldung");
     var auswahl = {}, reihe = [];   // reihe: gewählte Felder in Reihenfolge
+    if (!dienst) { return; }   // kein Entsorger eingetragen → Karte ausgeblendet
     function senden(pfad, daten) {
       return fetch(pfad, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
                            body: JSON.stringify(daten) }).then(function (r) { return r.json(); });

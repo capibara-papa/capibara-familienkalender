@@ -106,7 +106,7 @@ die man wegklicken kann.
 | 💬 **Nachrichten** | Kurznachrichten in der Familie – „Bin gleich da“ ohne WhatsApp. |
 | ⏳ **Countdowns** | Wie lange noch bis Geburtstag, Ferien, Urlaub? Als Kacheln unter dem Kalender. |
 | 😊 **Stimmung des Tages** | Jeder tippt einmal am Tag, wie es ihm geht. Kleines Bläschen am Gesicht. |
-| 🎵 **Musik** | MP3s, Hörspiele und Radio – direkt an der Wand. |
+| 🎵 **Musik** | MP3s, Hörspiele und Radio – direkt an der Wand. Mit Schlaf-Timer: nach einer Weile oder zu einer festen Uhrzeit ist Ruhe. |
 | 🗣 **Stimme** | Die Wand spricht: Begrüßung, Erinnerungen, Lob. Alles lokal, ohne Cloud-Stimme. |
 | 🖼 **Fotos & Bildschirmschoner** | Eure Fotos, das Bild des Tages oder ruhige Szenen, wenn gerade keiner hinschaut. |
 | 🕐 **Nächster Termin im Schoner** | Auch im Schoner steht klein, was als Nächstes ansteht („in 25 Min.“). |
@@ -386,7 +386,7 @@ No cloud, no subscription, no ads.
 events, school and public holidays, “leave now!” travel reminders, and a small note whenever someone changes something.
 
 **Modules you can switch on and off:** chores & points, rewards, school bag (packing list, homework, letter scan),
-meals & shopping, family messages, countdowns, mood of the day, music & radio, a talking wall (local voices), photos &
+meals & shopping, family messages, countdowns, mood of the day, music & radio with a sleep timer, a talking wall (local voices), photos &
 screensaver, and more. Plus Home Assistant integration, phone notifications via ntfy, nightly backups and 330+ tests.
 
 **Snap the appointment card:** photograph a doctor’s or physio appointment slip (or a PDF letter from school) – the
