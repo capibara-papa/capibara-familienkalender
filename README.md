@@ -52,8 +52,8 @@ stehen direkt bei jedem mit drin – wer mag, schaltet dafür eine eigene Spalte
 
 Termine eintragen geht an der Wand, am Handy oder am PC. Anmelden per **PIN, Muster, Karte oder QR-Code vom Handy**.
 
-<p align="center"><img src="github_bilder/schoner.jpg" width="640" alt="Bildschirmschoner mit ruhiger Szene, unten rechts die nächsten Termine und die Uhr"><br>
-<sub>Der Bildschirmschoner: ruhige Szene, unten rechts die nächsten Termine und die Uhr (Beispiel-Termine).</sub></p>
+<p align="center"><img src="github_bilder/schoner.jpg" width="640" alt="Bildschirmschoner mit Vogelschwarm im Abendrot, unten rechts die nächsten Termine und die Uhr"><br>
+<sub>Der Bildschirmschoner: ein Starenschwarm im Abendrot, unten rechts die nächsten Termine und die Uhr (Beispiel-Termine).</sub></p>
 
 ### 📷 Terminkarte abfotografieren
 
