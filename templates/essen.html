@@ -1,0 +1,281 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Schritt 184: Essensplan - Plan der nächsten 14 Tage, Wünsche der Kinder, Rezepte, Einkaufsliste #}
+<style>
+  .es-tag { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eee; flex-wrap: wrap; }
+  .es-tag.heute { background: #eef7ee; border-radius: 10px; padding: 8px; }
+  .es-datum { width: 78px; flex: 0 0 78px; line-height: 1.15; }
+  .es-datum b { font-size: 1.05rem; }
+  .es-essen { flex: 1; min-width: 160px; display: flex; align-items: center; gap: 8px; }
+  .es-bild { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2);
+             background: #fff8e1; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; flex: 0 0 46px; }
+  .es-form { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 0; }
+  .es-form select, .es-form input { width: auto; margin: 0; padding: 6px 8px; }
+  .es-form button { width: auto; margin: 0; padding: 6px 12px; }
+  .rz-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }  /* test003: wie im Rezept-Browser */
+  .rz-karte { display: block; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.12);
+              text-decoration: none; color: #222; transition: transform .15s; }
+  .rz-karte:hover { transform: translateY(-2px); }
+  .rz-karte .rz-foto { height: 150px; background: #fff8e1 center / cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 3.2rem; }
+  .rz-karte div.rz-name { padding: 8px 10px 2px; font-weight: bold; font-size: .95rem; }
+  .rz-karte small.rz-info { display: block; padding: 0 10px 10px; color: #777; font-size: .8rem; }
+  .ws-zeile { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eee; flex-wrap: wrap; }
+  .einkauf { white-space: pre-wrap; background: #fffbe6; border-radius: 10px; padding: 10px 12px; font-size: .95rem; }
+</style>
+
+{# 30.11.2026 (Team-Durchsicht): Hilfe überall – Eltern- bzw. Kindertext #}{% with hid="h_essen", titel="So geht der Essensplan", punkte=(["Für jeden Tag ein Rezept auswählen oder frei eintragen (z. B. „Reste“) und mit 💾 speichern. Leer speichern löscht den Tag.", "🛵 Bestellen, wenn es an dem Tag etwas vom Lieferdienst gibt; 🛒 Einkauf setzt die Zutaten des Rezepts auf die Einkaufsliste.", "Bei „Essenswünsche“ seht ihr, was sich die Kinder wünschen.", "Unter „Rezepte“ neue Rezepte anlegen oder per Link von Chefkoch & Co. holen."] if eltern else ["Oben siehst du, was es die nächsten Tage gibt.", "Bei „Essenswünsche“ kannst du dir ein Essen wünschen – aus den Rezepten oder frei eingetippt.", "Ein Rezept antippen zeigt, was drin ist."]) %}{% include "neu_hilfe.html" %}{% endwith %}
+<div class="karte">
+  <h2>🍽 Essensplan</h2>
+  <p><small>{% if eltern %}Rezept auswählen oder frei eintragen, dann 💾. Leer speichern löscht den Tag.{% else %}Das gibt es die nächsten Tage. Unten kannst du dir etwas wünschen!{% endif %}</small></p>
+  {% for t in tage %}
+  <div class="es-tag{% if t.heute %} heute{% endif %}">
+    <div class="es-datum"><b>{{ t.kurz }}</b><br><small>{{ t.datum.strftime('%d.%m.') }}{% if t.heute %} · heute{% endif %}</small></div>
+    <div class="es-essen">
+      {% if t.essen %}
+        {% if t.essen.bild %}<img class="es-bild" src="{{ t.essen.bild }}" alt="">{% else %}<span class="es-bild">{{ t.essen.emoji }}</span>{% endif %}
+        {% if t.essen.rezept_id %}<a href="/rezept/{{ t.essen.rezept_id }}"><b>{{ t.essen.titel }}</b></a>{% else %}<b>{{ t.essen.titel }}</b>{% endif %}
+      {% else %}<small style="color:#aaa;">noch nichts geplant</small>{% endif %}
+      {% if t.essen %}<span class="neu-daumen" data-datum="{{ t.iso }}"></span>{% endif %}  {# test003 #}
+    </div>
+    {% if eltern and t.essen %}<select class="neu-anzeige" data-datum="{{ t.iso }}" title="So erscheint das Essen im Wochenkalender" style="width:auto; margin:0; padding:6px;">
+      <option value="bild_text">🖼 Bild + Schrift</option><option value="bild">🙂 nur Bild/Symbol</option><option value="text">🔤 nur Schrift</option>
+    </select>{% endif %}
+    {% if eltern %}
+    <form method="post" class="es-form">
+      <input type="hidden" name="aktion" value="planen">
+      <input type="hidden" name="datum" value="{{ t.iso }}">
+      <select name="rezept_id">
+        <option value="">— Rezept —</option>
+        {% for r in rezepte %}<option value="{{ r.id }}"{% if t.essen and t.essen.rezept_id == r.id %} selected{% endif %}>{{ r.emoji }} {{ r.titel }}</option>{% endfor %}
+      </select>
+      <input name="text" placeholder="oder frei, z. B. Reste" maxlength="60" value="{{ t.essen.text if t.essen and not t.essen.rezept_id else '' }}" style="max-width:170px;">
+      <button type="submit" title="Speichern">💾</button>
+      <button type="button" class="bs-auf" title="Essen bestellen" onclick="bestellenAuf('{{ t.iso }}', '{{ t.kurz }} {{ t.datum.strftime('%d.%m.') }}')">🛵 Bestellen</button>
+      {% if t.essen and t.essen.rezept_id %}<button type="submit" name="einkauf_tag" value="1" class="es-einkauf" title="Zutaten dieses Rezepts auf die Einkaufsliste">🛒 Einkauf</button>{% endif %}{# 24.11.2026 (Wunsch) #}
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<div class="karte">
+  <h3>💭 Essenswünsche</h3>
+  <form method="post" class="es-form" style="margin-bottom:10px;">
+    <input type="hidden" name="aktion" value="wunsch">
+    <select name="rezept_id">
+      <option value="">— aus den Rezepten —</option>
+      {% for r in rezepte %}<option value="{{ r.id }}">{{ r.emoji }} {{ r.titel }}</option>{% endfor %}
+    </select>
+    <input name="text" placeholder="oder frei, z. B. Pfannkuchen" maxlength="60">
+    <button type="submit">💭 Wünschen</button>
+  </form>
+  {% for w in wuensche %}
+  <div class="ws-zeile">
+    <span style="border-left:5px solid {{ w.farbe }}; padding-left:8px;">{{ w.pemoji }} <b>{{ w.pname }}</b> wünscht sich:
+      {% if w.rezept_id %}<a href="/rezept/{{ w.rezept_id }}">{{ w.remoji }} {{ w.rtitel }}</a>{% else %}{{ w.text }}{% endif %}</span>
+    <span class="neu-daumen" data-wunsch="{{ w.id }}"></span>
+    {% if eltern %}
+    <form method="post" class="es-form" style="margin-left:auto;">
+      <input type="hidden" name="aktion" value="wunsch_einplanen">
+      <input type="hidden" name="wunsch_id" value="{{ w.id }}">
+      <select name="datum">{% for t in tage %}<option value="{{ t.iso }}">{{ t.kurz }} {{ t.datum.strftime('%d.%m.') }}{% if t.essen %} ({{ t.essen.titel|truncate(12, True, '…', 0) }}){% endif %}</option>{% endfor %}</select>
+      <button type="submit">📅 Einplanen</button>
+    </form>
+    {% endif %}
+    {% if eltern or w.person_id == current_user.id %}
+    <form method="post" class="es-form"{% if not eltern %} style="margin-left:auto;"{% endif %}>
+      <input type="hidden" name="aktion" value="wunsch_weg"><input type="hidden" name="wunsch_id" value="{{ w.id }}">
+      <button type="submit" style="background:#d9534f;" title="Wunsch löschen">🗑</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}
+  <small style="color:#999;">Noch keine Wünsche.</small>
+  {% endfor %}
+</div>
+
+{% include "neu_essen_extras.html" %}  {# test003: Wochenumfrage, Daumen #}
+
+<div class="karte">
+  <h3>📖 Rezepte</h3>
+  {% if eltern %}
+  <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+    <a href="/rezept/neu" class="knopf-link" style="background:#4f8cff; color:#fff; padding:9px 14px; border-radius:10px; text-decoration:none; font-weight:bold;">➕ Neues Rezept</a>
+    <form method="post" action="/rezept/import" class="es-form" style="flex:1; min-width:260px;">
+      <input name="url" id="rzLink" type="url" placeholder="Link von Chefkoch & Co. einfügen" required style="flex:1; min-width:180px;">
+      <button type="button" id="rzEinfuegen" title="Link aus der Zwischenablage einfügen" style="background:#888;">📋 Einfügen</button>
+      <button type="submit">🔗 Rezept holen</button>
+    </form>
+  </div>
+  {# test003: Chefkoch direkt öffnen und das Rezept mit einem Klick übernehmen #}
+  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:-4px 0 12px;">
+    <a href="/rezept/browser" style="background:#e8a33d; color:#fff; padding:9px 14px; border-radius:10px; text-decoration:none; font-weight:bold;">🍳 Rezept-Browser (Chefkoch)</a>
+    <small style="color:#666; flex:1; min-width:220px;">Im Rezept-Browser suchen, Rezept antippen, <b>✅ Übernehmen</b> – fertig. Oder einen Link oben einfügen.
+      Am PC noch bequemer: den Knopf <a href="{{ chefkoch_lesezeichen() }}" style="background:#eef3ff; padding:2px 8px; border-radius:8px; font-weight:bold;" onclick="alert('Diesen Knopf mit der Maus in die Lesezeichen-Leiste ziehen. Danach auf einer Chefkoch-Seite einfach das Lesezeichen anklicken – das Rezept landet hier.'); return false;">⭐ In den Familienkalender</a>
+      in die Lesezeichen-Leiste ziehen.</small>
+  </div>
+  <script>
+    document.getElementById("rzEinfuegen").addEventListener("click", function () {
+      var feld = document.getElementById("rzLink");
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(function (t) { feld.value = t.trim(); }).catch(function () { feld.focus(); });
+      } else {
+        feld.focus();
+        alert("Bitte ins Feld tippen und „Einfügen“ wählen (lange drücken bzw. Strg+V).");
+      }
+    });
+  </script>
+  {% endif %}
+  <div class="rz-gitter">
+    {% for r in rezepte %}
+    <a class="rz-karte" href="/rezept/{{ r.id }}" data-rid="{{ r.id }}">
+      <div class="rz-foto"{% if r.bild_url %} style="background-image:url('{{ r.bild_url }}');"{% endif %}>{% if not r.bild_url %}{{ r.emoji }}{% endif %}</div>
+      <div class="rz-name">{{ r.emoji }} {{ r.titel }}</div>
+      {% set zt = (r.zutaten or "").splitlines()|select|list %}
+      <small class="rz-info">{{ [("🍽 " ~ r.portionen) if r.portionen else "", ("🧺 " ~ zt|length ~ " Zutaten") if zt else "", "🍳 Chefkoch" if "chefkoch.de" in (r.quelle or "") else ""]|select|join(" · ") }}</small>
+    </a>
+    {% else %}
+    <small style="color:#999;">Noch keine Rezepte.{% if eltern %} Lege eins an oder hol es dir per Link von Chefkoch.{% endif %}</small>
+    {% endfor %}
+  </div>
+  {# test003: fehlende Fotos von Chefkoch-Rezepten nachholen #}
+  {% set ohne = [] %}{% for r in rezepte if not r.bild_url and "chefkoch.de" in (r.quelle or "") %}{% set _ = ohne.append(r) %}{% endfor %}
+  {% if eltern and ohne %}
+  <div style="margin-top:12px;">
+    <button type="button" id="rzFotosHolen" style="width:auto;" data-ids="{{ ohne|map(attribute='id')|join(',') }}">📷 Fehlende Fotos von Chefkoch holen ({{ ohne|length }})</button>
+  </div>
+  <script>
+    document.getElementById("rzFotosHolen").addEventListener("click", async function () {
+      const k = this, ids = k.dataset.ids.split(",");
+      k.disabled = true;
+      let ok = 0;
+      for (let i = 0; i < ids.length; i++) {
+        k.textContent = `⏳ Foto ${i + 1} von ${ids.length} …`;
+        try {
+          const r = await fetch(`/rezept/${ids[i]}/foto-holen`, { method: "POST", credentials: "same-origin" });
+          const j = await r.json();
+          if (j.bild_url) {
+            ok++;
+            const f = document.querySelector(`.rz-karte[data-rid="${ids[i]}"] .rz-foto`);
+            if (f) { f.style.backgroundImage = `url('${j.bild_url}')`; f.textContent = ""; }
+          }
+        } catch (e) { /* nächstes */ }
+      }
+      k.textContent = ok ? `✅ ${ok} Foto(s) geholt` : "Keine Fotos gefunden";
+    });
+  </script>
+  {% endif %}
+</div>
+
+{% if eltern %}
+<div class="karte">
+  <h3>🛒 Einkaufsliste</h3>
+  <p><small>Setzt die Zutaten aller geplanten Rezepte auf die <a href="/einkauf">🛒 Einkaufsliste</a>. Gleiches wird zusammengefasst.</small></p>
+  <form method="post" class="es-form">
+    <input type="hidden" name="aktion" value="einkauf">
+    <select name="tage">{% for n in [3, 5, 7, 14] %}<option value="{{ n }}"{% if n == 7 %} selected{% endif %}>nächste {{ n }} Tage</option>{% endfor %}</select>
+    <button type="submit">➕ Auf die Einkaufsliste</button> <a href="/einkauf" style="margin-left:6px;">→ zur Liste</a>
+  </form>
+  {% if einkauf %}<div class="einkauf" style="margin-top:10px;">{{ einkauf }}</div>{% endif %}
+</div>
+{% endif %}
+
+{% if eltern %}
+{# test003 (18.11., Idee „Bestellservice“): Küche im Scrollrad aussuchen – die mittlere Karte ist gewählt #}
+<dialog id="bsFenster" class="bs-fenster">
+  <form method="post" id="bsForm">
+    <input type="hidden" name="aktion" value="planen">
+    <input type="hidden" name="datum" id="bsDatum">
+    <input type="hidden" name="text" id="bsText">
+    <h2 style="margin:0 0 4px;">🛵 Bestellen <small id="bsTag" style="color:#667; font-weight:normal;"></small></h2>
+    <p style="margin:0 0 6px; color:#667;"><small>Wischen oder antippen – die Karte in der Mitte ist gewählt.</small></p>
+    <div class="bs-rad" id="bsRad" data-emoji-bereich="einstellungen">
+      <div class="bs-rand"></div>
+      {% for a in bestell_arten %}
+      <button type="button" class="bs-karte" data-name="{{ a.name }}"
+              style="--f1:{{ a.farben[0] }}; --f2:{{ a.farben[1] }}; --f3:{{ a.farben[2] }};">
+        <span class="bs-flagge">{{ a.flagge }}</span>
+        <span class="bs-emoji">{{ a.emoji }}</span>
+        <span class="bs-name">{{ a.name }}</span>
+        <span class="bs-gerichte">{{ a.gerichte }}</span>
+      </button>
+      {% endfor %}
+      <div class="bs-rand"></div>
+    </div>
+    <label style="margin-top:10px;">Wo bestellen? <small style="color:#888;">(freiwillig, z. B. Lieblingsladen)</small>
+      <input name="laden" id="bsLaden" maxlength="30" placeholder="z. B. Mykonos, Bella Napoli" autocomplete="off"></label>
+    <div style="display:flex; gap:10px; margin-top:12px;">
+      <button type="submit" id="bsOk" style="flex:2;">🛵 Eintragen</button>
+      <button type="button" style="flex:1; background:#999;" onclick="document.getElementById('bsFenster').close()">Abbrechen</button>
+    </div>
+  </form>
+</dialog>
+<style>
+  .bs-auf { background: #ff7043 !important; }
+  .bs-fenster { border: none; border-radius: 20px; padding: 18px 18px 16px; width: min(760px, 94vw); box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+  .bs-fenster::backdrop { background: rgba(0,0,0,.45); }
+  .bs-rad { display: flex; gap: 14px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; padding: 26px 0 30px;
+            perspective: 900px; scrollbar-width: none; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .bs-rad::-webkit-scrollbar { display: none; }
+  .bs-rand { flex: 0 0 calc(50% - 105px); }
+  .bs-karte { flex: 0 0 196px; height: 250px; margin: 0; padding: 14px 12px; scroll-snap-align: center; border: none; border-radius: 22px;
+              position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px;
+              color: #fff; cursor: pointer; text-shadow: 0 2px 6px rgba(0,0,0,.55); will-change: transform;
+              background: linear-gradient(160deg, var(--f1) 0%, var(--f1) 30%, var(--f2) 50%, var(--f3) 72%, var(--f3) 100%);
+              box-shadow: 0 10px 24px rgba(0,0,0,.25); transition: box-shadow .2s; }
+  .bs-karte::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 38%, rgba(255,255,255,.55), transparent 55%),
+                      linear-gradient(to top, rgba(0,0,0,.55), transparent 55%); pointer-events: none; }
+  .bs-karte > * { position: relative; }
+  .bs-flagge { position: absolute !important; top: 10px; left: 12px; font-size: 1.5rem; }
+  .bs-emoji { font-size: 5.2rem; line-height: 1; margin-bottom: auto; margin-top: 18px; filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); }
+  .bs-emoji img.ae { width: 1em; height: 1em; }
+  .bs-name { font: 800 1.25rem/1.1 sans-serif; }
+  .bs-gerichte { font-size: .78rem; opacity: .95; }
+  .bs-karte.gewaehlt { box-shadow: 0 0 0 4px #fff, 0 0 0 8px #ff7043, 0 14px 30px rgba(0,0,0,.35); }
+  .bs-karte.gewaehlt .bs-emoji { animation: bsHuepf 1.6s ease-in-out infinite; }
+  @keyframes bsHuepf { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-8px) rotate(-6deg); } }
+</style>
+<script>
+  // Scrollrad: Karten drehen sich zur Seite weg (wie ein Karussell), die mittlere ist gewählt
+  (function () {
+    var dlg = document.getElementById("bsFenster"), rad = document.getElementById("bsRad"), form = document.getElementById("bsForm");
+    var karten = Array.prototype.slice.call(rad.querySelectorAll(".bs-karte")), gewaehlt = null, laeuft = false;
+    function form3d() {
+      laeuft = false;
+      var mitte = rad.getBoundingClientRect().left + rad.clientWidth / 2, beste = null, abst = 1e9;
+      karten.forEach(function (k) {
+        var r = k.getBoundingClientRect(), d = (r.left + r.width / 2 - mitte) / (r.width + 14), a = Math.min(Math.abs(d), 2.2);
+        k.style.transform = "rotateY(" + (-d * 28).toFixed(1) + "deg) scale(" + (1.08 - a * 0.14).toFixed(3) + ")";
+        k.style.opacity = (1 - a * 0.28).toFixed(2);
+        k.style.zIndex = String(10 - Math.round(a * 3));
+        if (Math.abs(d) < abst) { abst = Math.abs(d); beste = k; }
+      });
+      if (beste !== gewaehlt) { karten.forEach(function (k) { k.classList.toggle("gewaehlt", k === beste); }); gewaehlt = beste; }
+    }
+    rad.addEventListener("scroll", function () { if (!laeuft) { laeuft = true; requestAnimationFrame(form3d); } }, { passive: true });
+    rad.addEventListener("wheel", function (e) {   // Mausrad dreht das Rad (eine Karte je Raste)
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) { return; }
+      e.preventDefault(); zeige(Math.max(0, Math.min(karten.length - 1, karten.indexOf(gewaehlt) + (e.deltaY > 0 ? 1 : -1))));
+    }, { passive: false });
+    function zeige(i, sofort) {
+      var k = karten[i]; if (!k) { return; }
+      rad.scrollTo({ left: k.offsetLeft - (rad.clientWidth - k.offsetWidth) / 2, behavior: sofort ? "auto" : "smooth" });
+    }
+    karten.forEach(function (k, i) { k.addEventListener("click", function () { if (k === gewaehlt) { form.requestSubmit(); } else { zeige(i); } }); });
+    window.bestellenAuf = function (iso, tag) {
+      document.getElementById("bsDatum").value = iso;
+      document.getElementById("bsTag").textContent = "· " + tag;
+      form.laden.value = "";
+      dlg.showModal();
+      var merk = 0; try { merk = +(localStorage.getItem("bestellArt") || 0); } catch (e) {}
+      requestAnimationFrame(function () { zeige(merk, true); form3d(); });
+    };
+    form.addEventListener("submit", function () {
+      var name = gewaehlt ? gewaehlt.dataset.name : "Bestellen", laden = form.laden.value.trim();
+      document.getElementById("bsText").value = ("🛵 " + name + (laden ? " · " + laden : "")).slice(0, 60);
+      try { localStorage.setItem("bestellArt", String(karten.indexOf(gewaehlt))); } catch (e) {}
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

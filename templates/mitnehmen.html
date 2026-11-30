@@ -1,0 +1,132 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Schritt 160: Heute mitnehmen - Einstellungen (nur Eltern).
+   test003 (Wunsch 16.11.): bearbeiten, jede / jede 2. Woche, Zeitraum, pausieren, Ferien aussetzen, mehrere Personen. #}
+<script src="/static/neu.js"></script>
+<style>
+  .mn-tage, .mn-wer { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+  label.mn-tag { display: inline-flex !important; align-items: center; gap: 6px; margin: 0 !important; border: 2px solid #ddd;
+                 border-radius: 18px; padding: 4px 12px; cursor: pointer; font-weight: normal; }
+  label.mn-tag:has(input:checked) { border-color: #4f8cff; background: #eef3ff; font-weight: bold; }
+  label.mn-tag input { width: auto; margin: 0 !important; }
+  .mn-reihe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mn-reihe label { margin: 0; }
+  .mn-mehr { margin: 8px 0; padding: 8px 12px; background: #f6f8fc; border-radius: 12px; }
+  .mn-mehr summary { cursor: pointer; font-weight: bold; color: #4f8cff; }
+  .mn-zeile { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #eee; flex-wrap: wrap; }
+  .mn-zeile.pause { opacity: .55; }
+  .mn-text { border-left: 5px solid var(--f); padding-left: 8px; }
+  .mn-info { display: flex; flex-wrap: wrap; gap: 4px; }
+  .mn-info small { background: #f1f3f8; color: #556; border-radius: 9px; padding: 1px 8px; }
+  .mn-knoepfe { margin-left: auto; display: flex; gap: 6px; }
+  .mn-knoepfe button, .mn-knoepfe form { width: auto; margin: 0; }
+  .mn-knoepfe button { padding: 6px 10px; }
+  #mnForm.bearbeiten { outline: 3px solid #ffb74d; outline-offset: 6px; border-radius: 8px; }
+  @media (max-width: 600px) { .mn-reihe { grid-template-columns: 1fr; } }
+</style>
+
+{% with hid="h_mitnehmen", titel="Heute mitnehmen", punkte=[
+  "Was muss an welchem Tag mit? Die Liste erscheint am jeweiligen Tag in der Kachel „heute“ – dort wird abgehakt.",
+  "Wiederholung: jede Woche oder jede 2. Woche (z. B. Schwimmen im Wechsel). Mit „Ab“ und „Bis“ gilt es nur in diesem Zeitraum.",
+  "In Ferien und an Feiertagen wird automatisch ausgesetzt (abschaltbar).",
+  "⏸ pausiert einen Eintrag – auf Wunsch nur bis zu einem Datum, danach läuft er von selbst weiter. ✏️ ändert ihn."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h2 id="mnKopf">🎒 Heute mitnehmen</h2>
+  <form method="post" id="mnForm">
+    <input type="hidden" name="id" id="mnId">
+    <label>Für wen? <small style="color:#777;">(mehrere möglich)</small></label>
+    <div class="mn-wer">
+      {% for p in personen %}<label class="mn-tag"><input type="checkbox" name="person_id" value="{{ p.id }}"> {{ p.emoji }} {{ p.name }}</label>{% endfor %}
+    </div>
+    <label>An welchen Tagen?</label>
+    <div class="mn-tage">
+      {% for t in tage_kurz %}<label class="mn-tag"><input type="checkbox" name="tage" value="{{ loop.index0 }}"> {{ t }}</label>{% endfor %}
+    </div>
+    <input name="text" id="mnText" placeholder="z. B. Sportzeug, Flöte, Schwimmsachen" maxlength="60" required>
+    <details class="mn-mehr" id="mnMehr">
+      <summary>🔁 Wiederholung, Zeitraum & Pause</summary>
+      <label>Wie oft?</label>
+      <div class="mn-tage">
+        <label class="mn-tag"><input type="radio" name="rhythmus" value="1" checked> jede Woche</label>
+        <label class="mn-tag"><input type="radio" name="rhythmus" value="2"> jede 2. Woche</label>
+      </div>
+      <div class="mn-reihe">
+        <label>Ab <small style="color:#777;">(leer = ab sofort)</small><input type="date" name="ab" id="mnAb"></label>
+        <label>Bis <small style="color:#777;">(leer = unbegrenzt)</small><input type="date" name="bis" id="mnBis"></label>
+      </div>
+      <small style="color:#777;">Bei „jede 2. Woche“ zählt die Woche von „Ab“ als erste.</small>
+      <div class="mn-tage" style="margin-top:10px;">
+        <label class="mn-tag"><input type="checkbox" name="ferien_aus" value="1" checked> 🏖 in Ferien & an Feiertagen aussetzen</label>
+        <label class="mn-tag"><input type="checkbox" name="pausiert" value="1" id="mnPause"> ⏸ pausiert</label>
+      </div>
+      <label id="mnPauseBisFeld" style="display:none;">Pause bis <small style="color:#777;">(leer = bis ich ▶ drücke)</small>
+        <input type="date" name="pause_bis" id="mnPauseBis"></label>
+    </details>
+    <button type="submit" id="mnKnopf">➕ Hinzufügen</button>
+    <button type="button" id="mnAbbruch" style="display:none; background:#888;">Abbrechen</button>
+  </form>
+</div>
+
+<div class="karte">
+  <h3>Eingetragen</h3>
+  {% for e in eintraege %}
+  {% set pause = e.pausiert and (not e.pause_bis or e.pause_bis >= heute.isoformat()) %}
+  <div class="mn-zeile{% if pause %} pause{% endif %}">
+    <span class="mn-text" style="--f:{{ e.farbe }}">{{ e.emoji }} <b>{{ e.name }}</b>: {{ e.text }}</span>
+    <span class="mn-info">
+      <small>{% for t in e.tage.split(",") %}{{ tage_kurz[t|int] }}{% if not loop.last %}, {% endif %}{% endfor %}</small>
+      {% if e.rhythmus == 2 %}<small>🔁 jede 2. Woche</small>{% endif %}
+      {% if e.ab and e.ab > heute.isoformat() %}<small>ab {{ e.ab[8:10] }}.{{ e.ab[5:7] }}.</small>{% endif %}
+      {% if e.bis %}<small>bis {{ e.bis[8:10] }}.{{ e.bis[5:7] }}.{{ e.bis[0:4] }}</small>{% endif %}
+      {% if e.ferien_aus %}<small>🏖 Ferien aus</small>{% endif %}
+      {% if pause %}<small style="background:#fff3cd;">⏸ pausiert{% if e.pause_bis %} bis {{ e.pause_bis[8:10] }}.{{ e.pause_bis[5:7] }}.{% endif %}</small>{% endif %}
+      {% if e.bis and e.bis < heute.isoformat() %}<small style="background:#fde8e8;">abgelaufen</small>
+      {% elif e.naechste %}<small>nächstes Mal: {{ tage_kurz[e.naechste.weekday()] }} {{ e.naechste.strftime("%d.%m.") }}</small>{% endif %}
+    </span>
+    <span class="mn-knoepfe">
+      <button type="button" class="mn-bearbeiten" title="Bearbeiten" data-e='{{ {"id": e.id, "person_id": e.person_id, "tage": e.tage, "text": e.text, "ab": e.ab or "", "bis": e.bis or "", "rhythmus": e.rhythmus or 1, "pausiert": e.pausiert, "pause_bis": e.pause_bis or "", "ferien_aus": e.ferien_aus}|tojson|forceescape }}'>✏️</button>
+      <form method="post"><button name="pause" value="{{ e.id }}" style="background:#ffb74d;" title="{{ 'Weiterlaufen lassen' if pause else 'Pausieren' }}">{{ '▶' if pause else '⏸' }}</button></form>
+      <form method="post" onsubmit="return confirm('„{{ e.text }}“ wirklich löschen?');"><button name="loeschen" value="{{ e.id }}" style="background:#d9534f;" title="Löschen">🗑</button></form>
+    </span>
+  </div>
+  {% else %}
+  <small style="color:#999;">Noch nichts eingetragen.</small>
+  {% endfor %}
+</div>
+
+<script>
+  (function () {
+    var f = document.getElementById("mnForm"), pause = document.getElementById("mnPause");
+    function pauseFeld() { document.getElementById("mnPauseBisFeld").style.display = pause.checked ? "" : "none"; }
+    pause.addEventListener("change", pauseFeld);
+    function setzen(name, werte) { f.querySelectorAll('input[name="' + name + '"]').forEach(function (x) { x.checked = werte.indexOf(x.value) >= 0; }); }
+    document.querySelectorAll(".mn-bearbeiten").forEach(function (k) {
+      k.addEventListener("click", function () {
+        var e = JSON.parse(k.dataset.e);
+        document.getElementById("mnId").value = e.id;
+        setzen("person_id", [String(e.person_id)]);
+        setzen("tage", String(e.tage).split(","));
+        setzen("rhythmus", [String(e.rhythmus)]);
+        setzen("ferien_aus", e.ferien_aus ? ["1"] : []);
+        pause.checked = !!e.pausiert; pauseFeld();
+        document.getElementById("mnText").value = e.text;
+        document.getElementById("mnAb").value = e.ab; document.getElementById("mnBis").value = e.bis;
+        document.getElementById("mnPauseBis").value = e.pause_bis;
+        document.getElementById("mnMehr").open = true;
+        document.getElementById("mnKopf").textContent = "✏️ „" + e.text + "“ bearbeiten";
+        document.getElementById("mnKnopf").textContent = "💾 Änderung speichern";
+        document.getElementById("mnAbbruch").style.display = "";
+        f.classList.add("bearbeiten");
+        f.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    });
+    document.getElementById("mnAbbruch").addEventListener("click", function () { location.href = "/mitnehmen"; });
+    f.addEventListener("submit", function (ev) {
+      if (!f.querySelector('input[name="person_id"]:checked')) { ev.preventDefault(); alert("Bitte mindestens eine Person wählen."); return; }
+      if (!f.querySelector('input[name="tage"]:checked')) { ev.preventDefault(); alert("Bitte mindestens einen Tag wählen."); }
+    });
+  })();
+</script>
+{% endblock %}

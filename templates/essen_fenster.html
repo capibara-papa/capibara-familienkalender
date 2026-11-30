@@ -1,0 +1,59 @@
+{# 24.11.2026 (Durchsicht Punkt 6, Schritt 5): EIN Fenster „Essen planen“ für Handy und Wand (nur Eltern).
+   Rezept wählen ODER freier Text, speichern; Rezept ansehen; Tag leeren; auf anderen Tag verlegen (belegt = tauschen).
+   Programm: static/essen_fenster.js – EssenFenster.einrichten({modus, nachAktion}) / EssenFenster.oeffnen({iso, tag, rid, text}).
+   Die Wand kann zusätzlich wie bisher ziehen (woche.html, Schritt 207). #}
+<dialog id="essenPlan">
+  <form class="ep-inhalt" id="essenPlanForm" autocomplete="off">
+    <h3 style="margin:0 0 8px;">🍽 <span id="epTag"></span></h3>
+    {# 29.11.2026 (Papa: „aufs Essen tippen und sagen: auf die Einkaufsliste“) – Nr. 8 der Gesamtliste #}
+    <div id="epEinkauf" class="ep-einkauf">
+      <div class="ep-ek-kopf">🛒 Einkaufen <small id="epEkTitel"></small></div>
+      <div id="epZutaten" class="ep-zutaten"></div>
+      <textarea id="epZutatenText" rows="2" placeholder="Weitere Sachen – je Zeile oder mit Komma (z. B. 1 Pizza-Teig, Salami)"></textarea>
+      <button type="button" id="epEinkaufKnopf">🛒 Auf die Einkaufsliste</button>
+      <div id="epEinkaufOk" class="ep-ek-ok"></div>
+    </div>
+    <input type="hidden" name="aktion" value="planen"><input type="hidden" name="datum">
+    <label>Rezept</label>
+    <select name="rezept_id" id="epRezept"><option value="">– kein Rezept –</option>
+      {% for r in essen_rezepte() %}<option value="{{ r.id }}">{{ r.emoji or '🍽' }} {{ r.titel }}</option>{% endfor %}</select>
+    <label>oder freier Text</label><input name="text" maxlength="60" placeholder="z. B. Reste">
+    <div class="ep-knoepfe">
+      <button type="submit">💾 Speichern</button>
+      <a id="epAnsehen" class="ep-ansehen" href="#">📖 Rezept ansehen</a>
+      <button type="button" class="ep-rot" id="epLeeren">🗑 Tag leeren</button>
+    </div>
+    <div id="epVerlegen">
+      <label>📅 verlegen auf <small>(ist der Tag belegt, wird getauscht)</small></label>
+      <div class="ep-zeile"><input type="date" id="epNach"><button type="button" id="epVerlegKnopf">📅 Verlegen</button></div>
+    </div>
+    <p class="ep-tipp" id="epTipp" hidden>Tipp: An der Wand kannst du ein Essen auch einfach auf einen anderen Tag ziehen.</p>
+    <div class="ep-fehler" id="epFehler"></div>
+    <button type="button" class="ep-grau" onclick="this.closest('dialog').close()">Abbrechen</button>
+  </form>
+</dialog>
+<style>
+  dialog#essenPlan { border: none; border-radius: 16px; padding: 18px; width: min(440px, 94vw); box-shadow: 0 10px 34px rgba(0,0,0,.35); color: #222; background: #fff;
+                     max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; }
+  #essenPlan input[type=date] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; min-height: 44px; }
+  dialog#essenPlan::backdrop { background: rgba(0,0,0,.4); }
+  #essenPlan label { display: block; font-size: .85rem; color: #555; margin: 10px 0 3px; }
+  #essenPlan select, #essenPlan input { width: 100%; box-sizing: border-box; margin: 0; font-size: 16px; }
+  #essenPlan .ep-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  #essenPlan .ep-knoepfe > * { flex: 1 1 auto; width: auto; margin: 0; }
+  #essenPlan .ep-ansehen { display: inline-flex; align-items: center; justify-content: center; padding: 9px 12px; border-radius: 10px;
+                           background: #4f8cff; color: #fff; text-decoration: none; font-weight: bold; }
+  #essenPlan .ep-rot { background: #e55; color: #fff; }
+  #essenPlan .ep-zeile { display: flex; gap: 8px; } #essenPlan .ep-zeile input { flex: 1; } #essenPlan .ep-zeile button { width: auto; margin: 0; background: #f0a020; }
+  #essenPlan .ep-tipp { color: #888; font-size: .85rem; margin: 10px 0 0; }
+  #essenPlan .ep-fehler { color: #d9534f; font-weight: bold; min-height: 1em; margin-top: 6px; }
+  #essenPlan .ep-einkauf { background: #fff8e1; border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; }
+  #essenPlan .ep-ek-kopf { font-weight: bold; font-size: 1.05rem; margin-bottom: 6px; } #essenPlan .ep-ek-kopf small { color: #777; font-weight: normal; }
+  #essenPlan .ep-zutaten label { display: flex; align-items: center; gap: 10px; margin: 0; padding: 7px 4px; font-size: 1rem; color: #222; border-bottom: 1px solid #f0e2b8; cursor: pointer; }
+  #essenPlan .ep-zutaten input { width: 22px; height: 22px; flex: none; }
+  #essenPlan textarea { width: 100%; box-sizing: border-box; margin: 8px 0 0; font-size: 16px; }
+  #essenPlan #epEinkaufKnopf { width: 100%; margin: 8px 0 0; background: #f0a020; color: #fff; font-weight: bold; min-height: 46px; }
+  #essenPlan .ep-ek-ok { color: #2e7d32; font-weight: bold; min-height: 1em; margin-top: 6px; }
+  #essenPlan .ep-grau { display: block; width: 100%; margin: 10px 0 0; background: #999; color: #fff; }
+</style>
+<script src="/static/essen_fenster.js?v=2"></script>

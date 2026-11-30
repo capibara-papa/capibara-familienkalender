@@ -1,0 +1,118 @@
+{# test003: Aufgaben-Extras im Wochenkalender – Schlummern (Funktion 5) und Zerplatzen beim Abhaken (Wunsch 14.11.):
+   heute/künftig verschwindet eine erledigte Aufgabe mit einer Platz-Animation; an vergangenen Tagen bleibt sie ✅ sichtbar. #}
+<style>
+  .sl-knopf { width: auto !important; margin: 0 4px !important; padding: 6px 10px !important; background: #eef3ff !important;
+              color: #234 !important; font-size: 1.1rem; border-radius: 10px; }
+  .sl-info { color: #6a5acd; font-weight: bold; }
+  .platz-teil { position: fixed; width: 12px; height: 12px; border-radius: 50%; pointer-events: none; z-index: 10000; }
+  @media (prefers-reduced-motion: reduce) { .platz-teil { display: none; } }
+</style>
+<script>
+(function () {
+  if (typeof zeigeAufgaben !== "function" || !ANGEMELDET) return;
+  const alt = zeigeAufgaben;
+  const HEUTE = new Date().toLocaleDateString("sv-SE");   // JJJJ-MM-TT
+
+  function zerplatzen(el, danach) {        // Seifenblase platzt: bunte Teilchen fliegen weg, das Element schrumpft
+    const r = el.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
+    const farben = ["#ff6b6b", "#ffd93d", "#6bcB77", "#4d96ff", "#c77dff", "#ff9f1c"];
+    const ruhig = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!ruhig) for (let i = 0; i < 22; i++) {
+      const t = document.createElement("div"), a = Math.random() * Math.PI * 2, d = 60 + Math.random() * 110;
+      t.className = "platz-teil"; t.style.left = mx + "px"; t.style.top = my + "px"; t.style.background = farben[i % farben.length];
+      document.body.appendChild(t);
+      t.animate([{ transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
+                 { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d}px)) scale(.2)`, opacity: 0 }],
+                { duration: 650 + Math.random() * 250, easing: "cubic-bezier(.2,.8,.3,1)" }).onfinish = () => t.remove();
+    }
+    const an = el.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(1.15)", opacity: 1, offset: 0.25 },
+                           { transform: "scale(0)", opacity: 0 }], { duration: ruhig ? 1 : 450, easing: "ease-in" });
+    an.onfinish = () => { el.remove(); if (danach) danach(); };
+  }
+
+  function mahnWeg(titel) {               // erledigte Aufgabe auch aus dem Mahn-Fenster („da wartet noch was“) nehmen
+    const vorlage = document.getElementById("mahnVorlage");
+    const stellen = [document.querySelector("#mahnBanner .mb-text"), vorlage && vorlage.content.querySelector(".mb-text")];
+    const muster = new RegExp("• " + esc(titel).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*<small>[^<]*</small>\\s*<br>");
+    stellen.forEach(el => { if (el) el.innerHTML = el.innerHTML.replace(muster, ""); });
+    const leer = el => !el || !el.innerHTML.includes("•");
+    if (leer(stellen[0]) && leer(stellen[1])) {
+      const b = document.getElementById("mahnBanner");
+      if (b) zerplatzen(b);
+      if (vorlage) vorlage.remove();
+    }
+  }
+
+  window.zeigeAufgaben = function (key) {
+    alt(key);
+    const g = AUFGABEN[key];
+    if (!g) return;
+    const tag = String(key).split("|")[0], abHeute = tag >= HEUTE;
+    const zeilen = document.querySelectorAll("#popListe .pop-zeile");
+    // heute und künftig: Erledigtes nicht mehr zeigen (an vergangenen Tagen bleibt es ✅ sichtbar)
+    if (abHeute) {
+      g.aufgaben.forEach((a, i) => { if (a.erledigt && zeilen[i]) zeilen[i].style.display = "none"; });
+      if (g.aufgaben.every(a => a.erledigt)) {
+        const leer = document.createElement("div"); leer.className = "pop-info"; leer.textContent = "🎉 Alles erledigt für heute!";
+        document.getElementById("popListe").appendChild(leer);
+      }
+    }
+    // Abhaken ohne Neuladen: Zeile zerplatzt, Schildchen im Kalender zählt herunter bzw. zerplatzt mit
+    g.aufgaben.forEach((a, i) => {
+      const z = zeilen[i], f = z && z.querySelector("form");
+      if (!f || a.erledigt) return;
+      f.dataset.konfetti = "1";   // der alte Ablauf (Konfetti + Neuladen) überspringt dieses Formular – hier zerplatzt es
+      f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const knopf = f.querySelector("button"); if (knopf) knopf.disabled = true;
+        try {
+          const r = await fetch(f.action, { method: "POST", credentials: "same-origin" });
+          if (!r.ok) throw new Error(r.status);
+        } catch (err) { if (knopf) knopf.disabled = false; hinweis("Abhaken hat nicht geklappt.", true); return; }
+        { const kr = (knopf || f).getBoundingClientRect();   // test003 (Wunsch): Konfetti wie früher
+          if (window.feiernEffekt) window.feiernEffekt(kr.left + kr.width / 2, kr.top + kr.height / 2); }
+        a.erledigt = true; g.offen = Math.max(0, (g.offen || 1) - 1);
+        mahnWeg(a.titel);
+        hinweis(`✅ „${a.titel}“ erledigt${a.punkte ? " – +" + a.punkte + " ⭐" : ""}`);
+        const chip = document.querySelector(`.chip[data-akey="${CSS.escape(key)}"]`);
+        if (abHeute) {
+          zerplatzen(z, () => {
+            if (g.offen === 0) {
+              document.getElementById("popup").close();
+              if (chip) zerplatzen(chip);
+            }
+          });
+          if (chip && g.offen > 0) {
+            const b = chip.querySelector("b"); if (b) b.textContent = g.offen;
+            [...chip.querySelectorAll(".zusatz")].forEach(s => { if (s.textContent.includes(a.titel)) s.remove(); });
+          }
+        } else {
+          z.classList.add("fertig"); f.outerHTML = '<span style="font-size:1.8rem;">✅</span>';
+        }
+      });
+    });
+    g.aufgaben.forEach((a, i) => {
+      const z = zeilen[i];
+      if (!z || a.erledigt || a.virtuell || !a.id) return;
+      const k = document.createElement("button");
+      k.type = "button";
+      k.className = "sl-knopf";
+      k.title = "Erinnerung schlummern – kurz nicht mahnen";
+      k.textContent = "😴";
+      k.onclick = async () => {
+        k.disabled = true;
+        try {
+          const r = await fos("POST", `/aufgaben/${a.id}/schlummern`);
+          const info = document.createElement("small");
+          info.className = "sl-info";
+          info.textContent = ` 😴 schläft bis ${r.schlummer_bis.slice(11, 16)} Uhr`;
+          z.querySelector(".pop-text").appendChild(info);
+          hinweis(`„${a.titel}“ schläft ${r.minuten} Minuten.`);
+        } catch (e) { k.disabled = false; }
+      };
+      const form = z.querySelector("form");
+      z.insertBefore(k, form || null);
+    });
+  };
+})();
+</script>

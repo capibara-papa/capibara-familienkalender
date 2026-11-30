@@ -1,0 +1,32 @@
+/* design.css – Design-Token des Familienkalenders (G3a, 29.11.2026)
+   Zweck: die immer gleichen Farben, Rundungen und Abstände stehen EINMAL hier als CSS-Variablen („Token“).
+   Eingebunden in templates/basis.html ganz oben im <head>, vor allen anderen Stilen; beim Seitenwechsel ohne
+   Neuladen (static/seitenwechsel.js tauscht nur <main>) bleibt diese Datei einfach geladen.
+   Regeln:
+     - Neue Farben nur als Token hier anlegen und mit var(--…) benutzen – keine neuen festen Farbwerte im Code.
+     - Werte hier ändern = Aussehen überall ändern. Ein Token bekommt nur einen Wert, der vorher schon genau so
+       im Code stand (keine „fast gleichen“ Töne zusammenlegen).
+     - Persönliche Gestaltung (Leistenfarbe, Personenfarben), Hintergründe und Skripte setzen Farben teils direkt –
+       diese werden hier NICHT überschrieben.
+     - Achtung: templates/handy.html (eigene Seite ohne basis.html) hat eine eigene Variable --rand (Abstand 12 px);
+       deshalb heißt die Randfarbe hier --farbe-rand. */
+:root {
+  /* Farben */
+  --farbe-haupt: #4f8cff;        /* Blau: Kopfzeile, Knöpfe, Markierungen */
+  --farbe-haupt-hell: #eef3ff;   /* helles Blau: Überfahren, aktiver Eintrag */
+  --farbe-gut: #2e7d32;          /* Grün: erledigt, in Ordnung */
+  --farbe-gefahr: #d9534f;       /* Rot: Löschen, Warnung, Zähler */
+  --flaeche: #f4f6fb;            /* heller Seitengrund / Flächen */
+  --farbe-rand: #e6e6eb;         /* heller Rand / Trennlinie */
+
+  /* Rundungen (häufigste Werte in basis.html) */
+  --rund-klein: 10px;
+  --rund-mittel: 12px;
+  --rund-gross: 18px;
+
+  /* Abstände (häufigste Werte in basis.html) */
+  --abstand-s: 4px;
+  --abstand-m: 8px;
+  --abstand-l: 12px;
+  --abstand-xl: 16px;
+}

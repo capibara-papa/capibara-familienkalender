@@ -1,0 +1,11 @@
+{# 19.11.2026 (Wunsch): Muster aus 9 Punkten (wie bei Android). Bedienung über basis.html (Ereignisse werden dort
+   für alle .muster-feld behandelt – so klappt es auch in der Anmeldekarte, die über dem Kalender eingeblendet wird).
+   einrichten_pid gesetzt = Muster festlegen (zweimal ziehen), sonst = Anmelden. #}
+<div class="muster-feld"{% if einrichten_pid %} data-einrichten="{{ einrichten_pid }}"{% endif %} aria-label="Muster ziehen">
+  <svg viewBox="0 0 300 300" aria-hidden="true">
+    <polyline class="mf-linie" points="" />
+    <line class="mf-zug" x1="0" y1="0" x2="0" y2="0" />
+    {% for i in range(9) %}<circle class="mf-punkt" data-n="{{ i + 1 }}" cx="{{ 50 + (i % 3) * 100 }}" cy="{{ 50 + (i // 3) * 100 }}" r="18" />{% endfor %}
+  </svg>
+  <div class="mf-text">{{ "Muster ziehen" if einrichten_pid else "Muster ziehen zum Anmelden" }}</div>
+</div>

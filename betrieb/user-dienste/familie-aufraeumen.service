@@ -1,0 +1,8 @@
+# Phase E2 (29.11.2026): alte Merker in der Kalender-Datenbank zählen – gelöscht wird erst 14 Tage nach dem ersten Lauf
+[Unit]
+Description=Familienkalender: alte Merker aufräumen
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/BENUTZER/familie/app
+ExecStart=/home/BENUTZER/familie/venv/bin/python /home/BENUTZER/familie/app/aufraeumen.py

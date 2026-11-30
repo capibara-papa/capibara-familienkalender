@@ -1,0 +1,80 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 26.11.2026 (Wunsch Papa): 🔊 Sprache & Töne – der Wandbildschirm spricht. Alles an einer Stelle, alles einzeln schaltbar. #}
+{% with hid="h_sprache_toene", titel="So spricht der Wandbildschirm", punkte=[
+  "Gesprochen wird nur am Wandbildschirm – nie auf dem Handy und nie in der Ruhezeit.",
+  "„🔊 Sprache am Wandbildschirm an“ ist derselbe Schalter wie die Karte „🗣 Stimme“ unter Familie & Zugang → Module & Bereiche. Ist sie aus, verschwindet diese Seite aus dem Menü – einschalten geht dann dort.",
+  "Jeder Anlass hat einen eigenen Schalter (z. B. Begrüßung beim Anmelden, Spiele, Kacheln).",
+  "Mit „▶ Probehören“ hörst du die Stimme auf dem Gerät, auf dem du gerade bist. Antippen der Animation macht sofort still.",
+  "Jede Person kann ihre eigene Stimme wählen (Schwarm oder Butler). Sonst spricht die Stimme, die neben dem Anlass ausgewählt ist, sonst die Familien-Stimme.",
+  "🎵 Spiel-Töne: Wer im Bildschirmschoner mit 🎮 selbst spielt, hört passende, selbst erzeugte Klänge (Punkte, Treffer, Rekord …). Sie klingen nur beim Selbstspielen – nie im Vorführ-Spiel –, nie in der Ruhezeit und nur, wenn die Sprache an ist. Lauter oder leiser geht mit dem Lautstärke-Regler.",
+  "Schwarm (1-c) und Butler (2-b) sind selbst erfundene Stimmen in Grafikkarten-Qualität. „🏛 mit Raum“ legt einen leichten Raumklang darüber. Ganz neue Sätze klingen beim ersten Mal noch einfacher – sie werden auf Papas PC nachgerechnet und klingen danach richtig.",
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+<style>
+  .st-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .st-karte { border: 3px solid #e3e8ef; border-radius: 16px; padding: 12px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+  .st-karte.gewaehlt { border-color: #4f8cff; background: #f2f7ff; }
+  .st-karte b { font-size: 1.15rem; }
+  .st-karte small { color: #555; min-height: 2.4em; }
+  .st-zeile { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eef1f5; flex-wrap: wrap; }
+  .st-zeile label { display: flex; align-items: center; gap: 10px; font-weight: bold; cursor: pointer; }
+  .st-zeile input[type=checkbox] { width: 26px; height: 26px; }
+  .st-zeile small { color: #666; font-weight: normal; }
+</style>
+<form method="post">
+<div class="karte">
+  <h2>🗣 Sprache &amp; Stimme</h2>{# 30.11.2026: Überschrift = Menüname (menue.py) #}
+  {% if current_user.ist_eltern %}
+  <div class="st-zeile"><label><input type="checkbox" name="an" {% if an_alles %}checked{% endif %}> 🔊 Sprache am Wandbildschirm an</label></div>
+  {% for k, titel, text in anlaesse %}
+  <div class="st-zeile"><label><input type="checkbox" name="{{ k }}" {% if schalter[k] %}checked{% endif %}> {{ titel }}</label>
+    <select name="anlass_stimme_{{ k }}" style="width:auto" title="Wer spricht bei diesem Anlass?">
+      <option value="">🗣 Familien-Stimme</option>
+      {% for sk, sv in stimmen.items() %}<option value="{{ sk }}" {% if anlass_stimmen[k] == sk %}selected{% endif %}>{{ sv.emoji }} {{ sv.name }}</option>{% endfor %}
+    </select>
+    <small>{{ text }}</small></div>
+  {% endfor %}
+  <div class="st-zeile"><label>🌙 Ruhezeit von <input type="time" name="ruhe_von" value="{{ ruhe_von }}" style="width:auto"></label>
+    <label>bis <input type="time" name="ruhe_bis" value="{{ ruhe_bis }}" style="width:auto"></label></div>
+  <div class="st-zeile"><label><input type="checkbox" name="edge" {% if edge_an %}checked{% endif %}> 🌐 Online-Betonung (Edge-TTS) für Butler, Schwarm, Roboter, Labor-KI, Juwel</label>
+    <small style="color:#b45309">⚠ Dann geht jeder gesprochene Satz – mit Namen und Terminen – an Microsoft-Server. Standard: aus (alles bleibt zu Hause).</small></div>
+  <div class="st-zeile"><label><input type="checkbox" name="spiel_toene" {% if spiel_toene_an %}checked{% endif %}> 🎵 Spiel-Töne</label>
+    <small>Klänge beim Selbstspielen im Bildschirmschoner (🎮) – nur, wenn die Sprache an ist, nie in der Ruhezeit. Lautstärke wie unten.</small></div>
+  <div class="st-zeile"><label>🔉 Lautstärke <input type="range" name="laut" min="10" max="100" value="{{ laut }}" style="width:200px"></label></div>
+  {% endif %}
+</div>
+
+<div class="karte">
+  <h2>🎭 Die Stimmen</h2>
+  <p><a href="/sprache/labor" style="display:inline-block; padding:10px 18px; border-radius:12px; background:#4f8cff; color:#fff; font-weight:bold; text-decoration:none;">🎛 Stimmen-Labor öffnen – Stimmen mit Schiebereglern einstellen (Hall, Raum, Tonhöhe …)</a></p>
+  <div class="st-gitter">
+    {% for k, s in stimmen.items() %}
+    <div class="st-karte{% if k == meine %} gewaehlt{% endif %}">
+      <b>{{ s.emoji }} {{ s.name }}</b>
+      <small>{{ s.art }}</small>
+      <button type="button" onclick="SPRACHE.probe('{{ k }}')">▶ Probehören</button>
+      {% if current_user.ist_eltern %}<label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" name="raum_{{ k }}" {% if raum[k] %}checked{% endif %} style="width:22px;height:22px"> 🏛 mit Raum</label>{% endif %}
+      <label style="display:flex; gap:8px; align-items:center;"><input type="radio" name="meine_stimme" value="{{ k }}" {% if k == meine %}checked{% endif %} style="width:22px;height:22px"> meine Stimme</label>
+      {% if current_user.ist_eltern %}
+      <label style="display:flex; gap:8px; align-items:center;"><input type="radio" name="familie" value="{{ k }}" {% if k == familie %}checked{% endif %} style="width:22px;height:22px"> Familien-Stimme</label>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+{% if current_user.ist_eltern %}
+<div class="karte">
+  <h2>👨‍👩‍👧‍👦 Stimme je Person</h2>
+  {% for p in personen %}
+  <div class="st-zeile"><label style="min-width:160px">{{ p.emoji or '' }} {{ p.name }}</label>
+    <select name="stimme_{{ p.id }}" style="width:auto">
+      <option value="">wie Familie</option>
+      {% for k, s in stimmen.items() %}<option value="{{ k }}" {% if person_stimmen[p.id] == k %}selected{% endif %}>{{ s.emoji }} {{ s.name }}</option>{% endfor %}
+    </select></div>
+  {% endfor %}
+</div>
+{% endif %}
+<button type="submit">💾 Speichern</button>
+</form>
+{% endblock %}

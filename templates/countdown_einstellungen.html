@@ -1,0 +1,81 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_countdown_einstellungen", titel="Countdowns einstellen", punkte=["Hier legst du fest, wo die Countdown-Kacheln in der Wochenansicht stehen.", "Bei jedem Countdown: Datum, Farbe, anzeigen oder ausblenden, löschen.", "Mit „💾 Speichern“ übernehmen."] %}{% include "neu_hilfe.html" %}{% endwith %}
+<div class="karte">
+  <h2>⚙️ Countdown-Einstellungen</h2>
+  {% if not liste %}<p>Noch keine Countdowns angelegt.</p>{% endif %}
+  {% for c in liste %}
+  <div style="display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid #eee; flex-wrap:wrap;">
+    <span style="font-size:1.8rem;">{{ c.emoji }}</span>
+    <div style="flex:1; min-width:140px;">
+      <b>{{ c.titel }}</b><br>
+      <small style="color:#777;">{% if c.richtung == "heute" %}heute{% else %}{{ c.richtung }} {{ c.zahl }} {{ "Tag" if c.tage == 1 else ("Tagen" if c.richtung == "seit" else "Tage") }}{% endif %}{% if c.ersteller %} · von {{ c.ersteller }}{% endif %}</small>
+    </div>
+    <!-- Anzeigen/Ausblenden umschalten -->
+    <form method="post" action="/countdowns" style="margin:0;">
+      <input type="hidden" name="aktion" value="umschalten">
+      <input type="hidden" name="cid" value="{{ c.id }}">
+      <input type="hidden" name="zurueck" value="einstellungen">
+      <button type="submit" title="Antippen zum Umschalten" style="width:auto; margin:0; padding:10px 12px; {% if not c.anzeigen %}background:#888;{% endif %}">{% if c.anzeigen %}👁 Angezeigt{% else %}🙈 Ausgeblendet{% endif %}</button>
+    </form>
+    <!-- Bearbeiten öffnet das Formular unten -->
+    <a href="/countdowns/einstellungen?b={{ c.id }}#formular" style="background:#f0a020; color:#fff; text-decoration:none; font-weight:bold; border-radius:8px; padding:10px 12px;">✏️ Bearbeiten</a>
+  </div>
+  {% endfor %}
+  <p style="margin-top:12px;"><a href="/countdowns/neu">➕ Neuer Countdown</a></p>
+</div>
+
+{% if b %}
+<div class="karte" id="formular">
+  <h2>✏️ Countdown bearbeiten</h2>
+  <form method="post" action="/countdowns">
+    <input type="hidden" name="aktion" value="speichern">
+    <input type="hidden" name="cid" value="{{ b.id }}">
+    <input type="hidden" name="zurueck" value="einstellungen">
+    <input name="titel" value="{{ b.titel }}" required maxlength="60">
+    <input name="emoji" value="{{ b.emoji }}" maxlength="8">
+    <label>Farbe der Kachel</label>
+    <input name="farbe" type="color" value="{{ b.farbe }}" style="height:48px;">
+    <label>Datum (Zukunft oder Vergangenheit)</label>
+    <input name="datum" type="date" value="{{ b.datum }}" required>
+    <label><input type="checkbox" name="jaehrlich" value="1" style="width:auto" {% if b.jaehrlich %}checked{% endif %}> 🔁 Jährlich wiederholen</label>
+    <label><input type="checkbox" name="anzeigen" value="1" style="width:auto" {% if b.anzeigen %}checked{% endif %}> 👁 Auf dem Bildschirm (Wochenansicht) zeigen</label>
+    <button type="submit">💾 Speichern</button>
+  </form>
+  <p><a href="/countdowns/einstellungen">Abbrechen</a></p>
+  <!-- Löschen als letzter Punkt -->
+  <form method="post" action="/countdowns" onsubmit="return confirm('Diesen Countdown wirklich löschen?');" style="border-top:1px solid #eee; padding-top:12px; margin-top:12px;">
+    <input type="hidden" name="aktion" value="loeschen">
+    <input type="hidden" name="cid" value="{{ b.id }}">
+    <input type="hidden" name="zurueck" value="einstellungen">
+    <button type="submit" style="background:#e55;">🗑 Countdown löschen</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="karte">
+  <h3>📍 Wo sollen die Kacheln in der Wochenansicht stehen?</h3>
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px;">
+    {% for wert, text in [("oben", "⬆️ Über dem Kalender"), ("links", "⬅️ Links daneben"), ("rechts", "➡️ Rechts daneben"), ("unten", "⬇️ Unter dem Kalender")] %}
+    <form method="post" action="/countdowns" style="margin:0;">
+      <input type="hidden" name="aktion" value="position">
+      <input type="hidden" name="wert" value="{{ wert }}">
+      <input type="hidden" name="zurueck" value="einstellungen">
+      <button type="submit" style="padding:12px 6px; {% if countdown_position != wert %}background:#e6e6eb; color:#333;{% endif %}">{% if countdown_position == wert %}✅ {% endif %}{{ text }}</button>
+    </form>
+    {% endfor %}
+  </div>
+</div>
+
+{# 21.11.2026 (Wunsch): Countdowns, die schon oben bei einer Person stehen (z. B. „Urlaub im Wohnmobil“), unten nicht doppelt #}
+<div class="karte">
+  <h3>👤 Countdowns oben bei den Personen</h3>
+  <p><small>Wer sich unter „Gestaltung → Meine Countdowns oben“ einen Countdown in seinen Kopf gelegt hat, sieht ihn dort.
+    Hier stellst du ein, ob dieselbe Kachel unten trotzdem noch einmal erscheint.</small></p>
+  <form method="post" action="/countdowns/nur-oben" style="margin:0;">
+    <input type="hidden" name="an" value="{{ '0' if cd_nur_oben() else '1' }}">
+    <button type="submit" style="width:auto; padding:12px 16px; {% if not cd_nur_oben() %}background:#e6e6eb; color:#333;{% endif %}">
+      {% if cd_nur_oben() %}✅ Nur oben zeigen (unten ausgeblendet){% else %}⬜ Oben und unten zeigen (doppelt){% endif %}</button>
+  </form>
+</div>
+{% endblock %}

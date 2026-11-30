@@ -1,0 +1,17 @@
+# 19.11.2026 (Wunsch): beim Herunterfahren (Power-Knopf oder „Ausschalten“ im Kalender) automatisch eine Sicherung –
+# dieselbe wie jede Nacht um 03:30 (Datenbank, Schlüssel, Fotos; Kopie auf den USB-Stick „FAMILIESICH“, wenn er steckt).
+# So geht es: beim Start trägt er die neueste Sicherung auf den USB-Stick nach; beim Herunterfahren macht er die Sicherung.
+[Unit]
+Description=Familienkalender: Sicherung beim Herunterfahren
+After=local-fs.target network.target mnt-familie\x2dusb.automount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=BENUTZER
+ExecStart=/home/BENUTZER/familie/usb_nachtragen.sh
+ExecStop=/home/BENUTZER/familie/sicherung.sh
+TimeoutStopSec=180
+
+[Install]
+WantedBy=multi-user.target

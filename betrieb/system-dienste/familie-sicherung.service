@@ -1,0 +1,7 @@
+[Unit]
+Description=Familienkalender: Sicherung erstellen
+
+[Service]
+Type=oneshot
+User=BENUTZER
+ExecStart=/home/BENUTZER/familie/sicherung.sh

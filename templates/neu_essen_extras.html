@@ -1,0 +1,121 @@
+{# test003 / Funktion 2: Essen-Extras aus FamilyOS – Wochenumfrage, Daumen hoch/runter, Anzeige im Kalender #}
+<script src="/static/neu.js"></script>
+<style>
+  .neu-daumen { display: inline-flex; gap: 4px; margin-left: 6px; }
+  .neu-daumen button { width: auto; margin: 0; padding: 4px 9px; background: #f1f3f8; color: #333; font-weight: normal; border: 2px solid transparent; }
+  .neu-daumen button.an { border-color: #4f8cff; background: #eef3ff; font-weight: bold; }
+  .uf-option { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 2px solid #eee; border-radius: 12px; margin: 6px 0; cursor: pointer; }
+  .uf-option.meine { border-color: #4f8cff; background: #eef3ff; }
+  .uf-balken { flex: 1; height: 10px; background: #eee; border-radius: 6px; overflow: hidden; max-width: 220px; }
+  .uf-balken div { height: 100%; background: #4f8cff; }
+  .uf-neu { display: flex; flex-wrap: wrap; gap: 6px; }
+  .uf-neu label { display: inline-flex !important; align-items: center; gap: 4px; border: 2px solid #ddd; border-radius: 18px; padding: 4px 12px; margin: 0 !important; cursor: pointer; }
+  .uf-neu label:has(input:checked) { border-color: #4f8cff; background: #eef3ff; font-weight: bold; }
+  .uf-neu input { width: auto; margin: 0 !important; }
+</style>
+
+{% with hid="h_essen_neu", titel="Neu beim Essen", punkte=[
+  "👍/👎 neben jedem Essen und jedem Wunsch: So zeigt jeder, was ihm schmeckt. Nochmal tippen nimmt den Daumen zurück.",
+  "Eltern wählen je Tag, wie das Essen im Wochenkalender erscheint: Bild + Schrift, nur Bild/Symbol oder nur Schrift.",
+  "Wochenumfrage: Eltern stellen 2 bis 12 Gerichte zur Wahl, alle stimmen ab (mehrere Kreuze erlaubt), Eltern beenden die Umfrage.",
+  "Im Rezept gibt es den 👩‍🍳 Kochmodus: große Schrift, Schritt für Schritt."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h3>🗳 Wochenumfrage</h3>
+  <div id="ufInhalt"><small style="color:#999;">lädt …</small></div>
+  {% if eltern %}
+  <details style="margin-top:10px;">
+    <summary style="cursor:pointer; font-weight:bold;">➕ Neue Umfrage starten</summary>
+    <form id="ufForm" style="margin-top:8px;">
+      <input name="titel" value="Was soll es nächste Woche geben?" maxlength="80">
+      <div class="uf-neu">
+        {% for r in rezepte %}<label><input type="checkbox" name="rezept" value="{{ r.id }}"> {{ r.emoji }} {{ r.titel }}</label>{% endfor %}
+      </div>
+      <input name="frei" placeholder="weitere Gerichte frei, mit Komma getrennt (z. B. Pizza, Reste)">
+      <button type="submit">🗳 Umfrage starten</button>
+      <small style="color:#777;">Eine laufende Umfrage wird dabei beendet.</small>
+    </form>
+  </details>
+  {% endif %}
+</div>
+
+<script>
+(function () {
+  const ELTERN = {{ 'true' if eltern else 'false' }};
+
+  function daumenKnoepfe(el, d, pfad) {
+    el.innerHTML = `<button type="button" data-w="1" class="${d.mein_daumen > 0 ? "an" : ""}" title="lecker">👍 ${d.hoch || ""}</button>` +
+                   `<button type="button" data-w="-1" class="${d.mein_daumen < 0 ? "an" : ""}" title="mag ich nicht">👎 ${d.runter || ""}</button>`;
+    el.querySelectorAll("button").forEach(b => b.onclick = async () => {
+      const w = +b.dataset.w, neu = (w === d.mein_daumen) ? 0 : w;
+      try { daumenKnoepfe(el, await fos("POST", pfad, { wert: neu }), pfad); } catch (e) { /* Meldung kommt */ }
+    });
+  }
+
+  async function daumen() {
+    const tage = document.querySelectorAll(".neu-daumen[data-datum]");
+    if (tage.length) {
+      const ds = [...tage].map(x => x.dataset.datum).sort();
+      const plan = await fos("GET", `/essen/plan?von=${ds[0]}&bis=${ds[ds.length - 1]}`);
+      tage.forEach(el => {
+        const t = plan.find(p => p.datum === el.dataset.datum);
+        if (t && t.titel) daumenKnoepfe(el, t, `/essen/plan/${t.datum}/daumen`);
+      });
+      document.querySelectorAll("select.neu-anzeige").forEach(sel => {
+        const t = plan.find(p => p.datum === sel.dataset.datum);
+        if (t) sel.value = t.anzeige;
+        sel.onchange = async () => {
+          try { await fos("PUT", `/essen/plan/${sel.dataset.datum}/anzeige`, { anzeige: sel.value }); hinweis("Anzeige gespeichert."); }
+          catch (e) { /* Meldung kommt */ }
+        };
+      });
+    }
+    const wl = document.querySelectorAll(".neu-daumen[data-wunsch]");
+    if (wl.length) {
+      const wuensche = await fos("GET", "/essen/wuensche");
+      wl.forEach(el => {
+        const w = wuensche.find(x => x.id === +el.dataset.wunsch);
+        if (w) daumenKnoepfe(el, w, `/essen/wuensche/${w.id}/daumen`);
+      });
+    }
+  }
+
+  function umfrageZeigen(u) {
+    const box = document.getElementById("ufInhalt");
+    if (!u) { box.innerHTML = '<small style="color:#999;">Gerade läuft keine Umfrage.</small>'; return; }
+    const max = Math.max(1, ...u.optionen.map(o => o.stimmen));
+    box.innerHTML = `<p><b>${esc(u.titel)}</b> ${u.offen ? "" : '<small style="color:#d9534f;">(beendet)</small>'}</p>` +
+      u.optionen.map(o => `<div class="uf-option ${o.meine ? "meine" : ""}" data-o="${o.id}" data-meine="${o.meine ? 1 : 0}">
+        <span style="font-size:1.4rem;">${esc(o.emoji)}</span><b style="min-width:140px;">${esc(o.titel)}</b>
+        <div class="uf-balken"><div style="width:${100 * o.stimmen / max}%"></div></div>
+        <span>${o.stimmen} ${esc(o.wer.join(" "))}</span></div>`).join("") +
+      (u.offen ? '<small style="color:#777;">Antippen = Stimme geben oder zurücknehmen.</small>' : "") +
+      (ELTERN && u.offen ? ' <button type="button" id="ufZu" style="width:auto; background:#d9534f; margin-left:10px;">Umfrage beenden</button>' : "");
+    if (u.offen) box.querySelectorAll(".uf-option").forEach(el => el.onclick = async () => {
+      try { umfrageZeigen(await fos("POST", `/essen/umfrage/${u.id}/stimme`, { option_id: +el.dataset.o, an: el.dataset.meine !== "1" })); }
+      catch (e) { /* Meldung kommt */ }
+    });
+    const zu = document.getElementById("ufZu");
+    if (zu) zu.onclick = async () => {
+      if (!confirm("Umfrage beenden? Danach kann niemand mehr abstimmen.")) return;
+      umfrageZeigen(await fos("POST", `/essen/umfrage/${u.id}/schliessen`));
+    };
+  }
+
+  const form = document.getElementById("ufForm");
+  if (form) form.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(form);
+    const optionen = f.getAll("rezept").map(id => ({ rezept_id: +id }))
+      .concat(f.get("frei").split(",").map(s => s.trim()).filter(Boolean).map(t => ({ text: t })));
+    try {
+      umfrageZeigen(await fos("POST", "/essen/umfrage", { titel: f.get("titel"), optionen }));
+      form.reset(); form.closest("details").open = false; hinweis("Umfrage gestartet.");
+    } catch (err) { /* Meldung kommt */ }
+  };
+
+  fos("GET", "/essen/umfrage").then(umfrageZeigen).catch(() => {});
+  daumen().catch(() => {});
+})();
+</script>

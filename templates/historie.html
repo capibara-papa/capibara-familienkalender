@@ -1,0 +1,39 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_historie", titel="Was ist das Einstellungs-Protokoll?", punkte=["Hier steht, wer wann was geändert hat.", "Mit Person, Art und Datum filtern.", "Einträge lassen sich nicht ändern – so bleibt alles nachvollziehbar."] %}{% include "neu_hilfe.html" %}{% endwith %}
+<div class="karte">
+  <h2>📖 Einstellungs-Protokoll</h2>{# 30.11.2026: Überschrift = Menüname (menue.py) #}
+  <small>Nur lesbar. Einträge werden nach 14 Tagen automatisch gelöscht.</small>
+  <form method="get">
+    <label>Person</label>
+    <select name="person">
+      <option value="">Alle</option>
+      {% for n in namen %}<option value="{{ n.name }}" {% if n.name == f_person %}selected{% endif %}>{{ n.name }}</option>{% endfor %}
+    </select>
+    <label>Art der Aktion</label>
+    <select name="aktion">
+      <option value="">Alle</option>
+      <option value="eingefügt" {% if f_aktion == 'eingefügt' %}selected{% endif %}>Eingefügt</option>
+      <option value="abgehakt" {% if f_aktion == 'abgehakt' %}selected{% endif %}>Abgehakt</option>
+      <option value="rückgängig" {% if f_aktion == 'rückgängig' %}selected{% endif %}>Rückgängig</option>
+      <option value="gelöscht" {% if f_aktion == 'gelöscht' %}selected{% endif %}>Gelöscht</option>
+      <option value="fehlgeschlagen" {% if f_aktion == 'fehlgeschlagen' %}selected{% endif %}>Anmeldung fehlgeschlagen</option>
+      <option value="verweigert" {% if f_aktion == 'verweigert' %}selected{% endif %}>Zugriff verweigert</option>
+    </select>
+    <label>Datum</label>
+    <input name="datum" type="date" value="{{ f_datum }}">
+    <button type="submit">Filtern</button>
+  </form>
+</div>
+<div class="karte">
+  {% if not eintraege %}<p>Keine Einträge.</p>{% endif %}
+  {% for h in eintraege %}
+    <div style="border-bottom:1px solid #eee; padding:8px 6px;{% if 'fehlgeschlagen' in h.aktion or 'verweigert' in h.aktion %} background:#ffd6e7; border-radius:8px;{% endif %}">
+      <small style="color:#777">{{ h.zeit[8:10] }}.{{ h.zeit[5:7] }}.{{ h.zeit[0:4] }} {{ h.zeit[11:16] }} Uhr</small><br>
+      <strong>{{ h.benutzer }}</strong> {{ h.aktion }}:
+      {{ h.objekt }}{% if h.betroffen %} <small>(für {{ h.betroffen }})</small>{% endif %}
+      {% if h.alt or h.neu %}<br><small>{{ h.alt }} → {{ h.neu }}</small>{% endif %}
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

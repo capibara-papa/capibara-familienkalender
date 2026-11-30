@@ -1,0 +1,46 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 29.11.2026: 🤖 Was macht Claude gerade? – Stand aus daten/claude_arbeit.json, alle 10 s neu (ohne Neuladen) #}
+<style>
+  .ca-jetzt { font-size: 1.35rem; font-weight: bold; display: flex; align-items: center; gap: 12px; }
+  .ca-puls { width: 16px; height: 16px; border-radius: 50%; background: #43a047; flex: none; animation: caPuls 1.4s ease-in-out infinite; }
+  @keyframes caPuls { 0%, 100% { transform: scale(.8); opacity: .5; } 50% { transform: scale(1.15); opacity: 1; } }
+  .ca-schritt { color: #4f6b8f; margin: 6px 0 0 28px; }
+  .ca-liste { list-style: none; padding: 0; margin: 0; }
+  .ca-liste li { padding: 8px 4px; border-bottom: 1px solid #e3e8f0; display: flex; gap: 10px; align-items: center; }
+  .ca-liste li.fertig { color: #6b7a90; }
+  .ca-liste li.laeuft { font-weight: bold; background: #eef6ff; border-radius: 8px; }
+  .ca-log { font-family: ui-monospace, monospace; font-size: .95rem; max-height: 340px; overflow: auto; }
+  .ca-log div { padding: 3px 0; border-bottom: 1px dashed #e3e8f0; }
+</style>
+{# 30.11.2026 (Team-Durchsicht): Hilfe überall #}{% with hid="h_claude_arbeit", titel="Was zeigt diese Seite?", punkte=["Hier siehst du, woran Claude (der Computer-Helfer) gerade am Kalender arbeitet.", "Ganz oben steht die aktuelle Aufgabe, darunter der aktuelle Schritt.","„Aufgabenliste“: was erledigt ist und was noch kommt. „Verlauf“: was zuletzt passiert ist.", "Du musst nichts tun – die Seite aktualisiert sich alle 10 Sekunden von selbst."] %}{% include "neu_hilfe.html" %}{% endwith %}
+<div class="karte">
+  <h2>🛠 Was macht Claude gerade?</h2>
+  <div class="ca-jetzt"><span class="ca-puls"></span><span id="caAktuell">{{ stand.aktuell }}</span></div>
+  <div class="ca-schritt" id="caSchritt">{{ stand.schritt or "" }}</div>
+  <small style="color:#888; margin-left:28px;">zuletzt eingetragen: <span id="caZeit">{{ stand.zeit or "–" }}</span> · die Seite aktualisiert sich alle 10 Sekunden</small>
+</div>
+<div class="karte"><h2>📋 Aufgabenliste</h2><ul class="ca-liste" id="caListe"></ul></div>
+<div class="karte"><h2>🕑 Verlauf</h2><div class="ca-log" id="caLog"></div></div>
+<script id="caDaten" type="application/json">{{ stand|tojson }}</script>
+<script>
+(function () {
+  var Z = { fertig: "✅", laeuft: "⏳", offen: "⬜" };
+  function esc(t) { var d = document.createElement("div"); d.textContent = t == null ? "" : String(t); return d.innerHTML; }
+  function zeigen(s) {
+    document.getElementById("caAktuell").textContent = s.aktuell || "";
+    document.getElementById("caSchritt").textContent = s.schritt || "";
+    document.getElementById("caZeit").textContent = s.zeit || "–";
+    document.getElementById("caListe").innerHTML = (s.liste || []).map(function (x) {
+      return '<li class="' + esc(x.stand) + '">' + (Z[x.stand] || "⬜") + " " + esc(x.titel) + "</li>"; }).join("");
+    document.getElementById("caLog").innerHTML = (s.log || []).slice().reverse().map(function (x) {
+      return "<div>" + esc(x.zeit) + "  " + esc(x.text) + "</div>"; }).join("");
+  }
+  zeigen(JSON.parse(document.getElementById("caDaten").textContent));
+  var t = setInterval(function () {
+    if (!document.getElementById("caListe")) { clearInterval(t); return; }   // Seite verlassen
+    fetch("/claude-arbeit.json", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(zeigen).catch(function () {});
+  }, 10000);
+})();
+</script>
+{% endblock %}

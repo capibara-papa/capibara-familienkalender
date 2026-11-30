@@ -1,0 +1,49 @@
+{# 30.11.2026: Live-Radarbild (aus der Bewegungsmelder-Karte hierher verschoben) – eingebunden in neu_radar.html #}
+  {# 30.11.2026 (Papa: „damit man es ausrichten kann“): Live-Radarbild – fragt nur, solange diese Seite offen ist #}
+  <div class="karte" id="radarLive">
+    <h2>📡 Radar ausrichten (live)</h2>
+    <p style="margin:0 0 10px; color:#555;">Stell dich vor den Bildschirm und geh langsam nach hinten. Der Punkt zeigt, wie weit
+       du weg bist: <b>orange</b> = Bewegung, <b>blau</b> = stillstehend. Die gestrichelte grüne Linie ist die eingestellte
+       Reichweite. Das Radar misst nur die <b>Entfernung</b> – nicht links/rechts – und sieht auch durch dünne Wände und Türen.</p>
+    <div id="radarText" style="font-weight:600; margin-bottom:8px;">Warte auf das Radar …</div>
+    <div style="position:relative; height:46px; border-radius:10px; background:linear-gradient(90deg,#eef7ef,#f4f4f4); border:1px solid #ddd; overflow:hidden;">
+      <div id="radarGrenze" style="position:absolute; top:0; bottom:0; border-left:2px dashed #2f7d45;"></div>
+      <div id="radarB" title="Bewegung" style="position:absolute; top:6px; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:#f08c1a; display:none;"></div>
+      <div id="radarS" title="still" style="position:absolute; top:24px; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:#2f6fd0; display:none;"></div>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:.8rem; color:#777; margin-top:2px;"><span>0 m (Bildschirm)</span><span>2 m</span><span>4 m</span><span>6 m</span></div>
+    <div style="margin-top:12px; font-size:.85rem; color:#555;">Signalstärke je Zone (je 0,75 m, links = nah) – oben Bewegung, unten still:</div>
+    <div id="radarZonenB" style="display:flex; gap:3px; align-items:flex-end; height:46px; margin-top:4px;"></div>
+    <div id="radarZonenS" style="display:flex; gap:3px; align-items:flex-start; height:46px; margin-top:2px;"></div>
+  </div>
+  <script>(function () {
+    var box = document.getElementById("radarLive"); if (!box || box.dataset.laeuft) { return; } box.dataset.laeuft = "1";
+    var MAX = 600, text = document.getElementById("radarText"), takt = null;
+    function pos(cm) { return Math.max(0, Math.min(100, cm / MAX * 100)) + "%"; }
+    function zonen(el, werte, farbe, unten) {
+      el.innerHTML = (werte || []).map(function (v) { return '<div style="flex:1; height:' + Math.max(2, Math.min(100, v)) + '%; background:' + farbe + '; border-radius:' + (unten ? '0 0 3px 3px' : '3px 3px 0 0') + ';"></div>'; }).join("");
+    }
+    function holen() {
+      if (!document.body.contains(box)) { clearInterval(takt); return; }
+      if (document.hidden) { return; }
+      fetch("/wandbildschirm/radar.json", { cache: "no-store", credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+        var s = d.stand, b = document.getElementById("radarB"), st = document.getElementById("radarS");
+        document.getElementById("radarGrenze").style.left = pos(d.bis_cm);
+        if (!s) { text.textContent = "Kein Radar gefunden – ist der Radar-Dienst eingerichtet und das Radar eingesteckt?"; b.style.display = st.style.display = "none"; return; }
+        if (s.aus) { text.textContent = "📡 Das Radar startet gerade … (ein paar Sekunden)"; b.style.display = st.style.display = "none"; return; }
+        if (s.fehler) { text.textContent = "⚠️ " + s.fehler; b.style.display = st.style.display = "none"; return; }
+        var z = s.zustand, beweg = z === 1 || z === 3, still = z === 2 || z === 3;
+        b.style.display = beweg ? "block" : "none"; st.style.display = still ? "block" : "none";
+        if (beweg) { b.style.left = pos(s.bewegung_cm); }
+        if (still) { st.style.left = pos(s.still_cm); }
+        var nah = Math.min(beweg ? s.bewegung_cm : 1e9, still ? s.still_cm : 1e9);
+        text.textContent = !z ? "Niemand erkannt." : (beweg ? "Bewegung" : "Steht still") + " in " + (nah / 100).toFixed(1).replace(".", ",") + " m" +
+          (nah <= d.bis_cm ? " – innerhalb der Reichweite ✅" : " – außerhalb der Reichweite");
+        zonen(document.getElementById("radarZonenB"), s.gates_bewegung, "#f08c1a", false);
+        zonen(document.getElementById("radarZonenS"), s.gates_still, "#2f6fd0", true);
+      }).catch(function () {});
+    }
+    holen(); takt = setInterval(holen, 500);
+    // 30.11.2026 (Papa: „da geht nix live“): KEIN Stopp bei „seitenwechsel“ – das Ereignis kommt NACH dem Start dieser
+    // Skripte (seitenwechsel.js) und hat das Live-Bild sofort wieder abgeschaltet. Gestoppt wird, sobald die Box weg ist.
+  })();</script>

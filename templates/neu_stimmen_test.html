@@ -1,0 +1,450 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 27.11.2026 (Papa: „Stellschrauben … Seite zum Testen unter System → Stimmen“): 🎙 Stimmen-Testlabor – bereich_stimmen_test.py #}
+{% with hid="h_stimmen_test", titel="So funktioniert das Stimmen-Testlabor", punkte=[
+  "Oben eine Stimme wählen (z. B. 14-e Riese). Der Ton kommt aus dem Gerät, auf dem du gerade bist – mit der Animation der Stimme. Ausprobieren verändert nichts – erst „💾 Speichern“ wirkt.",
+  "⚡ Piper (Sofort-Stimme): rechnet der Kalender-Rechner selbst, jeden Satz in etwa einer Sekunde, klingt aber einfacher. „💾 Als Ersatz speichern“ = so spricht die Stimme nur, solange die Grafikkarte einen Satz noch nicht fertig hat.",
+  "📚 Fertige Sätze: die Sätze, die schon fertig auf dem Kalender-Rechner liegen, nachträglich verstellen (Tempo, Tonhöhe, Tiefen, Höhen, Raum).",
+  "Alles läuft nur auf dem Kalender-Rechner – ohne PC und ohne Internet. Fehlt einer Stimme ein Satz, spricht ihn Pocket mit ihrer Vorlage.",
+  "⚡ Pocket TTS: auch sofort auf dem Kalender-Rechner, aber viel natürlicher – und es kann eine Vorlage nachsprechen (unsere erfundenen Stimmen oder eine eigene Aufnahme).",
+  "🎤 Eigene Stimme aufnehmen: am Handy „Aufnehmen“ tippen, den Text vorlesen (10–20 Sekunden), fertig. Nur mit Einverständnis der Person, deren Stimme es ist.",
+  "👪 Eigene Stimmen: eine ausprobierte Einstellung mit Namen, Emoji, Animation und Sprüche-Art speichern – sie steht danach überall in der Stimmen-Auswahl (Sprache & Stimme, je Person, je Anlass)."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+<style>
+  .st-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 22px; }
+  .st-regler label { display: flex; justify-content: space-between; gap: 8px; font-weight: bold; margin-bottom: 0; }
+  .st-regler label span { font-weight: normal; color: #4f6b8f; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .st-regler input[type=range] { width: 100%; height: 34px; accent-color: var(--farbe-haupt); }
+  .st-regler small { display: block; color: #6b7a90; line-height: 1.3; }
+  .st-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .st-knoepfe button { width: auto; }
+  .st-meldung { min-height: 1.4em; font-weight: bold; color: var(--farbe-gut); margin-top: 8px; }
+  .st-meldung.fehler { color: #c62828; }
+  .st-zeit { display: inline-block; padding: 2px 10px; border-radius: 10px; background: #e8f5e9; color: #1b5e20; font-weight: bold; }
+  .st-warn { background: #fff4e5; border-left: 6px solid #f0a020; padding: 8px 12px; border-radius: 8px; margin-top: 10px; }
+</style>
+
+<div class="karte">
+  <h2>🎙 Stimmen-Testlabor</h2>
+  <div class="st-regler"><label for="stStimme">🎭 Welche Stimme?</label>
+    <select id="stStimme">{% for k, s in stimmen.items() %}<option value="{{ k }}">{{ s.emoji }} {{ s.name }}</option>{% endfor %}</select></div>
+  <p style="margin:8px 0 0" id="stStatus">⚡ Pocket-Dienst: <b id="stPocket">{{ "✅ läuft" if pocket_an else "❌ aus" }}</b></p>
+  <div id="stEigen" class="st-warn" style="display:none">⚠ Für diese Stimme ist im alten <a href="/sprache/labor">Stimmen-Labor</a> etwas gespeichert –
+    dann spricht sie <b>immer</b> mit Piper statt mit der Grafikkarte. Dort mit „↺ Zurücksetzen“ aufheben, wenn das nicht gewollt ist.</div>
+</div>
+
+<div class="karte">
+  <h2>⚡ Piper – Sofort-Stimme <small style="font-weight:normal">– rechnet der Kalender-Rechner selbst</small></h2>
+  <div class="st-gitter">
+    <div class="st-regler"><label for="soModell">🗣 Grundstimme</label>
+      <select id="soModell">{% for m in modelle %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select>
+      <small>Die freien Piper-Stimmen auf dem Kalender-Rechner.</small></div>
+    <div class="st-regler" id="soSprecherBox" style="display:none"><label for="soSprecher">👥 Sprecher</label><select id="soSprecher"></select>
+      <small>Diese Grundstimme hat viele Sprecher – durchprobieren lohnt sich.</small></div>
+  </div>
+  <div class="st-regler" style="margin-top:12px"><label for="soText">📝 Text zum Anhören</label>
+    <textarea id="soText" rows="2" maxlength="300"></textarea>
+    <small>Beliebiger Satz – die Sofort-Stimme kann alles sprechen.</small></div>
+  <div class="st-gitter" style="margin-top:12px">
+    {% for k, titel, lo, hi, schritt, std, einheit, info in sofort_regler %}
+    <div class="st-regler"><label for="so_{{ k }}">{{ titel }} <span id="sow_{{ k }}">{{ std }} {{ einheit }}</span></label>
+      <input type="range" id="so_{{ k }}" data-k="{{ k }}" data-einheit="{{ einheit }}" min="{{ lo }}" max="{{ hi }}" step="{{ schritt }}" value="{{ std }}">
+      <small>{{ info }}</small></div>
+    {% endfor %}
+  </div>
+  <h3 style="margin:14px 0 6px">⚡ Schnellwahl</h3>
+  <div class="st-knoepfe" style="margin-top:0">
+    <button type="button" data-so-mix="neutral">⚪ Neutral</button>
+    <button type="button" data-so-mix="riese">🍳 Riese-Versuch</button>
+    <button type="button" data-so-mix="ruhig">😌 Ruhig &amp; tief</button>
+    <button type="button" data-so-mix="lebhaft">😄 Lebhaft</button>
+    <button type="button" data-so-mix="roboter">🤖 Roboter</button>
+  </div>
+  <div class="st-knoepfe">
+    <button type="button" id="soHoeren" style="background:var(--farbe-gut)">▶ Anhören</button>
+    <button type="button" id="soVergleich" style="background:#5c6bc0">🎧 Fertiger Satz zum Vergleich</button>
+    <button type="button" id="soSpeichern">💾 Als Ersatz speichern</button>
+    <button type="button" id="soReset" style="background:#9e9e9e">↺ Zurücksetzen</button>
+    <button type="button" data-eigen-aus="piper" style="background:#8e24aa">👪 Als eigene Stimme speichern …</button>
+  </div>
+  <div id="soMeldung" class="st-meldung"></div>
+</div>
+
+<div class="karte">
+  <h2>📚 Fertige Sätze <small style="font-weight:normal">– liegen schon auf dem Kalender-Rechner, nachträglich verstellen</small></h2>
+  <div class="st-regler"><label for="grSatz">📚 Fertiger Satz</label>
+    <select id="grSatz"></select>
+    <small id="grAnzahl">Diese Sätze liegen für die Stimme schon fertig auf dem Kalender-Rechner.</small></div>
+  <label style="display:flex; align-items:center; gap:10px; margin:12px 0 0; cursor:pointer;">
+    <input type="checkbox" id="grRaum" style="width:22px; height:22px; margin:0;"> 🏛 Raum an (zum Anhören; der Schalter der Stimme steht unter <a href="/sprache-toene">Sprache &amp; Stimme</a>)</label>
+  <div class="st-gitter" style="margin-top:12px">
+    {% for k, titel, lo, hi, schritt, std, einheit, info in gross_regler %}
+    <div class="st-regler"><label for="gr_{{ k }}">{{ titel }} <span id="grw_{{ k }}">{{ std }} {{ einheit }}</span></label>
+      <input type="range" id="gr_{{ k }}" data-k="{{ k }}" data-einheit="{{ einheit }}" min="{{ lo }}" max="{{ hi }}" step="{{ schritt }}" value="{{ std }}">
+      <small>{{ info }}</small></div>
+    {% endfor %}
+  </div>
+  <div class="st-knoepfe">
+    <button type="button" id="grHoeren" style="background:var(--farbe-gut)">▶ Anhören mit Reglern</button>
+    <button type="button" id="grOriginal" style="background:#5c6bc0">🎧 Unverändert</button>
+    <button type="button" id="grSpeichern">💾 Speichern</button>
+    <button type="button" id="grReset" style="background:#9e9e9e">↺ Zurücksetzen</button>
+  </div>
+  <div id="grMeldung" class="st-meldung"></div>
+</div>
+<div class="karte">
+  <h2>⚡ Pocket TTS <small style="font-weight:normal">– sofort auf dem Kalender-Rechner, natürlich, mit Vorlage</small></h2>
+  <div class="st-gitter">
+    <div class="st-regler"><label for="pkVorlage">🎙 Wen soll Pocket nachsprechen?</label>
+      <select id="pkVorlage"></select>
+      <small>Vorlage = eine Hörprobe. Unsere erfundenen Stimmen oder deine Aufnahmen.</small></div>
+    <div class="st-regler" id="pkStimmeBox"><label for="pkStimme">🗣 Eingebaute Pocket-Stimme</label>
+      <select id="pkStimme">{% for v in pocket_stimmen %}<option value="{{ v }}">{{ v|capitalize }}{% if v == "juergen" %} (deutsch){% endif %}</option>{% endfor %}</select>
+      <small>Nur, wenn oben „eingebaute Stimme“ gewählt ist.</small></div>
+  </div>
+  <div class="st-regler" style="margin-top:12px"><label for="pkText">📝 Text zum Anhören</label>
+    <textarea id="pkText" rows="2" maxlength="300"></textarea></div>
+  <div class="st-gitter" style="margin-top:12px">
+    {% for k, titel, lo, hi, schritt, std, einheit, info in pocket_regler %}
+    <div class="st-regler"><label for="pk_{{ k }}">{{ titel }} <span id="pkw_{{ k }}">{{ std }} {{ einheit }}</span></label>
+      <input type="range" id="pk_{{ k }}" data-k="{{ k }}" data-einheit="{{ einheit }}" min="{{ lo }}" max="{{ hi }}" step="{{ schritt }}" value="{{ std }}">
+      <small>{{ info }}</small></div>
+    {% endfor %}
+  </div>
+  <div class="st-knoepfe">
+    <button type="button" id="pkHoeren" style="background:var(--farbe-gut)">▶ Anhören</button>
+    <button type="button" data-eigen-aus="pocket" style="background:#8e24aa">👪 Als eigene Stimme speichern …</button>
+  </div>
+  <div id="pkMeldung" class="st-meldung"></div>
+</div>
+
+<div class="karte">
+  <h2>🎤 Eigene Stimme aufnehmen</h2>
+  <ol style="margin:0 0 8px; padding-left:20px; line-height:1.5">
+    <li>Diese Seite <b>am Handy</b> öffnen (geht auch am PC mit einer fertigen Aufnahme-Datei).</li>
+    <li>Ruhiger Raum, Handy etwa eine Handbreit vor den Mund.</li>
+    <li>„🎤 Aufnehmen“ tippen – das Handy öffnet seine Aufnahme. Diesen Text in normaler Stimme vorlesen (10–20 Sekunden):</li>
+  </ol>
+  <blockquote id="auText" style="margin:0 0 10px; padding:10px 14px; background:var(--flaeche); border-radius:10px; font-size:1.1rem; line-height:1.5">{{ vorlese_text }}</blockquote>
+  <div class="st-gitter">
+    <div class="st-regler"><label for="auName">🏷 Name der Aufnahme</label><input type="text" id="auName" maxlength="60" placeholder="z. B. Papa normal"></div>
+    <div class="st-regler"><label for="auDatei">🎤 Aufnahme</label>
+      <input type="file" id="auDatei" accept="audio/*" capture="user">
+      <small>Am Handy öffnet sich die Aufnahme. Alternativ eine fertige Datei (m4a, mp3, wav …) wählen.</small></div>
+  </div>
+  <label style="display:flex; align-items:flex-start; gap:10px; margin:12px 0 0; cursor:pointer;">
+    <input type="checkbox" id="auOk" style="width:22px; height:22px; margin:2px 0 0; flex:none;">
+    <span>✅ Das ist meine eigene Stimme – oder die Person (bei Kindern: wir Eltern) ist ausdrücklich einverstanden, dass ihre Stimme hier nachgesprochen wird. Keine Stimmen fremder Personen.</span></label>
+  <label style="display:flex; align-items:center; gap:10px; margin:8px 0 0; cursor:pointer;">
+    <input type="checkbox" id="auTextOk" checked style="width:22px; height:22px; margin:0;"> 📜 Ich habe genau den Text oben vorgelesen (macht die Grafikkarte genauer)</label>
+  <div class="st-knoepfe"><button type="button" id="auHoch" style="background:var(--farbe-gut)">⬆ Aufnahme speichern</button></div>
+  <div id="auMeldung" class="st-meldung"></div>
+  <h3 style="margin:16px 0 6px">📂 Vorlagen</h3>
+  <div id="vlListe"><small>⏳ wird geladen …</small></div>
+</div>
+
+<div class="karte" id="eiKarte">
+  <h2>👪 Eigene Stimmen</h2>
+  <div id="eiListe">
+    {% for e in eigene %}
+    <div class="st-eigen" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid #e3e8f0">
+      <span style="font-size:1.5rem">{{ e.emoji }}</span><b>{{ e.name }}</b>
+      <small style="color:#6b7a90">{{ "Pocket" if e.quelle != "piper" else "Piper" }}{% if e.basis %} + fertige Sätze von {{ e.basis }}{% endif %} · {{ charaktere.get(e.charakter, "neutral") }} · von {{ e.von }}</small>
+      <span style="flex:1"></span>
+      <button type="button" data-ei-probe="{{ e.id }}" style="width:auto">▶ Probe</button>
+      <button type="button" data-ei-weg="{{ e.id }}" data-name="{{ e.name }}" style="width:auto; background:#c62828" title="Eigene Stimme löschen" aria-label="Eigene Stimme löschen">🗑</button>
+    </div>
+    {% else %}<p><small>Noch keine eigenen Stimmen. Oben bei Piper oder Pocket etwas einstellen und „👪 Als eigene Stimme speichern …“ drücken.</small></p>{% endfor %}
+  </div>
+  <div id="eiForm" style="display:none; margin-top:12px; padding:12px; border-radius:12px; background:#f6effa">
+    <h3 style="margin:0 0 8px">➕ Neue eigene Stimme <small id="eiAus" style="font-weight:normal"></small></h3>
+    <div class="st-gitter">
+      <div class="st-regler"><label for="eiName">🏷 Name</label><input type="text" id="eiName" maxlength="40" placeholder="z. B. Opa Brummbär"></div>
+      <div class="st-regler"><label for="eiEmoji">😀 Emoji</label><input type="text" id="eiEmoji" maxlength="4" value="🎙"></div>
+      <div class="st-regler"><label for="eiAnim">✨ Animation</label>
+        <select id="eiAnim">{% for a in animationen %}<option value="{{ a }}">{{ a }}</option>{% endfor %}</select></div>
+      <div class="st-regler"><label for="eiCharakter">💬 Sprüche-Art</label>
+        <select id="eiCharakter">{% for k, t in charaktere.items() %}<option value="{{ k }}"{% if k == "neutral" %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+        <small>Welche Begrüßungen und Sprüche die Stimme sagt.</small></div>
+      <div class="st-regler" id="eiBasisBox"><label for="eiBasis">📚 Fertige Sätze einer Stimme mitbenutzen</label>
+        <select id="eiBasis"><option value="">– nein, alles mit Pocket –</option>
+          {% for k, s in stimmen.items() if not k.startswith("eigen_") %}<option value="{{ k }}">{{ s.emoji }} {{ s.name }}</option>{% endfor %}</select>
+        <small>Sinnvoll bei einer Abwandlung, z. B. „Riese, aber tiefer“: die fertigen Riesen-Sätze mit deinem Klang, neue Sätze spricht Pocket.</small></div>
+    </div>
+    <div class="st-regler" style="margin-top:8px"><label for="eiBeschr">📝 Kurze Beschreibung (optional)</label><input type="text" id="eiBeschr" maxlength="120"></div>
+    <div class="st-knoepfe">
+      <button type="button" id="eiSpeichern" style="background:#8e24aa">💾 Stimme speichern</button>
+      <button type="button" id="eiAbbrechen" style="background:#9e9e9e">Abbrechen</button>
+    </div>
+  </div>
+  <div id="eiMeldung" class="st-meldung"></div>
+</div>
+
+<p><a href="/sprache/labor">🎛 Altes Stimmen-Labor (mit Roboter, Echo, Funk …)</a> · <a href="/sprache-toene">🗣 Sprache &amp; Stimme</a></p>
+
+<script id="stDaten" type="application/json">{{ {"stimmen": stimmen, "modelle": modelle}|tojson }}</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById("stDaten").textContent);
+  var $ = function (id) { return document.getElementById(id); };
+  var SO = Array.prototype.slice.call(document.querySelectorAll("input[id^=so_]"));
+  var GR = Array.prototype.slice.call(document.querySelectorAll("input[id^=gr_]"));
+  var SO_STD = {}, GR_STD = {};
+  SO.forEach(function (r) { SO_STD[r.dataset.k] = parseFloat(r.defaultValue); });
+  GR.forEach(function (r) { GR_STD[r.dataset.k] = parseFloat(r.defaultValue); });
+  var MIX = {
+    neutral: {},
+    riese:   { modell: "de_DE-karlsson-low", tempo: 0.9, lebendig: 0.8, rhythmus: 1.0, satzpause: 0.4, tonhoehe: -3, bass: 5, hoehen: -2, hall: 12 },
+    ruhig:   { modell: "de_DE-thorsten-medium", tempo: 0.85, lebendig: 0.5, rhythmus: 0.6, satzpause: 0.5, tonhoehe: -2, bass: 3, hall: 20 },
+    lebhaft: { tempo: 1.1, lebendig: 1.0, rhythmus: 1.2, satzpause: 0.15, hoehen: 2 },
+    roboter: { tempo: 0.95, lebendig: 0.05, rhythmus: 0.05, satzpause: 0.3, hall: 25 }
+  };
+  function zeigen(r, vor) { $(vor + r.dataset.k).textContent = r.value + " " + r.dataset.einheit; }
+  SO.forEach(function (r) { r.addEventListener("input", function () { zeigen(r, "sow_"); }); });
+  GR.forEach(function (r) { r.addEventListener("input", function () { zeigen(r, "grw_"); }); });
+  function setzen(liste, std, p, vor) {
+    liste.forEach(function (r) { var k = r.dataset.k; r.value = (p && k in p) ? p[k] : std[k]; zeigen(r, vor); });
+  }
+  function sprecherFuellen(wert) {
+    var m = D.modelle.filter(function (x) { return x.id === $("soModell").value; })[0], s = $("soSprecher");
+    s.innerHTML = ""; $("soSprecherBox").style.display = m && m.sprecher.length ? "" : "none";
+    if (m) { m.sprecher.forEach(function (x) { var o = document.createElement("option"); o.value = x[1]; o.textContent = x[0]; s.appendChild(o); }); }
+    if (wert !== undefined && wert !== "") { s.value = wert; }
+  }
+  function soWerte() {
+    var p = { modell: $("soModell").value, sprecher: $("soSprecherBox").style.display === "none" ? "" : $("soSprecher").value };
+    SO.forEach(function (r) { p[r.dataset.k] = parseFloat(r.value); }); return p;
+  }
+  function grWerte() { var p = {}; GR.forEach(function (r) { p[r.dataset.k] = parseFloat(r.value); }); return p; }
+  function meldung(id, t, fehler) { var m = $(id); m.innerHTML = t; m.classList.toggle("fehler", !!fehler); }
+  function stimme() { return $("stStimme").value; }
+  function post(url, daten) {
+    return fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(daten) })
+      .then(function (r) { return r.json(); });
+  }
+  function abspielen(id, a, wie) {
+    if (a.fehler) { meldung(id, a.fehler, true); return; }
+    var s = String(a.sekunden).replace(".", ",");
+    meldung(id, wie + ' <span class="st-zeit">⏱ gerechnet in ' + s + " s</span>" + (a.sekunden < 0.05 ? " (war schon fertig im Speicher)" : ""));
+    if (window.SPRACHE) { SPRACHE.spielen(a); }
+  }
+  function satzListe() {
+    var sel = $("grSatz"); sel.innerHTML = "<option>⏳ wird geladen …</option>";
+    fetch("/system/stimmen/saetze/" + stimme(), { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+      sel.innerHTML = "";
+      d.saetze.forEach(function (t) { var o = document.createElement("option"); o.value = t; o.textContent = t; sel.appendChild(o); });
+      if (!d.saetze.length) { sel.innerHTML = "<option value=\"\">(noch keine fertigen Sätze)</option>"; }
+      $("grAnzahl").textContent = d.saetze.length + " Sätze liegen für diese Stimme schon fertig bereit.";
+    });
+  }
+  function laden() {
+    var s = D.stimmen[stimme()];
+    $("stEigen").style.display = s.eigen ? "" : "none";
+    $("soText").value = s.probe;
+    var so = s.sofort || {};
+    if (so.modell) { $("soModell").value = so.modell; } else { $("soModell").value = "de_DE-thorsten-medium"; }
+    sprecherFuellen(so.sprecher);
+    setzen(SO, SO_STD, so, "sow_");
+    setzen(GR, GR_STD, s.gross, "grw_");
+    $("grRaum").checked = !!s.raum;
+    meldung("soMeldung", Object.keys(so).length ? "Gespeicherte Ersatz-Einstellung geladen." : "");
+    meldung("grMeldung", Object.keys(s.gross || {}).length ? "Gespeicherte Einstellung geladen." : "");
+    satzListe();
+    // 28.11.2026: KEIN history.replaceState hier – seitenwechsel.js hält das für einen Seitenwechsel, lädt den Inhalt neu
+    // → Endlosschleife (Papa: „Maus flackert, nichts anklickbar“)
+  }
+  $("stStimme").addEventListener("change", laden);
+  $("soModell").addEventListener("change", function () { sprecherFuellen(); });
+  document.querySelectorAll("[data-so-mix]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var p = MIX[b.dataset.soMix];
+      if (p.modell) { $("soModell").value = p.modell; sprecherFuellen(); }
+      setzen(SO, SO_STD, p, "sow_");
+      meldung("soMeldung", "Schnellwahl „" + b.textContent.trim() + "“ gesetzt – jetzt ▶ Anhören.");
+    });
+  });
+  $("soHoeren").addEventListener("click", function () {
+    meldung("soMeldung", "⏳ Der Kalender-Rechner rechnet …");
+    post("/system/stimmen/sofort", { stimme: stimme(), text: $("soText").value, p: soWerte() })
+      .then(function (a) { abspielen("soMeldung", a, "⚡ Sofort-Stimme"); })
+      .catch(function () { meldung("soMeldung", "Keine Verbindung zum Kalender.", true); });
+  });
+  $("soVergleich").addEventListener("click", function () {
+    post("/system/stimmen/gross", { stimme: stimme(), text: $("soText").value, p: grWerte(), raum: $("grRaum").checked })
+      .then(function (a) {
+        if (a.fehler) { meldung("soMeldung", "Diesen Satz gibt es noch nicht fertig – zum Vergleich den Probesatz der Stimme lassen.", true); return; }
+        abspielen("soMeldung", a, "📚 Fertiger Satz");
+      });
+  });
+  function speichern(art, reset) {
+    var meld = art === "sofort" ? "soMeldung" : "grMeldung";
+    post("/system/stimmen/speichern", { stimme: stimme(), art: art, zuruecksetzen: !!reset, p: art === "sofort" ? soWerte() : grWerte() })
+      .then(function (a) {
+        meldung(meld, a.text || a.fehler || "Nicht gespeichert.", !a.ok);
+        if (a.ok) { D.stimmen[stimme()][art] = reset ? {} : (art === "sofort" ? soWerte() : grWerte()); if (reset) { laden(); meldung(meld, a.text); } }
+      }).catch(function () { meldung(meld, "Keine Verbindung zum Kalender.", true); });
+  }
+  $("soSpeichern").addEventListener("click", function () { speichern("sofort", false); });
+  $("soReset").addEventListener("click", function () { speichern("sofort", true); });
+  $("grSpeichern").addEventListener("click", function () { speichern("gross", false); });
+  $("grReset").addEventListener("click", function () { speichern("gross", true); });
+  function gross(mitReglern) {
+    if (!$("grSatz").value) { meldung("grMeldung", "Für diese Stimme gibt es noch keine fertigen Sätze.", true); return; }
+    meldung("grMeldung", "⏳ wird verstellt …");
+    post("/system/stimmen/gross", { stimme: stimme(), text: $("grSatz").value, p: mitReglern ? grWerte() : {}, raum: $("grRaum").checked })
+      .then(function (a) { abspielen("grMeldung", a, mitReglern ? "🎮 Mit Reglern" : "🎧 Unverändert"); })
+      .catch(function () { meldung("grMeldung", "Keine Verbindung zum Kalender.", true); });
+  }
+  $("grHoeren").addEventListener("click", function () { gross(true); });
+  $("grOriginal").addEventListener("click", function () { gross(false); });
+  try { var w = new URLSearchParams(location.search).get("stimme"); if (w && D.stimmen[w]) { $("stStimme").value = w; } } catch (e) {}
+  window.ST_WERTE = { piper: soWerte };   // für „👪 Als eigene Stimme speichern“ (zweites Skript)
+  laden();
+})();
+</script>
+<script>
+// 28.11.2026: ⚡ Pocket, 🎤 Aufnahme/Vorlagen, 👪 eigene Stimmen – alles nur auf dem Kalender-Rechner (PC-Teil auf Papas Wunsch raus)
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var D = JSON.parse(document.getElementById("stDaten").textContent);
+  var VORLAGEN = [];
+  function stimme() { return $("stStimme").value; }
+  function meldung(id, t, fehler) { var m = $(id); m.innerHTML = t; m.classList.toggle("fehler", !!fehler); }
+  function post(url, daten) {
+    return fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(daten) })
+      .then(function (r) { return r.json(); });
+  }
+  function spielen(id, a, wie) {
+    if (a.fehler) { meldung(id, a.fehler, true); return; }
+    meldung(id, wie + ' <span class="st-zeit">⏱ gerechnet in ' + String(a.sekunden).replace(".", ",") + " s</span>" +
+      (a.sekunden < 0.05 ? " (war schon fertig im Speicher)" : ""));
+    if (window.SPRACHE) { SPRACHE.spielen(a); }
+  }
+  function esc(t) { var d = document.createElement("div"); d.textContent = t == null ? "" : String(t); return d.innerHTML; }
+
+  // ---------- Regler (Pocket)
+  var PK = Array.prototype.slice.call(document.querySelectorAll("input[id^=pk_]"));
+  PK.forEach(function (r) { r.addEventListener("input", function () { $("pkw_" + r.dataset.k).textContent = r.value + " " + r.dataset.einheit; }); });
+  function pkWerte() { var p = {}; PK.forEach(function (r) { p[r.dataset.k] = parseFloat(r.value); }); return p; }
+  $("pkText").value = (D.stimmen[stimme()] || {}).probe || "Hallo, so klinge ich.";
+  $("stStimme").addEventListener("change", function () { $("pkText").value = (D.stimmen[stimme()] || {}).probe || ""; });
+
+  // ---------- Vorlagen laden
+  function vorlagenLaden(waehle) {
+    fetch("/system/stimmen/vorlagen", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+      VORLAGEN = d.vorlagen || [];
+      var art = { erfunden: "🎭 Erfunden", aufnahme: "🎤 Aufnahme" };
+      function fuellen(sel, mitEingebaut) {
+        var alt = sel.value; sel.innerHTML = "";
+        if (mitEingebaut) { var o = document.createElement("option"); o.value = ""; o.textContent = "🗣 eingebaute Pocket-Stimme (unten wählen)"; sel.appendChild(o); }
+        Object.keys(art).forEach(function (a) {
+          var g = document.createElement("optgroup"); g.label = art[a];
+          VORLAGEN.filter(function (v) { return v.art === a; }).forEach(function (v) {
+            var o = document.createElement("option"); o.value = v.id; o.textContent = v.name; g.appendChild(o); });
+          if (g.children.length) { sel.appendChild(g); }
+        });
+        sel.value = waehle || alt || (sel.options[0] && sel.options[0].value) || "";
+        if (!sel.value && sel.options.length) { sel.selectedIndex = 0; }
+      }
+      fuellen($("pkVorlage"), true);
+      if (!waehle && !$("pkVorlage").dataset.gesetzt) {   // Standard: Vorlage der oben gewählten Stimme
+        var eigene = VORLAGEN.filter(function (v) { return v.id === "probe_" + stimme(); })[0];
+        if (eigene) { $("pkVorlage").value = eigene.id; }
+      }
+      pkStimmeZeigen();
+      var l = $("vlListe"), eig = VORLAGEN.filter(function (v) { return v.art !== "erfunden"; });
+      l.innerHTML = eig.length ? "" : "<small>Noch keine eigenen Aufnahmen oder erfundenen Vorlagen.</small>";
+      eig.forEach(function (v) {
+        var z = document.createElement("div");
+        z.style.cssText = "display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid #e3e8f0";
+        z.innerHTML = "<b>" + esc(v.name) + "</b><small style='color:#6b7a90'>" + esc(art[v.art] || v.art) + " · " + esc(v.dauer) + " s · " +
+          esc(v.datum) + (v.von ? " · von " + esc(v.von) : "") + "</small><span style='flex:1'></span>" +
+          "<audio controls preload='none' src='/system/stimmen/vorlage/" + encodeURIComponent(v.id) + ".wav' style='height:34px; max-width:240px'></audio>" +
+          "<button type='button' style='width:auto; background:#c62828' title='Vorlage löschen' aria-label='Vorlage löschen' data-vl-weg='" + esc(v.id) + "'>🗑</button>";
+        l.appendChild(z);
+      });
+    });
+  }
+  function pkStimmeZeigen() { $("pkStimmeBox").style.display = $("pkVorlage").value ? "none" : ""; }
+  $("pkVorlage").addEventListener("change", function () { this.dataset.gesetzt = "1"; pkStimmeZeigen(); });
+  $("stStimme").addEventListener("change", function () { delete $("pkVorlage").dataset.gesetzt; vorlagenLaden(); });
+  vorlagenLaden();
+  $("vlListe").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-vl-weg]"); if (!b) { return; }
+    if (!confirm("Diese Vorlage wirklich löschen?")) { return; }
+    post("/system/stimmen/vorlage/" + encodeURIComponent(b.dataset.vlWeg) + "/loeschen", {}).then(function (a) {
+      meldung("auMeldung", a.text || a.fehler, !a.ok); vorlagenLaden(); });
+  });
+
+  // ---------- ⚡ Pocket anhören
+  $("pkHoeren").addEventListener("click", function () {
+    meldung("pkMeldung", "⏳ Pocket rechnet … (eine neue Vorlage braucht beim ersten Mal ein paar Sekunden länger)");
+    post("/system/stimmen/pocket", { stimme: stimme(), text: $("pkText").value, vorlage: $("pkVorlage").value, pstimme: $("pkStimme").value, p: pkWerte() })
+      .then(function (a) { spielen("pkMeldung", a, "⚡ Pocket"); })
+      .catch(function () { meldung("pkMeldung", "Keine Verbindung zum Kalender.", true); });
+  });
+
+  // ---------- Pocket-Dienst: läuft er?
+  function status() {
+    fetch("/system/stimmen/status", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+      $("stPocket").textContent = d.pocket ? "✅ läuft" : "❌ aus";
+    }).catch(function () {});
+  }
+  setInterval(status, 15000);
+
+  // ---------- 🎤 Aufnahme hochladen
+  $("auHoch").addEventListener("click", function () {
+    var f = $("auDatei").files[0];
+    if (!f) { meldung("auMeldung", "Bitte zuerst „🎤 Aufnahme“ antippen und aufnehmen.", true); return; }
+    if (!$("auOk").checked) { meldung("auMeldung", "Bitte das Einverständnis bestätigen.", true); return; }
+    var fd = new FormData();
+    fd.append("datei", f); fd.append("name", $("auName").value || "Aufnahme"); fd.append("einverstanden", "1");
+    fd.append("text", $("auTextOk").checked ? $("auText").textContent.trim() : "");
+    meldung("auMeldung", "⏳ wird hochgeladen und aufbereitet …");
+    fetch("/system/stimmen/aufnahme", { method: "POST", credentials: "same-origin", body: fd }).then(function (r) { return r.json(); })
+      .then(function (a) {
+        meldung("auMeldung", a.text || a.fehler, !a.ok);
+        if (a.ok) { $("auDatei").value = ""; $("pkVorlage").dataset.gesetzt = "1"; vorlagenLaden(a.id); }
+      }).catch(function () { meldung("auMeldung", "Hochladen fehlgeschlagen – Verbindung prüfen.", true); });
+  });
+
+  // ---------- 👪 eigene Stimmen
+  var eigenAus = "pocket";
+  document.querySelectorAll("[data-eigen-aus]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      eigenAus = b.dataset.eigenAus;
+      $("eiAus").textContent = eigenAus === "piper" ? "– aus der Piper-Einstellung" : "– aus der Pocket-Einstellung";
+      $("eiBasisBox").style.display = eigenAus === "piper" ? "none" : "";
+      var basis = $("eiBasis"), st = stimme();
+      basis.value = (eigenAus === "pocket" && $("pkVorlage").value === "probe_" + st) ? st : "";
+      $("eiForm").style.display = ""; $("eiName").focus();
+      $("eiKarte").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+  $("eiAbbrechen").addEventListener("click", function () { $("eiForm").style.display = "none"; });
+  $("eiSpeichern").addEventListener("click", function () {
+    var d = { name: $("eiName").value, emoji: $("eiEmoji").value, anim: $("eiAnim").value, charakter: $("eiCharakter").value,
+              beschreibung: $("eiBeschr").value, quelle: eigenAus };
+    if (eigenAus === "piper") { d.p = window.ST_WERTE.piper(); }
+    else { d.p = pkWerte(); d.vorlage = $("pkVorlage").value; d.pstimme = $("pkStimme").value; d.basis = $("eiBasis").value; }
+    post("/system/stimmen/eigene", d).then(function (a) {
+      meldung("eiMeldung", a.text || a.fehler, !a.ok);
+      if (a.ok) { setTimeout(function () { location.reload(); }, 1200); }
+    });
+  });
+  $("eiListe").addEventListener("click", function (e) {
+    var w = e.target.closest("[data-ei-weg]"), p = e.target.closest("[data-ei-probe]");
+    if (w && confirm("„" + w.dataset.name + "“ wirklich löschen?")) {
+      post("/system/stimmen/eigene/" + w.dataset.eiWeg + "/loeschen", {}).then(function (a) {
+        meldung("eiMeldung", a.text || a.fehler, !a.ok); if (a.ok) { setTimeout(function () { location.reload(); }, 800); } });
+    }
+    if (p) {
+      meldung("eiMeldung", "⏳ Probe wird erzeugt …");
+      fetch("/sprache/probe", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ stimme: p.dataset.eiProbe }) }).then(function (r) { return r.json(); })
+        .then(function (a) { meldung("eiMeldung", ""); if (window.SPRACHE) { SPRACHE.spielen(a); } });
+    }
+  });
+})();
+</script>
+{% endblock %}

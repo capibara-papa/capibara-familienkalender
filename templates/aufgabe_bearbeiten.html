@@ -1,0 +1,54 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+<div class="karte">
+  <h2>✏️ Aufgabe bearbeiten</h2>
+  {% if a.wiederholung %}<small>🔁 Wiederholende Aufgabe: Änderungen gelten für diese und alle folgenden Aufgaben.</small>{% endif %}
+  {# Schritt 233: Umhängen einer Aufgabe ist eine kritische Änderung - erst nachfragen #}
+  <form method="post" onsubmit="return zuweisungPruefen(this);">
+    <input name="titel" value="{{ a.titel }}" required>
+    <textarea name="beschreibung" rows="3" placeholder="Text zur Aufgabe (optional), z. B. auch unter dem Bett saugen" style="width:100%; box-sizing:border-box;">{{ a.beschreibung or '' }}</textarea>
+    <label>Für wen?</label>
+    <select name="person_id">
+      {% for p in leute %}<option value="{{ p.id }}" {% if p.id == a.person_id %}selected{% endif %}>{{ p.emoji }} {{ p.name }}</option>{% endfor %}
+      <option value="frei" {% if a.person_id is none %}selected{% endif %}>🆓 Frei – wer zuerst kommt</option>{# Schritt 229 #}
+    </select>
+    {% if a.frei %}<small>Freie Aufgabe: Wer hier eine andere Person wählt, weist sie fest zu.</small>{% endif %}
+    <label>Fällig am</label>
+    <input name="faellig" type="date" value="{{ a.faellig }}" required>
+    <label>Uhrzeit (optional)</label>
+    <input name="uhrzeit" type="time" value="{{ a.uhrzeit or '' }}">
+    {% if punkte_an() %}<label>Punkte / Sterne</label>
+    <input name="punkte" type="number" min="0" value="{{ a.punkte }}">
+    {% else %}<input name="punkte" type="hidden" value="{{ a.punkte }}">{# 29.11.2026: Punkte AUS – alter Wert bleibt #}{% endif %}
+    <label>Wiederholung</label>
+    <select name="wiederholung">
+      <option value="">Keine (einmalig)</option>
+      <option value="taeglich" {% if a.wiederholung == 'taeglich' %}selected{% endif %}>🔁 Täglich</option>
+      <option value="werktags" {% if a.wiederholung == 'werktags' %}selected{% endif %}>🔁 Werktags (Mo–Fr)</option>
+      <option value="woechentlich" {% if a.wiederholung == 'woechentlich' %}selected{% endif %}>🔁 Wöchentlich (gleicher Wochentag)</option>
+      <option value="monatlich" {% if a.wiederholung == 'monatlich' %}selected{% endif %}>🔁 Monatlich</option>
+    </select>
+    <button type="submit">💾 Speichern</button>
+  </form>
+  <p><a href="/aufgaben">Abbrechen</a></p>
+  {% if current_user.ist_eltern %}{# test003: Gegenrichtung – Aufgabe in einen Termin umwandeln #}
+  <form method="post" action="/aufgaben/{{ a.id }}/zu-termin" style="margin-top:14px; padding-top:12px; border-top:1px solid #eee;"
+        onsubmit="return confirm('Diese Aufgabe in einen Termin umwandeln? Die Aufgabe verschwindet dabei.');">
+    <button type="submit" style="background:#4f8cff;">📅 Doch ein Termin – umwandeln</button>
+    <small style="color:#777;">Titel, Text, Person, Datum und Uhrzeit werden übernommen (ohne Uhrzeit: ganztägig).</small>
+  </form>
+  {% endif %}
+</div>
+<script>
+  // Schritt 233: Wer die Aufgabe bisher hat (leer = freie Aufgabe)
+  var ZUGEWIESEN = {{ (a.person_id|string if a.person_id else "frei")|tojson }};
+  function zuweisungPruefen(f) {
+    var neu = f.person_id.value;
+    if (neu === ZUGEWIESEN) { return true; }              // Person unverändert: keine Nachfrage
+    var text = neu === "frei"
+      ? "Diese Aufgabe wird freigegeben. Dann kann sie jeder übernehmen. Wirklich?"
+      : "Diese Aufgabe wird jemand anderem fest zugewiesen. Wirklich?";
+    return confirm(text);
+  }
+</script>
+{% endblock %}

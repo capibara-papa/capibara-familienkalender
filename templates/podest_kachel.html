@@ -1,0 +1,37 @@
+{# 20.11.2026 (Wunsch): Podest als Kachel unten (statt Symbol in der Leiste) – Siegerpodest mit Gesichtern.
+   Daten: podest_stand() in neu_funktionen.py (gleiche Rechnung wie die Seite /podest, aktueller Monat).
+   Aufbau: Platz 2 links, Platz 1 in der Mitte (höchster Sockel), Platz 3 rechts; darunter Punkte. Antippen -> /podest. #}
+{% set pk_h = (kachel_groesse() * 1.5)|int if kachel_groesse() < 120 else (kachel_groesse() * 1.45)|int %}
+<a href="/podest" id="podestKachel" class="podest-kachel" style="height: {{ pk_h }}px;" title="Siegerpodest {{ pod.monat }}">
+  <div class="pk-titel">🏆 Podest · {{ pod.monat }}</div>
+  <div class="pk-buehne">
+    {% for e in pod.slots %}
+    <div class="pk-platz pk-p{{ e.platz if e else 0 }}">
+      {% if e %}
+      <span class="pk-kopf" style="border-color: {{ e.farbe or '#999' }};">{% if e.bild %}<img src="/bild/{{ e.id }}?v={{ e.bild }}" alt="">{% else %}{{ e.emoji or "🙂" }}{% endif %}</span>
+      <span class="pk-punkte">{{ e.punkte }}</span>
+      <span class="pk-sockel">{{ e.platz }}</span>
+      {% else %}<span class="pk-sockel pk-leer">–</span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</a>
+<style>
+  .unten-reihe > .podest-kachel { flex: 0 0 auto; width: 190px; align-self: flex-start !important; box-sizing: border-box; display: flex;
+    flex-direction: column; border-radius: 12px; padding: 6px 8px 0; text-decoration: none; color: #fff; overflow: hidden;
+    background: linear-gradient(170deg, #4a2c8f 0%, #6a3fc0 55%, #8e5ae0 100%); border: 2px solid #ffd54f; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+  .podest-kachel .pk-titel { font: 800 .62rem sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #ffd54f; text-align: center; }
+  .podest-kachel .pk-buehne { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+  .podest-kachel .pk-platz { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  .podest-kachel .pk-kopf { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #999; background: #fff; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; font-size: 1.1rem; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  .podest-kachel .pk-p1 .pk-kopf { width: 42px; height: 42px; }
+  .podest-kachel .pk-kopf img { width: 100%; height: 100%; object-fit: cover; }
+  .podest-kachel .pk-punkte { font: 800 .7rem sans-serif; margin: 2px 0 1px; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+  .podest-kachel .pk-sockel { width: 100%; display: flex; align-items: flex-start; justify-content: center; padding-top: 2px;
+    font: 900 .9rem sans-serif; color: #4a2c8f; background: linear-gradient(#ffe082, #ffca28); border-radius: 6px 6px 0 0; }
+  .podest-kachel .pk-p1 .pk-sockel { height: 34px; background: linear-gradient(#fff3b0, #ffd54f); }
+  .podest-kachel .pk-p2 .pk-sockel { height: 24px; background: linear-gradient(#f1f3f6, #c9ced8); }
+  .podest-kachel .pk-p3 .pk-sockel { height: 16px; background: linear-gradient(#f3c9a0, #d39058); }
+  .podest-kachel .pk-leer { height: 12px; opacity: .3; }
+</style>

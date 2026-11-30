@@ -1,0 +1,11 @@
+[Unit]
+Description=Familienkalender: Waechter alle 5 Minuten
+
+[Timer]
+# 3 Minuten nach dem Einschalten zum ersten Mal, danach alle 5 Minuten
+OnBootSec=3min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

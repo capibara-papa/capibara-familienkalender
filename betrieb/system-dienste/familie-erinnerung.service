@@ -1,0 +1,8 @@
+[Unit]
+Description=Familienkalender: Erinnerungen ans Handy
+
+[Service]
+Type=oneshot
+User=BENUTZER
+WorkingDirectory=/home/BENUTZER/familie/app
+ExecStart=/home/BENUTZER/familie/venv/bin/python /home/BENUTZER/familie/app/erinnerung_senden.py

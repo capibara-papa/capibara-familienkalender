@@ -1,0 +1,8 @@
+# 23.11.2026: Einfrier-Wächter – startet den Kiosk-Browser neu, wenn 6 Min. kein Lebenszeichen kommt
+[Unit]
+Description=Familienkalender: Einfrier-Wächter Wandbildschirm
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/BENUTZER/familie/app
+ExecStart=/home/BENUTZER/familie/venv/bin/python /home/BENUTZER/familie/app/kiosk_waechter.py

@@ -1,0 +1,12 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 28.11.2026 (Papa: „der Bewegungsmelder in System-Einstellungen“): eigene Seite unter System & Wartung #}
+{% with hid="h_bewegungsmelder", titel="So funktioniert der Bewegungsmelder", punkte=[
+  "Den Melder zuerst in der IKEA-App (DIRIGERA) koppeln – dann taucht er in Home Assistant und hier in der Liste auf.",
+  "Oben unter ⭐ stehen Melder im Raum (z. B. MYGGSPRAY, heißt in HA „Lichtsensor“). Kamera-Erkennungen stehen unten – die melden draußen oder in anderen Zimmern.",
+  "Haken bei „Bewegungsmelder benutzen“ setzen, Melder wählen, Minuten einstellen, speichern.",
+  "Geht jemand vorbei, wird der Wandbildschirm wach; ist so lange niemand da, geht er aus. Tippen weckt ihn immer."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+{% set bw_zurueck = "/system/bewegungsmelder" %}
+{% include "neu_bewegungsmelder_karte.html" %}
+{% endblock %}

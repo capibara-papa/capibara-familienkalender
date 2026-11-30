@@ -1,0 +1,241 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# test003 / Funktion 16: Rezept-Browser – Chefkoch im Kalender durchsuchen, Rezept ansehen, mit einem Tipp übernehmen #}
+<script src="/static/neu.js"></script>
+<style>
+  main { max-width: 1200px !important; }
+  .rb-suche { display: flex; gap: 8px; }
+  .rb-suche input { flex: 1; font-size: 1.15rem; margin: 0; }
+  .rb-suche button { width: auto; margin: 0; }
+  .rb-vorschlaege { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .rb-vorschlaege button { width: auto; margin: 0; padding: 6px 12px; background: #fff3e0; color: #6d4c00; font-weight: normal; border-radius: 16px; }
+  .rb-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .rb-karte { background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: pointer; transition: transform .15s; }
+  .rb-karte:hover { transform: translateY(-3px); }
+  .rb-karte .rb-bild { height: 150px; background: #fff8e1 center / cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 3rem; }
+  .rb-karte b { display: block; padding: 8px 10px 2px; font-size: .95rem; }
+  .rb-karte small { display: block; padding: 0 10px 10px; color: #777; font-size: .8rem; }
+  #rbFenster { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 9000; display: none; align-items: center; justify-content: center; }
+  #rbFenster.an { display: flex; }
+  .rb-vor { background: #fff; border-radius: 16px; width: min(900px, 94vw); max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+  .rb-vor-kopf { display: flex; gap: 16px; padding: 16px; align-items: flex-start; }
+  .rb-vor-kopf img { width: 200px; height: 160px; object-fit: cover; border-radius: 12px; flex: 0 0 200px; }
+  @media (max-width: 700px) { .rb-vor-kopf { flex-direction: column; } .rb-vor-kopf img { width: 100%; height: 180px; } }
+  .rb-vor-rumpf { display: grid; grid-template-columns: 1fr 2fr; gap: 16px; padding: 0 16px 16px; }
+  @media (max-width: 700px) { .rb-vor-rumpf { grid-template-columns: 1fr; } }
+  .rb-vor ol { padding-left: 20px; line-height: 1.5; } .rb-vor ul { padding-left: 18px; line-height: 1.6; }
+  .rb-leiste { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #eee; padding: 12px 16px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .rb-leiste button, .rb-leiste a { width: auto; margin: 0; }
+  .rb-ideen { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .rb-ideen { grid-template-columns: 1fr; } }
+  .rb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+  .rb-chips button { width: auto; margin: 0; padding: 7px 13px; border-radius: 18px; font-weight: normal; }
+  .rb-saison button { background: #e8f5e9; color: #1b5e20; }
+  .rb-lust button { background: #f3e8ff; color: #4a148c; border: 2px solid transparent; }
+  .rb-lust button.an { border-color: #7b2ff7; background: #e9d5ff; font-weight: bold; }
+  .rb-leiste select { width: auto; margin: 0; padding: 8px; }
+</style>
+
+{% with hid="h_rezeptbrowser", titel="Rezept-Browser", punkte=[
+  "Oben eingeben, was du kochen möchtest (z. B. „Lasagne“), und auf 🔎 tippen – oder einen der Vorschläge antippen.",
+  "Rezept antippen: du siehst Bild, Zutaten und Zubereitung.",
+  "Keine Idee? Unter „Passt gerade“ stehen Gerichte zur Jahreszeit, unter „Worauf hast du Lust?“ tippst du an, was passt (auch mehreres) – dann „Vorschläge zeigen“. Oder 🎲 „Überrasch mich“.",
+  "✅ Übernehmen legt das Rezept mit Foto in euer Kochbuch. Wählst du vorher einen Tag, steht es gleich im Essensplan.",
+  "Gesucht wird auf chefkoch.de; dabei geht nur der Suchbegriff ins Internet."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h2>🍳 Rezept-Browser</h2>
+  <form class="rb-suche" id="rbForm">
+    <input name="q" id="rbQ" placeholder="Was möchtest du kochen? z. B. Lasagne, Pfannkuchen, Gemüsesuppe" autocomplete="off" required>
+    <button type="submit">🔎 Suchen</button>
+  </form>
+  <div class="rb-vorschlaege">
+    {% for v in ["Lasagne", "Pfannkuchen", "Spaghetti Bolognese", "Gemüsesuppe", "Kartoffelauflauf", "Hähnchen", "Pizza", "Kuchen schnell", "vegetarisch Kinder"] %}
+    <button type="button" data-v="{{ v }}">{{ v }}</button>{% endfor %}
+  </div>
+</div>
+
+<div class="karte">
+  <h3 style="margin-top:0;">💡 Keine Idee, was es geben soll?</h3>
+  <div class="rb-ideen">
+    <div>
+      <b id="rbSaisonTitel">🍂 Passt gerade</b>
+      <div class="rb-chips rb-saison" id="rbSaison"></div>
+    </div>
+    <div>
+      <b>😋 Worauf hast du Lust?</b> <small style="color:#777;">(mehreres antippen geht)</small>
+      <div class="rb-chips rb-lust" id="rbLust"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="rbLustLos" style="width:auto; margin:0;">🍽 Vorschläge zeigen</button>
+        <button type="button" id="rbZufall" style="width:auto; margin:0; background:#ff9f1c;">🎲 Überrasch mich</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="rbErgebnis"></div>
+<div style="text-align:center; margin-bottom:20px;">
+  <small id="rbZahl" style="display:block; color:#eee; margin-bottom:6px;"></small>
+  <button type="button" id="rbMehr" style="display:none; width:auto; padding:12px 28px; font-size:1.1rem;">⬇️ Mehr laden</button>
+</div>
+
+<div id="rbFenster" role="dialog" aria-label="Rezept-Vorschau"><div class="rb-vor" id="rbVor"></div></div>
+
+<script>
+(function () {
+  // Wunsch: immer 10 Rezepte zeigen, „Mehr laden“ zeigt die nächsten 10 (wie bei IKEA).
+  // Chefkoch liefert pro Abruf mehr – die übrigen warten im Speicher, erst wenn sie aufgebraucht sind, wird nachgeladen.
+  const PRO_SEITE = 10;
+  let begriff = "", seite = 0, vorrat = [], gezeigt = 0, chefkochHatMehr = false, laedt = false;
+
+  async function json(url) {
+    const r = await fetch(url, { credentials: "same-origin" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { hinweis(j.fehler || "Das hat nicht geklappt.", true); throw new Error(r.status); }
+    return j;
+  }
+
+  async function nachladen() {
+    const d = await json(`/rezept/browser/suche?q=${encodeURIComponent(begriff)}&seite=${seite}`);
+    const bekannt = new Set(vorrat.map(r => r.url));
+    vorrat = vorrat.concat(d.rezepte.filter(r => !bekannt.has(r.url)));
+    chefkochHatMehr = d.rezepte.length >= 20;
+    seite++;
+  }
+
+  function karte(r) {
+    const k = document.createElement("div");
+    k.className = "rb-karte"; k.dataset.url = r.url;
+    k.innerHTML = `<div class="rb-bild" style="${r.bild ? `background-image:url('${r.bild}')` : ""}">${r.bild ? "" : "🍽"}</div>
+      <b>${esc(r.name)}</b><small>${esc(r.beschreibung)}</small>`;
+    k.onclick = () => vorschau(r.url);
+    return k;
+  }
+
+  function knopf() {
+    const m = document.getElementById("rbMehr");
+    const weitere = vorrat.length > gezeigt || chefkochHatMehr;
+    m.style.display = weitere ? "" : "none";
+    m.disabled = laedt;
+    m.textContent = laedt ? "⏳ lädt …" : "⬇️ Mehr laden";
+    document.getElementById("rbZahl").textContent = gezeigt ? `${gezeigt} Rezepte angezeigt` : "";
+  }
+
+  async function zeigeWeitere() {
+    if (laedt) return;
+    if (gezeigt + PRO_SEITE > vorrat.length && chefkochHatMehr) {
+      laedt = true; knopf();
+      try { await nachladen(); } catch (e) { /* Meldung kommt */ }
+      laedt = false;
+    }
+    const gitter = document.querySelector("#rbErgebnis .rb-gitter");
+    const neu = vorrat.slice(gezeigt, gezeigt + PRO_SEITE);
+    neu.forEach(r => gitter.appendChild(karte(r)));
+    gezeigt += neu.length;
+    knopf();
+  }
+
+  async function suchen(q) {
+    begriff = q; seite = 0; vorrat = []; gezeigt = 0; chefkochHatMehr = false;
+    const box = document.getElementById("rbErgebnis");
+    box.innerHTML = '<div class="karte">🔎 suche … (dauert ein paar Sekunden)</div>';
+    document.getElementById("rbMehr").style.display = "none";
+    try { await nachladen(); } catch (e) { box.innerHTML = ""; return; }
+    box.innerHTML = vorrat.length ? '<div class="karte"><div class="rb-gitter"></div></div>'
+      : '<div class="karte">Nichts gefunden. Versuch ein anderes Wort.</div>';
+    if (vorrat.length) zeigeWeitere();
+  }
+
+  // ---- Ideen: Jahreszeit (je Monat) und Lust-Richtungen → Suchbegriffe für Chefkoch
+  const SAISON = {
+    1: ["Grünkohl", "Linsensuppe", "Eintopf", "Rosenkohl", "Pastinaken", "Gulasch", "Kartoffelsuppe"],
+    2: ["Rotkohl", "Kohlrouladen", "Ofengemüse", "Schwarzwurzeln", "Berliner", "Chili con Carne", "Erbsensuppe"],
+    3: ["Bärlauch", "Spinat", "Feldsalat", "Lauchsuppe", "Frühlingsrollen", "Quiche", "Möhrenkuchen"],
+    4: ["Spargel", "Bärlauch", "Rhabarberkuchen", "Lammbraten", "Radieschen", "Osterzopf", "Frankfurter Grüne Soße"],
+    5: ["Spargel", "Erdbeeren", "Rhabarber", "Frühkartoffeln", "Kohlrabi", "Erdbeerkuchen", "Pfannkuchen"],
+    6: ["Erdbeerkuchen", "Zucchini", "Grillen", "Kirschkuchen", "Nudelsalat", "Gazpacho", "Erbsen"],
+    7: ["Grillen", "Tomatensalat", "Beerenkuchen", "Gazpacho", "Zucchini", "Wassermelone", "Wraps"],
+    8: ["Pfifferlinge", "Pflaumenkuchen", "Maiskolben", "Paprika gefüllt", "Grillgemüse", "Ratatouille", "Eis selbst gemacht"],
+    9: ["Kürbis", "Zwetschgenkuchen", "Pilzpfanne", "Bohneneintopf", "Apfelkuchen", "Zwiebelkuchen", "Kartoffelpuffer"],
+    10: ["Kürbissuppe", "Pilze", "Zwiebelkuchen", "Maronen", "Apfelstrudel", "Ofenkartoffeln", "Kürbis Ofen"],
+    11: ["Gänsebraten", "Rotkohl", "Kürbis", "Maronen", "Grünkohl", "Linsensuppe", "Martinsgans", "Plätzchen"],
+    12: ["Plätzchen", "Weihnachtsbraten", "Raclette", "Fondue", "Lebkuchen", "Rotkohl", "Rouladen"],
+  };
+  const MONATE = ["", "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  const LUST = [["🌶️ scharf", "scharf"], ["🇮🇳 indisch", "indisch"], ["🇹🇷 türkisch", "türkisch"], ["🇮🇹 italienisch", "italienisch"],
+    ["🥢 asiatisch", "asiatisch"], ["🌮 mexikanisch", "mexikanisch"], ["🇬🇷 griechisch", "griechisch"], ["🍰 süß", "süß"],
+    ["🥩 deftig", "deftig"], ["🥗 leicht", "leicht"], ["🌱 vegetarisch", "vegetarisch"], ["⚡ schnell", "schnell"],
+    ["🧒 für Kinder", "kinder"], ["🍲 Suppe", "suppe"], ["🧀 Auflauf", "auflauf"], ["🐟 Fisch", "fisch"]];
+  const monat = new Date().getMonth() + 1;
+  document.getElementById("rbSaisonTitel").textContent = (monat >= 3 && monat <= 5 ? "🌷" : monat <= 8 && monat >= 6 ? "☀️" : monat >= 9 && monat <= 11 ? "🍂" : "❄️") + " Passt gerade (" + MONATE[monat] + ")";
+  const sbox = document.getElementById("rbSaison");
+  SAISON[monat].forEach(v => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = v;
+    b.onclick = () => { document.getElementById("rbQ").value = v; suchen(v).catch(() => {}); };
+    sbox.appendChild(b);
+  });
+  const lbox = document.getElementById("rbLust");
+  LUST.forEach(([name, wort]) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = name; b.dataset.wort = wort;
+    b.onclick = () => b.classList.toggle("an");
+    lbox.appendChild(b);
+  });
+  document.getElementById("rbLustLos").onclick = () => {
+    const w = [...lbox.querySelectorAll("button.an")].map(b => b.dataset.wort);
+    if (!w.length) { hinweis("Tipp erst an, worauf du Lust hast – oder nimm 🎲.", true); return; }
+    const q = w.join(" ");
+    document.getElementById("rbQ").value = q; suchen(q).catch(() => {});
+    document.getElementById("rbErgebnis").scrollIntoView({ behavior: "smooth" });
+  };
+  document.getElementById("rbZufall").onclick = () => {
+    const pool = SAISON[monat].concat(LUST.map(l => l[1] + " " + ["einfach", "Abendessen", "Familie"][Math.floor(Math.random() * 3)]));
+    const q = pool[Math.floor(Math.random() * pool.length)];
+    document.getElementById("rbQ").value = q; suchen(q).catch(() => {});
+    document.getElementById("rbErgebnis").scrollIntoView({ behavior: "smooth" });
+  };
+
+  function tageAuswahl() {   // nächste 7 Tage für „gleich einplanen“
+    const T = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+    let h = '<option value="">nur ins Kochbuch</option>';
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(); d.setDate(d.getDate() + i);
+      const iso = d.toLocaleDateString("sv-SE");
+      h += `<option value="${iso}">📅 ${i === 0 ? "heute" : i === 1 ? "morgen" : T[d.getDay()]} ${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.</option>`;
+    }
+    return h;
+  }
+
+  async function vorschau(url) {
+    const f = document.getElementById("rbFenster"), v = document.getElementById("rbVor");
+    v.innerHTML = '<div style="padding:30px; text-align:center;">⏳ Rezept wird von Chefkoch geladen … (dauert ein paar Sekunden)</div>';
+    f.classList.add("an");
+    let r;
+    try { r = await json("/rezept/browser/vorschau?url=" + encodeURIComponent(url)); } catch (e) { f.classList.remove("an"); return; }
+    const sterne = r.sterne ? "⭐ " + Number(r.sterne).toFixed(1).replace(".", ",") + (r.stimmen ? ` (${r.stimmen})` : "") : "";
+    v.innerHTML = `<div class="rb-vor-kopf">${r.bild ? `<img src="${esc(r.bild)}" alt="" style="background:#fff8e1 url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 10 10%22><text x=%225%22 y=%227%22 font-size=%225%22 text-anchor=%22middle%22>🍽</text></svg>') center/60px no-repeat;" onerror="this.style.display='none'">` : ""}
+        <div><h2 style="margin:0 0 6px;">${esc(r.titel)}</h2>
+        <div style="color:#666;">${[r.portionen && "🍽 " + esc(r.portionen), r.zeit && "⏱ " + esc(r.zeit), sterne].filter(Boolean).join(" · ")}</div>
+        ${r.schon_da ? `<p class="meldung" style="margin-top:10px;">Dieses Rezept ist schon in eurem Kochbuch. <a href="/rezept/${r.schon_da}">ansehen</a></p>` : ""}</div></div>
+      <div class="rb-vor-rumpf"><div><h3>🧺 Zutaten</h3><ul>${r.zutaten.map(z => `<li>${esc(z)}</li>`).join("")}</ul></div>
+        <div><h3>👩‍🍳 Zubereitung</h3><ol>${r.schritte.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div></div>
+      <div class="rb-leiste">
+        <form method="post" action="/rezept/import" style="margin:0;" onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = '⏳ wird übernommen …';"><input type="hidden" name="url" value="${esc(r.url)}">
+          <select name="einplanen" title="Gleich in den Essensplan eintragen">${tageAuswahl()}</select>
+          <button type="submit" style="background:#28a745; font-size:1.1rem;">✅ Übernehmen</button></form>
+        <button type="button" id="rbZu" style="background:#888;">Zurück zur Auswahl</button>
+        <a href="${esc(r.url)}" target="_blank" rel="noopener" style="align-self:center; margin-left:auto;">auf chefkoch.de ansehen ↗</a>
+      </div>`;
+    document.getElementById("rbZu").onclick = () => f.classList.remove("an");
+  }
+
+  document.getElementById("rbFenster").onclick = (e) => { if (e.target.id === "rbFenster") e.target.classList.remove("an"); };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.getElementById("rbFenster").classList.remove("an"); });
+  document.getElementById("rbForm").onsubmit = (e) => { e.preventDefault(); suchen(document.getElementById("rbQ").value.trim()).catch(() => {}); };
+  document.querySelectorAll(".rb-vorschlaege button").forEach(b => b.onclick = () => {
+    document.getElementById("rbQ").value = b.dataset.v; suchen(b.dataset.v).catch(() => {});
+  });
+  document.getElementById("rbMehr").onclick = () => zeigeWeitere().catch(() => {});
+})();
+</script>
+{% endblock %}

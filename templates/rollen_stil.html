@@ -1,0 +1,122 @@
+{# Schritt 233: Aussehen nach Rolle (Kinderbereich bunt, Elternbereich sachlich)
+   und Feinschliff für Finger, Smartphone und Tablet.
+   Nur Ergänzungen - keine bestehende Regel wird ersetzt.
+   Die Wochenansicht am Wandbildschirm (body.ist-woche) bleibt absichtlich unverändert,
+   damit der Familienkalender für alle gleich ruhig und gut lesbar bleibt. #}
+<style>
+/* ======================= für alle: Finger und Geräte ======================= */
+img, video, table { max-width: 100%; }
+/* Auf Touchgeräten: alles Wichtige mindestens fingerbreit (ca. 48 px) */
+@media (pointer: coarse), (max-width: 900px) {
+  main button:not(.klein):not(.mini):not(.ew-knopf),
+  main input[type="submit"] { min-height: 48px; }
+  main select, main input[type="text"], main input[type="number"], main input[type="date"],
+  main input[type="time"], main input[type="password"] { min-height: 46px; }
+  main .karte a:not(.eu-karte):not(.knopf) { padding-top: 2px; padding-bottom: 2px; }
+  main button.klein, main button.mini { min-height: 40px; padding-left: 14px; padding-right: 14px; }
+}
+/* Schmale Bildschirme (Smartphone hochkant) */
+@media (max-width: 760px) {
+  main { padding: 0 14px; margin-top: 14px; }
+  .karte { padding: 14px; }
+  /* 16 px verhindert, dass iPhones beim Tippen in ein Feld hineinzoomen */
+  input, select, textarea, button { font-size: 16px; }
+  .karte h2 { font-size: 1.1rem; }
+}
+/* Liegendes Handy / flaches Fenster: weniger Luft, damit mehr Inhalt sichtbar bleibt */
+@media (orientation: landscape) and (max-height: 560px) {
+  main { margin-top: 10px; }
+  .karte { padding: 10px 14px; margin-bottom: 10px; }
+  .karte h2 { margin-top: 0; }
+}
+/* Tablet quer und größer: der Platz wird genutzt, statt alles in eine schmale Spalte zu zwängen */
+@media (min-width: 900px) {
+  body.rolle-eltern:not(.ist-woche) main:not(.einst-layout) { max-width: 880px; }
+}
+
+/* ============================ Kinderbereich ============================== */
+/* bunt, kräftig, große Knöpfe - Aufgaben, Punkte und Fortschritt springen ins Auge */
+body.rolle-kind:not(.ist-woche) main .karte {
+  border-radius: 20px;
+  border: 3px solid #ffc83d;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, .06);
+}
+/* jede zweite und dritte Karte in einer anderen fröhlichen Farbe */
+body.rolle-kind:not(.ist-woche) main .karte:nth-of-type(3n+2) { border-color: #5ec98b; }
+body.rolle-kind:not(.ist-woche) main .karte:nth-of-type(3n+3) { border-color: #6fb3ff; }
+body.rolle-kind:not(.ist-woche) main .karte h2 {
+  font-size: 1.35rem;
+  color: #1f2d3d;
+}
+body.rolle-kind:not(.ist-woche) main button:not(.klein):not(.mini):not(.ew-knopf) {
+  min-height: 54px;
+  border-radius: 16px;
+  font-size: 1.05rem;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, .15);
+}
+/* Knopf fühlt sich an wie gedrückt */
+body.rolle-kind:not(.ist-woche) main button:not(.klein):not(.mini):active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+/* Handy-Ansicht: farbige Kante an jeder Karte */
+body.rolle-kind #inhalt .karte { border-radius: 16px; border-left: 6px solid #ffc83d; }
+body.rolle-kind #inhalt .karte:nth-of-type(3n+2) { border-left-color: #5ec98b; }
+body.rolle-kind #inhalt .karte:nth-of-type(3n+3) { border-left-color: #6fb3ff; }
+
+/* ============================ Elternbereich ============================== */
+/* sachlich, ruhig, übersichtlich - klar vom Kinderbereich unterscheidbar */
+body.rolle-eltern:not(.ist-woche) main .karte {
+  border-radius: 10px;
+  border: 1px solid #dde3ec;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+}
+body.rolle-eltern:not(.ist-woche) main .karte h2 {
+  font-size: 1.05rem;
+  color: #2b3648;
+  letter-spacing: .2px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #eef1f6;
+}
+body.rolle-eltern:not(.ist-woche) main button:not(.klein):not(.mini):not(.ew-knopf) {
+  min-height: 46px;
+  border-radius: 8px;
+}
+body.rolle-eltern #inhalt .karte { border-radius: 10px; border: 1px solid #dde3ec; }
+</style>
+
+<style>
+/* Schritt 235: aus der Abschlusskontrolle - diese Knoepfe waren fuer den Finger zu klein */
+@media (pointer: coarse), (max-width: 900px) {
+  /* runder Haken in der Handy-Ansicht: 32 -> 44 px */
+  #inhalt .haken { width: 44px; height: 44px; flex: 0 0 44px; font-size: 1.15rem; }
+  /* Kaestchen der Einkaufsliste: 24 -> 34 px */
+  #inhalt .box { width: 34px; height: 34px; flex: 0 0 34px; font-size: 1rem; }
+  /* alle uebrigen Knoepfe der Handy-Ansicht und der Emoji-Auswahlknopf */
+  #inhalt button { min-height: 44px; }
+  #inhalt .ek-neu button { min-width: 52px; }
+  main button.ew-knopf { min-height: 44px; }
+}
+</style>
+<style>
+/* Schritt 236: diese beiden Knoepfe blieben in der Messung unter 44 px */
+@media (pointer: coarse), (max-width: 900px) {
+  button.ew-knopf { min-height: 44px !important; }
+  form.ek-neu button { min-height: 44px !important; min-width: 52px !important; }
+}
+</style>
+<style>
+/* Schritt 237: diese beiden Knoepfe sind auf jedem Geraet mindestens fingerbreit */
+button.ew-knopf { min-height: 44px; }
+form.ek-neu button { min-height: 44px; min-width: 52px; }
+</style>
+<style>
+/* Schritt 238: Handy-/Tablet-Ansicht ist immer Fingerbedienung - unabhaengig von der Breite */
+#inhalt .haken { width: 44px; height: 44px; flex: 0 0 44px; font-size: 1.15rem; }
+#inhalt .box { width: 34px; height: 34px; flex: 0 0 34px; font-size: 1rem; }
+#inhalt button { min-height: 44px; }
+</style>
+<style>
+/* Schritt 241: auch die kleinen Zweitknoepfe bleiben mit dem Finger treffbar */
+main button.klein, main button.mini { min-height: 40px; padding-left: 14px; padding-right: 14px; }
+</style>

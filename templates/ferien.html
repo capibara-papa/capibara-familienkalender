@@ -1,0 +1,33 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_ferien", titel="Ferien & Feiertage", punkte=["Wähle das Bundesland der Familie – Ferien und Feiertage kommen dann automatisch.", "Gehen Kinder in einem anderen Bundesland zur Schule, unter „Abweichend pro Person“ einstellen.", "„Speichern und neu laden“ holt die Termine neu."] %}{% include "neu_hilfe.html" %}{% endwith %}
+<div class="karte">
+  <h2>🏖 Ferien &amp; Feiertage</h2>
+  <small>Quelle: openholidaysapi.org. Die Daten werden automatisch geladen und lokal gespeichert.</small>
+  <form method="post">
+    <label>Standard-Bundesland für die Familie</label>
+    <select name="land">
+      {% for k, n in laender %}<option value="{{ k }}" {% if k == land %}selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+    <h3>Abweichend pro Person</h3>
+    <small>Nur ändern, wenn jemand in einem anderen Bundesland zur Schule geht.</small>
+    {% for p in leute %}
+      <label>{{ p.emoji }} {{ p.name }}</label>
+      <select name="p_{{ p.id }}">
+        <option value="">Wie Standard</option>
+        {% for k, n in laender %}<option value="{{ k }}" {% if k == p.ferien_land %}selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select>
+    {% endfor %}
+    <button type="submit">Speichern und neu laden</button>
+  </form>
+</div>
+<div class="karte">
+  <h2>Kommende Ferien und Feiertage</h2>
+  {% for f in liste %}
+    <div style="padding:6px 0; border-bottom:1px solid #eee;">
+      {{ "🏖" if f.art == "ferien" else "🎌" }} <strong>{{ f.name }}</strong><br>
+      <small>{{ f.start[8:10] }}.{{ f.start[5:7] }}.{{ f.start[0:4] }}{% if f.ende != f.start %} – {{ f.ende[8:10] }}.{{ f.ende[5:7] }}.{{ f.ende[0:4] }}{% endif %}</small>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

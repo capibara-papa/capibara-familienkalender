@@ -1,0 +1,127 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_system", titel="Kalender-Rechner", punkte=["Hier kannst du den Kalender-Rechner neu starten oder ausschalten.", "„💾 Sichern & ausschalten“ sichert vorher die Daten.", "Nach dem Herunterfahren darf der Stecker gezogen werden."] %}{% include "neu_hilfe.html" %}{% endwith %}
+<div class="karte" style="text-align:center; max-width:460px; margin:0 auto;">
+{% if aktion == "sichern_aus" %}
+  {# Schritt 92: Sicherung erledigt, Pi fährt herunter, dann "Jetzt ausschalten" #}
+  <div id="laeuft">
+    <div style="font-size:3rem">💾</div>
+    <h2 style="color:var(--farbe-gut);">✔ Sicherung erstellt</h2>
+    <p><small>{% for z in (sicherung or "").splitlines() %}{{ z }}<br>{% endfor %}</small></p>
+    <h2>⏳ Der Kalender-Rechner fährt herunter …</h2>
+    <p id="status">Bitte den Stecker noch <b>nicht</b> ziehen.</p>
+  </div>
+  <div id="fertig" style="display:none;">
+    <div style="font-size:4rem">✅</div>
+    <h2 style="color:var(--farbe-gut); font-size:2rem;">Jetzt ausschalten</h2>
+    <p>Der Kalender-Rechner ist heruntergefahren. Du kannst jetzt den Stecker ziehen.</p>
+  </div>
+  <script>
+    // Fragt alle 2 Sekunden beim Pi nach. Erst wenn er 3-mal hintereinander
+    // nicht antwortet, gilt er als aus; dann noch 15 Sekunden Sicherheitszeit.
+    (function () {
+      var fehler = 0, fertig = false;
+      function pruefen() {
+        if (fertig) { return; }
+        var ab = new AbortController();
+        var t = setTimeout(function () { ab.abort(); }, 2000);  // max. 2 s warten
+        fetch("/login?pruefen=" + Date.now(), { cache: "no-store", signal: ab.signal })
+          .then(function () { fehler = 0; })
+          .catch(function () { fehler++; })
+          .finally(function () {
+            clearTimeout(t);
+            if (fehler >= 3) { sicherheitszeit(15); } else { setTimeout(pruefen, 2000); }
+          });
+      }
+      function sicherheitszeit(s) {
+        fertig = true;
+        var st = document.getElementById("status");
+        (function zaehlen() {
+          if (s <= 0) {
+            document.getElementById("laeuft").style.display = "none";
+            document.getElementById("fertig").style.display = "block";
+            return;
+          }
+          st.innerHTML = "Fast fertig … noch <b>" + s + "</b> Sekunden. Stecker noch nicht ziehen.";
+          s--;
+          setTimeout(zaehlen, 1000);
+        })();
+      }
+      setTimeout(pruefen, 5000);  // erst nach 5 s mit dem Nachfragen anfangen
+    })();
+  </script>
+{% elif aktion %}
+  <div style="font-size:3rem">{{ "🔌" if aktion == "herunterfahren" else "🔄" }}</div>
+  <h2>{{ "Der Kalender-Rechner fährt herunter ..." if aktion == "herunterfahren" else "Der Kalender-Rechner startet neu ..." }}</h2>
+  <p>{% if aktion == "herunterfahren" %}In wenigen Sekunden geht der Bildschirm aus. Zum Einschalten das Netzteil kurz abziehen und wieder anstecken.{% else %}Das dauert etwa eine Minute. Danach lädst du die Seite mit Strg + F5 neu.{% endif %}</p>
+{% else %}
+  <div id="wahl">
+    <div style="font-size:3rem">🔌</div>
+    <h2>Kalender-Rechner ausschalten</h2>
+    <button type="button" onclick="frage('sichern_aus')" style="background:var(--farbe-gut); font-size:1.2rem; padding:16px;">💾 Sichern &amp; ausschalten</button>  <!-- Schritt 92 -->
+    <button type="button" onclick="frage('neustart')">🔄 Neustart</button>
+    <button type="button" onclick="frage('herunterfahren')" style="background:var(--farbe-gefahr);">🔌 Herunterfahren</button>
+    {# 23.11.2026: Bildschirm-Auflösung des Wandbildschirms – bleibt auch nach Neustarts #}
+    {% set mm = monitor_modi() %}
+    <form method="post" action="/system/monitor-modus" style="margin:14px 0 6px; padding:10px; border-radius:12px; background:var(--flaeche); text-align:left;">
+      <label style="margin:0 0 4px; font-weight:bold;">🖥 Auflösung des Wandbildschirms</label>
+      {% if mm %}
+      <select name="modus" onchange="this.form.submit()">
+        <option value="" {% if not monitor_wunsch() %}selected{% endif %}>Standard des Monitors{% if mm.bevorzugt %} ({{ mm.bevorzugt.split('@')[0].replace('x', ' × ') }}){% endif %}</option>
+        {% for w, t in mm.modi %}<option value="{{ w }}" {% if monitor_wunsch() == w %}selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+      <small style="color:#777;">Jetzt: {{ (mm.aktuell or '?').split('@')[0].replace('x', ' × ') }}. Kleiner = größere Schrift und weniger Last für den Rechner;
+        größer = schärfer, aber alles kleiner.</small>
+      {% else %}<small style="color:#777;">Der Wandbildschirm ist gerade nicht erkannt (aus oder nicht angeschlossen).</small>{% endif %}
+    </form>
+    {# 23.11.2026: Leistung des Wandbildschirms – sparsam hält den NUC kühl #}
+    <form method="post" action="/system/kiosk-leistung" style="margin:14px 0 6px; padding:10px; border-radius:12px; background:var(--flaeche); text-align:left;">
+      <label style="margin:0 0 4px; font-weight:bold;">⚡ Leistung des Wandbildschirms</label>
+      <select name="leistung" onchange="this.form.submit()">
+        <option value="spar" {% if kiosk_sparsam() %}selected{% endif %}>🌿 Sparsam – kühler und leiser (empfohlen)</option>
+        <option value="voll" {% if not kiosk_sparsam() %}selected{% endif %}>🚀 Volle Leistung – flüssigere Hintergründe, NUC wird warm</option>
+      </select>
+    </form>
+    {# 23.11.2026: Nachricht an die Eltern beim Ausschalten/Neustart (auch am Ein/Aus-Knopf) – ab Werk an #}
+    <form method="post" action="/system/aus-meldung" style="margin:14px 0 6px; padding:10px; border-radius:12px; background:var(--flaeche); text-align:left;">
+      <label style="display:flex; align-items:center; gap:10px; margin:0; cursor:pointer;">
+        <input type="checkbox" name="an" value="1" style="width:22px; height:22px; margin:0;" {% if aus_meldung_an() %}checked{% endif %} onchange="this.form.submit()">
+        🔔 System-Hinweise aufs Handy der Eltern</label>
+      <small style="color:#777;">Kalender-Rechner aus/neu gestartet (auch per Ein/Aus-Knopf), Wandbildschirm neu gestartet, Rechner zu heiß,
+        Wächter-Meldungen. Aus = aufs Handy kommen nur noch Erinnerungen, Aufgaben-Mahnungen und Nachrichten, die ihr euch selbst schickt.</small>
+    </form>
+    <p><a href="/">Zurück zur Wochenübersicht</a></p>
+  </div>
+  <div id="frage" style="display:none;">
+    <div style="font-size:3rem">❓</div>
+    <h2 id="frageText"></h2>
+    <p id="frageHinweis"></p>
+    <form method="post" id="frageForm" onsubmit="var b=this.querySelector('button'); b.textContent='⏳ Bitte warten …'; b.disabled=true;">
+      <button type="submit" style="background:var(--farbe-gefahr);">✔ Ja</button>
+    </form>
+    <button type="button" onclick="abbruch()" style="background:#999;">✖ Nein</button>
+  </div>
+  <script>
+    function frage(a) {
+      document.getElementById("frageForm").action = "/system/" + a;
+      if (a === "sichern_aus") {  // Schritt 92
+        document.getElementById("frageText").textContent = "Kalender-Rechner jetzt sichern und ausschalten?";
+        document.getElementById("frageHinweis").textContent = "Zuerst wird eine Sicherung erstellt (auch auf dem USB-Stick, falls er steckt). Danach fährt der Kalender-Rechner herunter. Sobald „Jetzt ausschalten“ erscheint, kannst du den Stecker ziehen. Am Wandbildschirm selbst wird es nur dunkel, die Meldung siehst du am Handy oder PC.";
+      } else if (a === "herunterfahren") {
+        document.getElementById("frageText").textContent = "Bist du sicher, dass der Kalender-Rechner heruntergefahren werden soll?";
+        document.getElementById("frageHinweis").textContent = "Der Wandbildschirm wird dunkel. Zum Einschalten musst du das Netzteil kurz abziehen und wieder anstecken.";
+      } else {
+        document.getElementById("frageText").textContent = "Bist du sicher, dass der Kalender-Rechner neu gestartet werden soll?";
+        document.getElementById("frageHinweis").textContent = "Das dauert etwa eine Minute.";
+      }
+      document.getElementById("wahl").style.display = "none";
+      document.getElementById("frage").style.display = "block";
+    }
+    function abbruch() {
+      document.getElementById("frage").style.display = "none";
+      document.getElementById("wahl").style.display = "block";
+    }
+  </script>
+{% endif %}
+</div>
+{% endblock %}

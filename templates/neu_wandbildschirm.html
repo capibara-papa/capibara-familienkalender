@@ -1,0 +1,83 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 24.11.2026 (Durchsicht Punkt 4): alle Einstellungen des Wandbildschirms auf einen Blick – mit Sprung zur Stelle,
+   an der man sie ändert. Die eigentlichen Einstellungen bleiben auf ihren Seiten (nichts doppelt gespeichert). #}
+{% with hid="h_wandbildschirm", titel="Wandbildschirm", punkte=[
+  "Hier steht alles, was den großen Bildschirm an der Wand betrifft – auf einen Blick.",
+  "„Ändern →“ springt genau zu der Seite, auf der man die Einstellung ändert.",
+  "Handy und PC sind davon nicht betroffen."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h2>🖥 Wandbildschirm</h2>
+  <table class="wb-tab">
+    {% for z in zeilen %}
+    <tr><td class="wb-sym">{{ z.symbol }}</td><td><b>{{ z.titel }}</b><br><span class="wb-wert">{{ z.wert }}</span></td>
+        <td class="wb-los"><a href="{{ z.link }}">Ändern →</a></td></tr>
+    {% endfor %}
+  </table>
+</div>
+<div class="karte" id="festSchalter">
+  <h2>📐 Feste Kopf- und Fußzeile</h2>
+  <p>Teilt den Wandbildschirm fest auf: oben die Namen, unten die Countdowns und Kacheln, dazwischen scrollt der Kalender.
+     Nichts kann mehr unter die Kacheln rutschen oder nach dem Laden springen. Seit 25.11.2026 Standard. Ausgeschaltet rechnet der Kalender die Höhe wie früher selbst aus.</p>
+  <form method="post" action="/wandbildschirm/woche-fest">
+    <label style="display:flex; align-items:center; gap:10px;"><input type="checkbox" name="an" value="1" {% if raw_woche_fest %}checked{% endif %}> Feste Aufteilung benutzen</label>
+    <button type="submit" style="width:auto;">💾 Speichern</button>
+  </form>
+</div>
+<div class="karte" id="schonerMonitor">
+  <h2>📺 Monitor im Bildschirmschoner ausschalten</h2>
+  <p>Läuft der Bildschirmschoner so lange, schaltet sich der Monitor aus – wie früher beim Röhrenfernseher: Das Bild schnurrt
+     zu einem leuchtenden Strich und einem Punkt zusammen und erlischt. Ein Fingertipp weckt ihn wieder. Spart Strom.</p>
+  <form method="post" action="/wandbildschirm/schoner-monitor" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <select name="minuten" style="width:auto;">
+      {% for m in SCHONER_MONITOR_WERTE %}<option value="{{ m }}" {% if m == schoner_monitor_aus() %}selected{% endif %}>{{ "nie" if m == 0 else "nach " ~ m ~ " Minuten" }}</option>{% endfor %}
+    </select>
+    <button type="submit" style="width:auto;">💾 Speichern</button>
+  </form>
+  <p style="margin-top:12px;"><button type="button" id="roehreVorschau" style="width:auto;">▶ Röhren-Effekt ansehen</button>
+     <small style="color:#888;">(nur zum Anschauen – der Monitor bleibt an)</small></p>
+</div>
+{% include "neu_bewegungsmelder_karte.html" %}
+<div class="karte" id="morgengrussKarte">
+  <h2>🌅 Morgengruß</h2>
+  <p>Wer morgens (5–11 Uhr) als Erster den Wandbildschirm antippt, wird von einem tanzenden Capybara mit „Guten Morgen!“,
+     einem Spruch des Tages und dem nächsten Termin begrüßt – einmal pro Tag.</p>
+  <button type="button" style="width:auto;" onclick="window.morgengrussVorschau && window.morgengrussVorschau()">▶ Morgengruß ansehen</button>
+</div>
+<script>
+  (function () {
+    var k = document.getElementById("roehreVorschau");
+    if (!k) { return; }
+    k.addEventListener("click", function () {
+      if (!window.roehreEffekt) { return; }
+      var bild = document.createElement("div");   // Testbild: bunte Fläche wie ein laufendes Programm
+      bild.style.cssText = "position:fixed;inset:0;background:linear-gradient(135deg,#3aa0d8,#8e5cf7 45%,#ff8c6b);display:flex;" +
+        "align-items:center;justify-content:center;color:#fff;font:700 8vw/1 'Segoe UI',Arial,sans-serif;";
+      bild.textContent = "📺 Röhren-Effekt";
+      document.body.appendChild(bild);
+      setTimeout(function () {
+        window.roehreEffekt(bild, function () { setTimeout(function () { window.roehreEffekt.zurueck(); bild.remove(); }, 900); });
+      }, 900);
+    });
+  })();
+</script>
+<div class="karte" id="sysSchalter">
+  <h2>🌡 System-Kachel</h2>
+  <p>Zeigt unten in der Wochenansicht die Temperatur des Kalender-Rechners (grün bis 60 °C, gelb bis 75 °C, orange bis 85 °C, darüber rot),
+     die Prozessor-Last und den Arbeitsspeicher. Neue Zahlen alle 15 Sekunden.</p>
+  <form method="post" action="/wandbildschirm/sys-kachel">
+    <label style="display:flex; align-items:center; gap:10px;"><input type="checkbox" name="an" value="1" {% if sys_kachel_an() %}checked{% endif %}> System-Kachel zeigen</label>
+    <button type="submit" style="width:auto;">💾 Speichern</button>
+  </form>
+</div>
+<style>
+  .wb-tab { width: 100%; border-collapse: collapse; }
+  .wb-tab td { padding: 10px 6px; border-bottom: 1px solid #eef0f5; vertical-align: middle; }
+  .wb-sym { font-size: 1.6rem; width: 44px; text-align: center; }
+  .wb-wert { color: #555; }
+  .wb-los { text-align: right; white-space: nowrap; }
+  .wb-los a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; background: #eef3ff; text-decoration: none; font-weight: bold; }
+</style>
+{% endblock %}

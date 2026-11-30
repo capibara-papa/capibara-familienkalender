@@ -1,0 +1,8 @@
+# 23.11.2026: täglich prüfen, ob die Lufthansa-Entwickler-Anmeldung wieder offen ist (einmalige Handy-Nachricht)
+[Unit]
+Description=Familienkalender: Lufthansa-Anmeldung prüfen
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/BENUTZER/familie/app
+ExecStart=/home/BENUTZER/familie/venv/bin/python /home/BENUTZER/familie/app/lh_pruefen.py

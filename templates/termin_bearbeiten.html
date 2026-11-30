@@ -1,0 +1,74 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+<div class="karte">
+  <h2>✏️ Termin bearbeiten</h2>
+  {# test003 (Wunsch): falsch eingetragen? Termin in eine Aufgabe umwandeln #}
+  <form method="post" action="/termine/{{ t.id }}/zu-aufgabe" style="margin:0 0 14px; padding:10px 12px; background:#fff8e1; border-radius:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;"
+        onsubmit="return confirm('Diesen Termin in eine Aufgabe umwandeln? Der Termin verschwindet dabei, jede Person bekommt die Aufgabe.');">
+    <input type="hidden" name="zurueck" value="{{ request.args.get('zurueck', '') }}">
+    <button type="submit" style="background:#f0a020; width:auto; margin:0;">📝 Doch eine Aufgabe – umwandeln</button>
+    <small style="color:#777;">Titel, Text, Personen, Datum und Uhrzeit werden übernommen.</small>
+  </form>
+  <form method="post">
+    <input name="titel" value="{{ t.titel }}" required>
+    <textarea name="beschreibung" rows="3" placeholder="Text zum Termin (optional), z. B. Sporttasche mitnehmen" style="width:100%; box-sizing:border-box;">{{ t.beschreibung or '' }}</textarea>
+    <label style="margin-top:8px;">📍 Adresse / Ort <small style="color:#888;">(freiwillig – öffnet später Google Maps)</small></label>
+    <input name="ort" list="ortVorschlaege" maxlength="200" autocomplete="off" value="{{ t.ort or '' }}" placeholder="z. B. Sporthalle Realschule, Schulstraße, Musterstadt" style="width:100%; box-sizing:border-box;">
+    <datalist id="ortVorschlaege">{% for o in orte_vorschlaege() %}<option value="{{ o }}">{% endfor %}</datalist>
+    <label>Für wen?</label>
+    {% include "neu_personen_wahl.html" %}  {# test003: mehrere Personen #}
+    <label>Datum (bei Wiederholungen: Startdatum)</label>
+    <input name="datum" type="date" value="{{ t.start[:10] }}" required data-ab-heute="1" data-alt="{{ t.start[:10] }}">
+    <label><input type="checkbox" name="ganztaegig" style="width:auto" {% if t.ganztaegig %}checked{% endif %}> Ganztägig</label>
+    <label>Von</label><input name="von" type="time" value="{{ t.start[11:16] }}">
+    <label>Bis</label><input name="bis" type="time" value="{{ t.ende[11:16] }}">
+    <label>Wiederholung</label>
+    <select name="wiederholung">
+      <option value="">Keine (einmalig)</option>
+      {% for wert, text in [('taeglich','Täglich'),('woechentlich','Wöchentlich'),('zweiwoechentlich','Alle 2 Wochen'),('monatlich','Monatlich'),('jaehrlich','Jährlich')] %}
+      <option value="{{ wert }}" {% if t.wiederholung == wert %}selected{% endif %}>{{ text }}</option>
+      {% endfor %}
+    </select>
+    <label>Bei wöchentlich: an welchen Tagen?</label>
+    <div>
+      {% for nr, kurz in [(0,'Mo'),(1,'Di'),(2,'Mi'),(3,'Do'),(4,'Fr'),(5,'Sa'),(6,'So')] %}
+      <label style="display:inline-block;margin-right:10px"><input type="checkbox" name="wochentage" value="{{ nr }}" style="width:auto" {% if nr|string in (t.wochentage or '').split(',') %}checked{% endif %}> {{ kurz }}</label>
+      {% endfor %}
+    </div>
+    <label>Wiederholen bis (optional)</label>
+    <input name="wdh_bis" type="date" value="{{ t.wiederholung_bis or '' }}">
+    <label><input type="checkbox" name="ferien_pausieren" style="width:auto" {% if t.ferien_pausieren %}checked{% endif %}> 🏖 In den Schulferien pausieren</label>
+    <label>Wichtigkeit (1 = besonders wichtig, 6 = unwichtig)</label>
+    <select name="wichtigkeit">
+      {% for nr, text in [(1,'1 – besonders wichtig'),(2,'2 – sehr wichtig'),(3,'3 – wichtig'),(4,'4 – normal'),(5,'5 – gering'),(6,'6 – unwichtig')] %}
+      <option value="{{ nr }}" {% if t.wichtigkeit == nr %}selected{% endif %}>{{ text }}</option>
+      {% endfor %}
+    </select>
+    <label>🚗 Hinfahrt (nur im Kalender sichtbar)</label>
+    <select name="fahrzeit">
+      <option value="">Keine</option>
+      {% for f in range(10, 125, 5) %}<option value="{{ f }}" {% if t.fahrzeit == f %}selected{% endif %}>{{ f }} Min.</option>{% endfor %}
+    </select>
+    <label>Erste Erinnerung</label>
+    <select name="erinnerung1">
+      <option value="">Keine</option>
+      <option value="0" {% if t.erinnerung1_min == 0 %}selected{% endif %}>🔔 Zum Beginn</option>
+      {% for wert, text in [(15,'15 Minuten vorher'),(60,'1 Stunde vorher'),(120,'2 Stunden vorher'),(1440,'1 Tag vorher')] %}
+      <option value="{{ wert }}" {% if t.erinnerung1_min == wert %}selected{% endif %}>{{ text }}</option>
+      {% endfor %}
+      {% if t.erinnerung1_min and t.erinnerung1_min not in (15, 60, 120, 1440) %}<option value="{{ t.erinnerung1_min }}" data-eigen-wert="1" selected>✏️ {{ t.erinnerung1_min }} Minuten vorher</option>{% endif %}
+    </select>
+    <label>Zweite Erinnerung</label>
+    <select name="erinnerung2">
+      <option value="">Keine</option>
+      <option value="0" {% if t.erinnerung2_min == 0 %}selected{% endif %}>🔔 Zum Beginn</option>
+      {% for wert, text in [(15,'15 Minuten vorher'),(60,'1 Stunde vorher'),(120,'2 Stunden vorher'),(1440,'1 Tag vorher')] %}
+      <option value="{{ wert }}" {% if t.erinnerung2_min == wert %}selected{% endif %}>{{ text }}</option>
+      {% endfor %}
+      {% if t.erinnerung2_min and t.erinnerung2_min not in (15, 60, 120, 1440) %}<option value="{{ t.erinnerung2_min }}" data-eigen-wert="1" selected>✏️ {{ t.erinnerung2_min }} Minuten vorher</option>{% endif %}
+    </select>
+    <button type="submit">💾 Speichern</button>
+  </form>
+  <p><a href="{{ '/woche' if request.args.get('zurueck') == 'woche' else '/termine' }}">Abbrechen</a></p>  {# Schritt 93 #}
+</div>
+{% endblock %}

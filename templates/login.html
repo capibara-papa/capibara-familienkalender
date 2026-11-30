@@ -1,0 +1,169 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+<style>main { max-width: 350px; }  /* Schritt 167: Anmeldekarte halb so breit */
+  main:has(.ziffern-tasten) { max-width: 460px; }  /* 21.11.: große Zahlentastatur braucht Platz */</style>
+<style>
+  /* Schritt 194: Karte mit und ohne gewählte Person exakt gleich hoch */
+  .login-karte { min-height: 374px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-start; }
+  .wer-kreis { width: 110px; height: 110px; border-radius: 50%; border: 5px dashed #c5cbe0; margin: 0 auto 10px; display: flex;
+               align-items: center; justify-content: center; font-size: 3.4rem; background: #f6f8fc; box-sizing: border-box;
+               animation: werWackeln 3s ease-in-out infinite; }
+  @keyframes werWackeln { 0%, 80%, 100% { transform: rotate(0); } 86% { transform: rotate(-8deg); } 92% { transform: rotate(8deg); } }
+  .wer-hinweis { height: 98px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #555; font-size: 1.05rem; }
+  .wer-hinweis span { font-size: 1.6rem; animation: werZeigen 1.4s ease-in-out infinite; display: inline-block; }
+  @keyframes werZeigen { 50% { transform: translateY(-6px); } }
+  .wer-gesichter { display: grid; justify-items: center; align-items: start; gap: 12px 6px; margin: 6px 0 10px; }
+  .wer-gesicht { display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; color: #333; font-weight: bold;
+                 width: 100%; }   /* G2c: ganze Spalte, damit der Kreis mitwachsen kann */
+  /* G2c (29.11.2026): Gesichter etwas größer (für Kinder) – höchstens 76 px, aber nie breiter als ihre Spalte */
+  .wg-kreis { width: min(76px, 100%); height: auto; aspect-ratio: 1 / 1; box-sizing: border-box; border-radius: 50%; border: 4px solid #999; overflow: hidden; display: flex; align-items: center;
+              justify-content: center; font-size: 2.2rem; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.18); transition: transform .15s; }
+  .wg-kreis img { width: 100%; height: 100%; object-fit: cover; }
+  .wer-gesicht:hover .wg-kreis, .wer-gesicht:active .wg-kreis { transform: scale(1.08); }
+  .wer-gesicht small { font-size: .8rem; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+  .wer-andere summary { cursor: pointer; color: #4f8cff; font-size: .9rem; margin-top: 6px; list-style: none; }
+  .wer-andere summary::-webkit-details-marker { display: none; }
+  /* G2b (29.11.2026): Karte nicht erkannt → Hinweis über den Gesichtern (Text: bereich_anmeldung.KARTE_RUECKFALL) */
+  .karte-hinweis { margin: 0 0 8px; padding: var(--abstand-m) var(--abstand-l); border-radius: var(--rund-klein);
+                   background: var(--farbe-haupt-hell); border: 2px solid var(--farbe-haupt); font-weight: bold; }
+  .karte-hinweis.neu { animation: karteHinweis .35s ease-out; }
+  @keyframes karteHinweis { from { transform: scale(.94); opacity: .4; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .karte-hinweis.neu { animation: none; } }
+</style>
+<div class="karte login-karte" style="text-align:center;">  {# Schritt 194: beide Karten gleich groß #}
+  {% if gewaehlt %}
+    <div id="grossesBild"{% if gewaehlt.bild and kalender_bild() %} data-kopf="/kopfbild?v={{ kalender_bild() }}&p={{ gewaehlt.id }}&b={{ gewaehlt.bild }}"{% endif %} style="width:110px; height:110px; border-radius:50%; border:5px solid {{ gewaehlt.farbe }}; overflow:hidden; margin:0 auto 10px; display:flex; align-items:center; justify-content:center; font-size:3.4rem; background:#fff;">
+      {% if gewaehlt.bild %}<img src="/bild/{{ gewaehlt.id }}?v={{ gewaehlt.bild }}" alt="" style="width:100%; height:100%; object-fit:cover;">{% else %}<img src="{{ capi_bild(gewaehlt.id) }}" alt="" style="width:100%; height:100%; object-fit:cover;">{% endif %}
+    </div>
+    <h2>Hallo {{ gewaehlt.name }}!</h2>
+    {% if hat_pin(gewaehlt.id) %}
+    {# 21.11.2026 (Wunsch): Anmeldung NUR mit PIN (4–6 Ziffern) – große Zahlentastatur, sonst nichts #}
+    <form method="post" class="mit-pin">
+      <input type="hidden" name="person_id" value="{{ gewaehlt.id }}">
+      {# max=8: alte Eltern-PINs durften bis 8 Ziffern haben – die gelten weiter; neue PINs haben 4–6 #}
+      {% with felder="pin", titel="PIN eingeben", max=8, laenge=pin_laenge(gewaehlt.id) %}{% include "ziffern_tasten.html" %}{% endwith %}
+      <button type="submit" hidden>Anmelden</button>
+    </form>
+    {% else %}
+    {# Noch keine PIN: einmal mit Passwort anmelden – danach wird gleich die PIN festgelegt #}
+    <p style="margin:0 0 6px;"><small>Du hast noch keine PIN. Melde dich <b>einmal</b> mit deinem Passwort an –
+      danach legst du deine PIN fest (4–6 Ziffern) und brauchst nur noch die.</small></p>
+    <form method="post" class="{{ ' mit-tasten' if ist_kiosk() }}">
+      <input type="hidden" name="person_id" value="{{ gewaehlt.id }}">
+      <div class="pw-bereich">
+      <input name="passwort" type="password" placeholder="Passwort" required autofocus{% if ist_kiosk() %} inputmode="none"{% endif %}>
+      <button type="submit">Anmelden</button>
+      {% if ist_kiosk() %}{% include "anmelde_tasten.html" %}{% endif %}
+      </div>
+    </form>
+    {% endif %}
+    {% if anm_an("anm_qr") %}<p style="margin:6px 0;"><button type="button" class="qr-knopf" onclick="window.qrAnmelden && qrAnmelden()">📱 Mit Handy anmelden</button></p>{% endif %}
+    <p><a href="/login">Anderer Benutzer</a></p>
+  {% else %}
+    {# Schritt 194: noch niemand gewählt - Platzhalter genau dort, wo sonst das Bild sitzt #}
+    <div class="wer-kreis">🤔</div>
+    <h2>Wer bist du denn?</h2>
+    {# G2b: Karte nicht erkannt (Wandbildschirm schickt /login?karte=1 bzw. blendet den Hinweis hier direkt ein) #}
+    <p class="karte-hinweis{{ ' neu' if request.args.get('karte') }}" role="status"{% if not request.args.get('karte') %} hidden{% endif %}>{{ KARTE_RUECKFALL }}</p>
+    {# 18.11.2026 (Wunsch): die Gesichter direkt hier zeigen – antippen, dann kommt sofort das Passwort #}
+    {% set wahl = (kreise or [])|rejectattr("ich")|list %}
+    {% if wahl %}
+    {# 19.11.: immer gleichmäßig verteilt – bis 4 in einer Reihe, sonst gleich lange Reihen (6 = 3+3, 8 = 4+4) #}
+    {% set n_g = wahl|length %}{% set reihen_g = (n_g + 3) // 4 %}{% set spalten_g = (n_g + reihen_g - 1) // reihen_g %}
+    <div class="wer-gesichter" style="grid-template-columns: repeat({{ spalten_g }}, minmax(0, 1fr));">
+      {% for k in wahl %}
+      <a href="/login?p={{ k.id }}" class="wer-gesicht" title="{{ k.name }} anmelden">
+        <span class="wg-kreis" style="border-color:{{ k.farbe }}">{% if k.bild %}<img src="/bild/{{ k.id }}?v={{ k.bild }}" alt="">{% else %}<img src="{{ capi_bild(k.id) }}" alt="">{% endif %}</span>
+        <small>{{ k.name }}</small>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="wer-hinweis"><span>👆</span> Tippe oben auf dein Bild</div>
+    {% endif %}
+    {% if anm_an("anm_qr") %}<p style="margin:10px 0 4px;"><button type="button" class="qr-knopf" onclick="window.qrAnmelden && qrAnmelden()">📱 Mit Handy anmelden</button></p>{% endif %}
+    {% if gaeste_da() %}<p style="margin:14px 0 4px;"><a href="/gast" style="display:inline-block; padding:10px 18px; border-radius:20px; background:#fff3e0; color:#6d4c00; font-weight:bold; text-decoration:none;">👴 Ich bin zu Besuch (Gäste-Modus)</a></p>{% endif %}  {# test003 #}
+    {# 21.11.2026: Anmelden geht über die Gesichter + PIN; Benutzername nur noch als Notweg ohne Gesichter #}
+    <details class="wer-andere"{% if wahl %} hidden{% endif %}>
+      <summary>🔑 mit Benutzernamen anmelden</summary>
+      <form method="post">
+        <input name="benutzername" placeholder="Benutzername" required>
+        <input name="passwort" type="password" placeholder="Passwort" required>
+        <button type="submit">Anmelden</button>
+      </form>
+    </details>
+    <script>
+      // Schritt 195: Bild oben antippen -> diese Karte verwandelt sich (kein Wegrutschen, keine neue Karte)
+      (function () {
+        var karte = document.querySelector(".login-karte");
+        if (!karte || !window.fetch || !document.body.animate) { return; }
+        var laeuft = false;
+        document.addEventListener("click", function (ev) {
+          var a = ev.target.closest && ev.target.closest('.kreise a.kreis-box[href^="/login?p="]');
+          if (!a || laeuft || ev.ctrlKey || ev.metaKey || ev.shiftKey) { return; }
+          ev.preventDefault();
+          ev.stopImmediatePropagation();   // die anderen Übergänge (Karte von oben) hier nicht
+          laeuft = true;
+          var url = a.href, quelle = (a.querySelector(".kreis") || a).getBoundingClientRect();
+          fetch(url, { credentials: "same-origin" }).then(function (r) { return r.text(); }).then(function (t) {
+            var doc = new DOMParser().parseFromString(t, "text/html");
+            var bild = doc.getElementById("grossesBild"), h2 = doc.querySelector(".login-karte h2"), pid = doc.querySelector('input[name="person_id"]');
+            if (!bild || !h2 || !pid || doc.querySelector("form.mit-pin")) { location.href = url; return; }   // 21.11.: PIN-Karte normal laden
+            verwandeln(quelle, document.importNode(bild, true), h2.textContent.trim(), pid.value, url, a);
+          }).catch(function () { location.href = url; });
+        }, true);
+
+        // Schreibmaschine: alten Text schnell löschen, neuen schnell tippen
+        function tippen(el, neu, fertig) {
+          var text = el.textContent;
+          (function weg() {
+            if (text.length) { text = text.slice(0, -1); el.textContent = text || " "; setTimeout(weg, 16); return; }
+            var i = 0;
+            (function dazu() {
+              i++; el.textContent = neu.slice(0, i);
+              if (i < neu.length) { setTimeout(dazu, 32); } else if (fertig) { fertig(); }
+            })();
+          })();
+        }
+
+        function verwandeln(quelle, bild, gruss, pid, url, a) {
+          history.replaceState(null, "", url);   // Anmeldung geht an die Adresse mit der Person
+          var platz = karte.querySelector(".wer-kreis"), z = platz.getBoundingClientRect();
+          // 1) test003 (Wunsch): der angeklickte Kreis wird per Trichtereffekt auf den 🤔-Platz gesaugt (genieFlug in basis.html),
+          //    oben bleibt ein Platzhalter mit Emoji
+          var kreis = a && a.querySelector(".kreis");
+          platz.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: "forwards" });   // 🤔 macht Platz
+          var flog = window.genieFlug && window.genieFlug(kreis, quelle, z, function () {
+            platz.replaceWith(bild);
+            if (flog) { bild.animate([{ transform: "scale(1.08)" }, { transform: "scale(.97)", offset: 0.6 }, { transform: "none" }], { duration: 280 }); }
+          });
+          if (!window.genieFlug) { platz.replaceWith(bild); }
+          if (a && window.kreisPlatzhalter) { window.kreisPlatzhalter(a); }
+          // 2) Überschrift tippt sich um
+          tippen(karte.querySelector("h2"), gruss);
+          // 3) Hinweis blendet aus, Passwortfeld blendet ein (gleiches Formular - die Anmelde-Animation bleibt erhalten)
+          var hinweis = karte.querySelector(".wer-hinweis"), details = karte.querySelector(".wer-andere");
+          var form = details.querySelector("form");
+          hinweis.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" });
+          setTimeout(function () {   // Schritt 195b
+            var name = form.querySelector('input[name="benutzername"]');
+            if (name) { name.remove(); }
+            var h = document.createElement("input");
+            h.type = "hidden"; h.name = "person_id"; h.value = pid;
+            form.prepend(h);
+            form.style.margin = "0";
+            hinweis.replaceWith(form);
+            var link = document.createElement("p");
+            link.innerHTML = '<a href="/login">Anderer Benutzer</a>';
+            details.replaceWith(link);
+            form.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "ease-out" });
+            link.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+            var pw = form.querySelector('input[name="passwort"]');
+            if (pw) { try { pw.focus({ preventScroll: true }); } catch (x) { pw.focus(); } }
+          }, 230);
+        }
+      })();
+    </script>
+  {% endif %}
+</div>
+{% endblock %}

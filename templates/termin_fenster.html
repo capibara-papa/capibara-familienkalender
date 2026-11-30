@@ -1,0 +1,61 @@
+{# 24.11.2026 (Durchsicht Punkt 6, Schritt 2): EIN Fenster „Termin ansehen“ für Handy und Wand.
+   Einbinden: {% include "termin_fenster.html" %} – Programm: static/termin_ansehen.js (zeigeTermin(this)).
+   Die Wochenansicht nutzt denselben Dialog (#popup) auch für Aufgaben- und Tonnen-Listen. #}
+<dialog id="popup">
+  <div id="popWerkzeug"></div>  {# Bearbeiten/Löschen/Umwandeln (Eltern bzw. eigene Termine) #}
+  <h3 id="popTitel"></h3>
+  <div id="popListe"></div>
+  <button type="button" onclick="document.getElementById('popup').close()">Schließen</button>
+</dialog>
+<style>
+  /* test003: Fluginfo im Termin-Fenster */
+  .flug-box { margin: 10px 0 6px; padding: 10px 12px; border-radius: 12px; background: linear-gradient(135deg, #eef5ff, #f7fbff);
+              border: 1px solid #d4e3ff; }
+  .flug-kopf { font-weight: 800; color: #0b3d91; }
+  .flug-route { font-weight: 700; margin-top: 2px; }
+  .flug-klein { font-size: .82rem; color: #667; }
+  .flug-status { font-size: .88rem; margin-top: 6px; color: #234; }
+  .flug-leiste { position: relative; height: 6px; border-radius: 3px; background: #d9e3f3; margin: 12px 4px 4px; }
+  .flug-leiste i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: #4f8cff; }
+  .flug-leiste span { position: absolute; top: -11px; transform: translateX(-50%); font-size: 1rem; }
+  .flug-karte { height: 190px; border-radius: 10px; overflow: hidden; margin-top: 8px; background: #dfe8f3; }
+  .flug-icon span { display: inline-block; font-size: 22px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+  .flug-daten { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #d4e3ff; font-size: .9rem; line-height: 1.5; }
+  .flug-frage { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fff8e1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .88rem; }
+  .flug-frage span { flex: 1 1 200px; }
+  .flug-frage button { width: auto; margin: 0; padding: 5px 12px; }
+  dialog#popup { border: none; border-radius: 16px; padding: 18px; width: min(560px, 92vw); box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+  dialog#popup::backdrop { background: rgba(0,0,0,.4); }
+  /* Schritt 205: kleine runde Knöpfe oben rechts + kleiner Schließen-Knopf */
+  #popWerkzeug { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; }
+  #popWerkzeug:not(:empty) ~ #popTitel { padding-right: 96px; }
+  .pop-rund { width: 40px; height: 40px; border-radius: 50%; border: none; padding: 0; margin: 0; cursor: pointer;
+              display: flex; align-items: center; justify-content: center; font-size: 1.1rem; text-decoration: none;
+              box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: transform .15s; }
+  .pop-rund:active { transform: scale(.9); }
+  .pop-rund.stift { background: #f0a020; color: #fff; }
+  .pop-rund.weg { background: #e55; color: #fff; }
+  .pop-rund.umwandeln { background: #fff3e0; border: 2px solid #f0a020; }   /* test003: Termin -> Aufgabe */
+  dialog#popup > button { display: block; width: auto; min-width: 120px; margin: 12px auto 0; padding: 8px 22px; font-size: .95rem; }
+  .pop-info { padding: 4px 2px; }
+  .pop-leer { color: #999; font-style: italic; }
+  .pop-ort, .pop-link { display: block; color: #1d4ed8; text-decoration: none; }
+  .pop-ort:hover, .pop-link:hover { text-decoration: underline; }
+  .pop-quelle { color: #889; font-size: .85rem; }
+  .pop-notiz { white-space: pre-wrap; background: #fffbea; border-left: 4px solid #f0a020;
+               border-radius: 0; padding: 10px 12px; margin: 10px 0; }
+  .pop-bearbeiten { display: inline-block; background: #f0a020; color: #fff; text-decoration: none;
+                    font-weight: bold; border-radius: 8px; padding: 10px 14px; margin: 8px 0; }
+  dialog#popup { max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overscroll-behavior: contain; overflow-y: auto; color: #222; background: #fff; position: relative; }
+  .pop-zeile { display: flex; align-items: center; gap: 10px; padding: 10px; margin: 8px 0; background: #f7f9ff; border-radius: 10px; }
+  .pop-zeile.fertig { background: #eee; color: #999; }
+  .pop-zeile.fertig strong { text-decoration: line-through; }
+  .pop-text { flex: 1; }
+  .pop-haken { width: auto; padding: 10px 16px; font-size: 1.3rem; background: #3cb371; }
+  .pop-zurueck { width: auto; padding: 8px 12px; font-size: 1rem; background: #8a8f98; white-space: nowrap; }   /* 21.11.2026 */
+  .pop-nichtraus { width: auto; padding: 10px 16px; font-size: 1.3rem; background: #e53935; margin-left: 6px; }   /* 22.11.2026 */
+  .pop-nichtraus-zeichen { color: #e53935; font-weight: bold; }
+</style>
+<script src="/static/loeschen_frage.js?v=1"></script>
+<script src="/static/termin_ansehen.js?v=2"></script>
+<script src="/static/aufgaben_fenster.js?v=2"></script>

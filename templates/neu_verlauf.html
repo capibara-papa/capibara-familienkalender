@@ -1,0 +1,26 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 29.11.2026: 🔔 Verlauf der Termin-Änderungen (bereich_aenderungen.py) #}
+{% with hid="h_verlauf", titel="So funktioniert der Verlauf", punkte=[
+  "Hier steht, wer welchen Termin eingetragen 🆕, verschoben 🔁, geändert ✏️ oder gelöscht 🗑 hat – die neuesten oben.",
+  "Die neueste Änderung der letzten 24 Stunden erscheint auch als kleiner Hinweis oben im Kalender. Mit ✕ blendest du ihn aus.",
+  "Ausschalten: 👪 Familie & Zugang → Module & Bereiche → „Änderungs-Hinweis“.",
+  "Änderungen werden 60 Tage aufgehoben."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+<div class="karte">
+  <h2>🕓 Termin-Verlauf</h2>{# 30.11.2026: Überschrift = Menüname (menue.py) #}
+  {% for t in tage %}
+    <h3 style="margin:14px 0 6px; color:#555;">{{ t.titel }}</h3>
+    <ul style="list-style:none; padding:0; margin:0;">
+      {% for e in t.liste %}
+      <li style="display:flex; gap:10px; align-items:baseline; padding:7px 10px; margin:4px 0; border-left:4px solid {{ e.farbe }}; background:rgba(0,0,0,.03); border-radius:6px;">
+        <span style="color:#888; font-size:.85rem; min-width:42px;">{{ e.zeit[11:16] }}</span>
+        <span>{{ e.symbol }} {{ e.text }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>Noch keine Änderungen aufgezeichnet. Ab jetzt wird jede Termin-Änderung hier festgehalten.</p>
+  {% endfor %}
+</div>
+{% endblock %}

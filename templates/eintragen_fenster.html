@@ -1,0 +1,138 @@
+{# 24.11.2026 (Durchsicht Punkt 6, Schritt 1): EIN Fenster „Termin / Aufgabe / Geburtstag eintragen“ für Handy und Wand.
+   Einbinden:  {% set et_modus = "wand" %}{% set et_nur_ich = false %}{% include "eintragen_fenster.html" %}
+     et_modus  "handy" (zusätzlich Reiter Essen, Foto, Scan) oder "wand"
+     et_nur_ich  Kinder: nur für sich selbst, nur Termine
+   Programm: static/eintragen.js (Eintragen.einrichten / Eintragen.oeffnen). Felder: data-fuer = bei welchen Reitern sichtbar. #}
+{% set et_handy = et_modus == "handy" %}
+<dialog id="eintragen" class="et-{{ et_modus }}">
+  <div class="et-reiter">
+    <button type="button" data-art="termin" class="an"><span>📅</span>Termin</button>
+    {% if not et_nur_ich %}<button type="button" data-art="aufgabe"><span>📝</span>Aufgabe</button>
+    <button type="button" data-art="geburtstag"><span>🎂</span>Geburtstag</button>{% endif %}
+    {% if et_handy %}{% if bereich_an('essen') %}<button type="button" data-art="essen"><span>🍽</span>Essen</button>{% endif %}
+    <button type="button" data-art="foto"><span>📷</span>Foto</button>
+    <button type="button" id="nfScan" title="Terminkarte fotografieren – Termine werden erkannt"><span>🔎</span>Scan</button>{% endif %}
+  </div>
+  <form class="et-inhalt" id="etForm" autocomplete="off">
+    <input type="hidden" name="art" value="termin">
+    {% if et_handy %}<div class="et-feld" data-fuer="termin"><button type="button" class="et-scan" id="nfScan2">🔎 Terminkarte scannen statt abtippen</button></div>
+    {% elif current_user.is_authenticated and current_user.ist_eltern %}<div class="et-feld" data-fuer="termin"><a class="et-scan" href="/handy?scan=1">🔎 Terminkarte scannen statt abtippen</a></div>{% endif %}
+    <div class="et-feld" data-fuer="termin aufgabe"><label id="etTitelText">Titel</label><input name="titel" maxlength="80" placeholder="z. B. Zahnarzt"></div>
+    <div class="et-feld" data-fuer="geburtstag"><label>Name</label><input name="gname" maxlength="60" placeholder="z. B. Oma Inge"></div>
+    <div class="et-feld" data-fuer="termin aufgabe"><label>Für wen? <small>(mehrere antippen geht)</small></label>
+      <div class="et-wer" id="etWer">
+        {% if not et_nur_ich %}<label data-nur="termin"><input type="checkbox" name="personen" value="familie"> 👨‍👩‍👧‍👦 Ganze Familie</label>{% endif %}
+        {% for p in alle_personen() if not et_nur_ich or p.id == current_user.id %}<label><input type="checkbox" name="personen" value="{{ p.id }}"> {{ p.emoji }} {{ p.name }}</label>{% endfor %}
+        {% if not et_nur_ich %}<label data-nur="aufgabe"><input type="checkbox" name="personen" value="frei"> 🆓 Frei – wer zuerst kommt</label>{% endif %}
+      </div></div>
+    <div class="et-feld" data-fuer="termin aufgabe geburtstag essen"><label id="etDatumText">Datum</label><input type="date" name="datum"></div>
+    <div class="et-feld" data-fuer="termin"><label class="et-haken"><input type="checkbox" name="ganztaegig" value="1"> ganztägig</label></div>
+    <div class="et-feld et-zeit" data-fuer="termin"><div class="et-zeile">
+      <div><label>von</label><input type="time" name="von"></div><div><label>bis</label><input type="time" name="bis"></div></div></div>
+    <div class="et-feld" data-fuer="termin"><label>🔁 Wiederholen</label>
+      <select name="t_wdh" id="etWdh"><option value="">nein – nur einmal</option><option value="woechentlich">jede Woche</option>
+        <option value="zweiwoechentlich">alle 2 Wochen</option><option value="taeglich">jeden Tag</option>
+        <option value="monatlich">jeden Monat</option><option value="jaehrlich">jedes Jahr</option></select>
+      <div class="et-tage" id="etTage" aria-label="an welchen Tagen">{% for t in ["Mo","Di","Mi","Do","Fr","Sa","So"] %}<label><input type="checkbox" name="wochentage" value="{{ loop.index0 }}"><span>{{ t }}</span></label>{% endfor %}</div>
+      <div id="etBis" style="margin-top:8px;"><label>wiederholen bis (freiwillig – leer = ohne Ende)</label><input type="date" name="wdh_bis">
+        <label class="et-haken" style="margin-top:8px;"><input type="checkbox" name="ferien_pausieren" value="1"> 🏖 in den Schulferien auslassen</label></div>
+    </div>
+    {# 24.11.2026 (Wunsch „beim Neuen gleich viele Möglichkeiten wie beim Bearbeiten“): 2. Erinnerung, Wichtigkeit, Hinfahrt #}
+    <div class="et-feld" data-fuer="termin"><div class="et-zeile">
+      <div><label>🔔 Erinnerung</label><select name="erinnerung1"><option value="">keine</option><option value="0">🔔 zum Beginn</option><option value="15">15 Minuten vorher</option><option value="60" selected>1 Stunde vorher</option><option value="120">2 Stunden vorher</option><option value="1440">1 Tag vorher</option></select></div>
+      <div><label>🔔 2. Erinnerung</label><select name="erinnerung2"><option value="">keine</option><option value="0">🔔 zum Beginn</option><option value="15">15 Minuten vorher</option><option value="60">1 Stunde vorher</option><option value="120">2 Stunden vorher</option><option value="1440">1 Tag vorher</option></select></div></div></div>
+    <div class="et-feld" data-fuer="termin"><div class="et-zeile">
+      <div><label>⭐ Wichtigkeit</label><select name="wichtigkeit">
+        <option value="1">1 – besonders wichtig</option><option value="2">2 – sehr wichtig</option><option value="3">3 – wichtig</option>
+        <option value="4" selected>4 – normal</option><option value="5">5 – gering</option><option value="6">6 – unwichtig</option></select></div>
+      <div><label>🚗 Hinfahrt</label><select name="fahrzeit"><option value="">keine</option>{% for fz in range(10, 125, 5) %}<option value="{{ fz }}">{{ fz }} Min.</option>{% endfor %}</select></div></div></div>
+    <div class="et-feld" data-fuer="aufgabe"><div class="et-zeile">
+      <div><label>bis (Uhrzeit, freiwillig)</label><input type="time" name="uhrzeit"></div>
+      {% if punkte_an() %}<div><label>⭐ Punkte</label><input type="number" name="punkte" min="0" max="100" value="{{ aufgaben_regeln().punkte }}"></div>{% else %}<input type="hidden" name="punkte" value="{{ aufgaben_regeln().punkte }}">{% endif %}</div></div>
+    <div class="et-feld" data-fuer="aufgabe"><label>Wiederholen</label>
+      <select name="wiederholung"><option value="">nein</option><option value="taeglich">täglich</option><option value="werktags">werktags</option>
+        <option value="woechentlich">wöchentlich</option><option value="monatlich">monatlich</option></select></div>
+    <div class="et-feld" data-fuer="geburtstag"><div class="et-zeile">
+      <div><label>Emoji (freiwillig)</label><input name="emoji" maxlength="8" placeholder="🎂"></div>
+      <div style="display:flex; align-items:flex-end;"><label class="et-haken"><input type="checkbox" name="ohne_jahr" value="1"> Jahr unbekannt</label></div></div></div>
+    <div class="et-feld" data-fuer="geburtstag"><label>📷 Foto (freiwillig)</label>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <img id="etFotoVorschau" alt="" style="display:none; width:56px; height:56px; border-radius:50%; object-fit:cover; border:3px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.2);">
+        <input type="file" name="bild" accept="image/*" style="flex:1;"></div></div>
+    <div class="et-feld" data-fuer="termin aufgabe"><label>Notiz (freiwillig)</label><textarea name="notiz" rows="2"></textarea></div>
+    <div class="et-feld" data-fuer="termin"><label>📍 Adresse / Ort (freiwillig)</label><input name="ort" list="etOrte" maxlength="200" autocomplete="off" placeholder="z. B. Sporthalle, Straße, Ort">
+      <datalist id="etOrte">{% for o in orte_vorschlaege() %}<option value="{{ o }}">{% endfor %}</datalist></div>
+    {% if et_handy %}
+    {# ----- nur Handy: Essen (neues Rezept, vorhandenes Rezept oder Stichwort) ----- #}
+    <div class="et-feld" data-fuer="essen"><label>Was gibt es?</label><select name="rezept_id" id="nfEssenWahl">
+      <option value="neu">➕ Neues Essen / Rezept</option>
+      <option value="frei">✏️ Nur Stichwort (z. B. Reste)</option>
+      {% for r in rezepte %}<option value="{{ r.id }}">{{ r.emoji or '🍽' }} {{ r.titel }}</option>{% endfor %}</select></div>
+    <div class="et-feld" data-fuer="essen" id="nfNeuRezept">
+      <div class="et-zeile"><div style="flex:3"><label>Name</label><input name="rname" maxlength="80" placeholder="z. B. Pfannkuchen"></div>
+        <div><label>Emoji</label><input name="remoji" maxlength="8" placeholder="🍽"></div></div>
+      <label>📷 Foto (freiwillig)</label><input type="file" name="rbild" accept="image/*">
+      <label>Zutaten (eine pro Zeile)</label><textarea name="zutaten" rows="3"></textarea>
+      <label>Zubereitung</label><textarea name="anleitung" rows="3"></textarea>
+    </div>
+    <div class="et-feld" data-fuer="essen" id="nfFrei"><label>Stichwort</label><input name="ftext" maxlength="60" placeholder="z. B. Reste"></div>
+    {# ----- nur Handy: Foto – wofür? ----- #}
+    <div class="et-feld" data-fuer="foto"><label>Wofür ist das Foto?</label><select name="ziel" id="nfFotoZiel">
+      <option value="diashow">🖼 Bildschirmschoner (auch mehrere)</option>
+      <optgroup label="👤 Profilbild">{% for p in personen %}<option value="p:{{ p.id }}">{{ p.emoji }} {{ p.name }}</option>{% endfor %}</optgroup>
+      {% if gebs %}<optgroup label="🎂 Geburtstag">{% for g in gebs %}<option value="g:{{ g.id }}">{{ g.emoji or '🎂' }} {{ g.name }}</option>{% endfor %}</optgroup>{% endif %}
+      {% if rezepte %}<optgroup label="🍽 Rezept">{% for r in rezepte %}<option value="r:{{ r.id }}">{{ r.emoji or '🍽' }} {{ r.titel }}</option>{% endfor %}</optgroup>{% endif %}
+    </select></div>
+    <div class="et-feld" data-fuer="foto"><label>📷 Foto aufnehmen oder auswählen <small id="nfFotoGrenze">(höchstens 20)</small></label><input type="file" name="fotos" id="nfFotos" accept="image/*" multiple></div>
+    {% endif %}
+    <div class="et-fehler" id="etFehler"></div>
+    <div class="et-knoepfe">
+      <button type="submit" id="etSpeichern">💾 Speichern</button>
+      <button type="button" class="et-grau" onclick="this.closest('dialog').close()">Abbrechen</button>
+    </div>
+  </form>
+</dialog>
+<style>
+  dialog#eintragen { border: none; border-radius: 16px; padding: 0; width: min(460px, 96vw); box-shadow: 0 10px 34px rgba(0,0,0,.35);
+                     max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; color: #222; background: #fff;
+                     overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  /* 24.11.2026 (iPhone): Datum/Uhrzeit nicht breiter als das Fenster */
+  #eintragen input[type=date], #eintragen input[type=time] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; display: block; min-height: 44px; text-align: left; }
+  dialog#eintragen.et-wand { margin: 70px auto auto; max-height: calc(100vh - 90px); }
+  dialog#eintragen.et-handy { margin-top: 52px; max-height: calc(100dvh - 76px); }
+  dialog#eintragen::backdrop { background: rgba(0,0,0,.35); }
+  #eintragen .et-reiter { display: flex; background: #f2f4f8; position: sticky; top: 0; z-index: 2; }
+  #eintragen .et-reiter button { flex: 1; width: auto; min-width: 0; margin: 0; border-radius: 0; background: transparent; color: #555; font-weight: bold;
+                                 padding: 10px 2px; border: none; border-bottom: 3px solid transparent; box-shadow: none; font-size: 13px; line-height: 1.25;
+                                 display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  #eintragen .et-reiter button span { font-size: 1.25rem; }
+  #eintragen .et-reiter button.an { color: #222; background: #fff; border-bottom-color: #f0a020; }
+  #eintragen .et-inhalt { padding: 12px 16px 16px; }
+  #eintragen .et-inhalt label { display: block; font-size: .85rem; color: #555; margin: 8px 0 2px; }
+  #eintragen .et-inhalt label small { color: #888; font-weight: normal; }
+  #eintragen .et-inhalt input, #eintragen .et-inhalt select, #eintragen .et-inhalt textarea { width: 100%; box-sizing: border-box; margin: 0; font-size: 16px; }
+  #eintragen .et-zeile { display: flex; gap: 10px; } #eintragen .et-zeile > div { flex: 1; min-width: 0; }
+  #eintragen .et-feld[data-fuer]:not(.sichtbar) { display: none; }
+  #eintragen .et-haken { display: flex !important; align-items: center; gap: 8px; color: #222 !important; font-size: .95rem !important; }
+  #eintragen .et-haken input { width: auto !important; }
+  #eintragen .et-wer { display: flex; flex-wrap: wrap; gap: 6px; }
+  #eintragen .et-wer label { display: inline-flex !important; align-items: center; gap: 5px; border: 2px solid #dfe3ee; border-radius: 18px;
+                             padding: 7px 12px; margin: 0 !important; cursor: pointer; font-weight: normal; background: #fff; color: #222; font-size: .95rem; }
+  #eintragen .et-wer label:has(input:checked) { border-color: #4f8cff; background: #eef3ff; font-weight: bold; }
+  #eintragen .et-wer input { width: auto !important; margin: 0 !important; }
+  #eintragen .et-wer label[hidden] { display: none !important; }
+  #eintragen .et-tage { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  #eintragen .et-tage label { margin: 0; cursor: pointer; }
+  #eintragen .et-tage input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  #eintragen .et-tage span { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%;
+                             border: 2px solid #c9cfdb; background: #fff; font-weight: bold; color: #445; }
+  #eintragen .et-tage input:checked + span { background: #4f8cff; border-color: #4f8cff; color: #fff; }
+  #eintragen .et-tage.aus { display: none; }
+  #eintragen .et-scan { display: block; width: 100%; text-align: center; padding: 9px; border-radius: 10px; background: #eef3ff; color: #1f4fbf;
+                        font-weight: bold; text-decoration: none; border: none; margin: 2px 0 4px; box-sizing: border-box; }
+  #eintragen .et-fehler { color: #d9534f; font-weight: bold; margin-top: 8px; min-height: 1em; }
+  #eintragen .et-knoepfe { display: flex; gap: 8px; margin-top: 12px; position: sticky; bottom: 0; background: #fff; padding: 8px 0 2px; }
+  #eintragen .et-knoepfe button { flex: 1; margin: 0; }
+  #eintragen .et-grau { background: #999 !important; color: #fff; }
+</style>
+<script src="/static/eintragen.js?v=2"></script>

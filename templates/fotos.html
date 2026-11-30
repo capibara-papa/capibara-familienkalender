@@ -1,0 +1,277 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_fotos", titel="Bildschirmschoner & Fotos", punkte=["Fotos hochladen, drehen, an- oder ausschalten.", "Einstellen, wann der Bildschirmschoner startet und wie oft das Foto wechselt.", "„Monitor aus nach“ schaltet den Bildschirm nach dieser Zeit ab."] %}{% include "neu_hilfe.html" %}{% endwith %}
+<style>
+  .fotogitter { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px; margin-top:10px; }
+  .foto { background:#f7f9ff; border-radius:10px; padding:8px; text-align:center; }
+  .foto img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:8px; }
+  .foto.aus img { filter:grayscale(1); opacity:.45; }
+  .foto .knoepfe { display:flex; gap:4px; justify-content:center; flex-wrap:wrap; margin-top:6px; }
+  .foto button { width:auto; padding:4px 10px; margin:0; font-size:.85rem; }
+  .foto button { min-width:44px; min-height:44px; }   /* 30.11.2026 (Team-Durchsicht): Tippfläche */
+</style>
+<div class="karte">
+  <h2>🖼 Bildschirmschoner &amp; Fotos</h2>{# 30.11.2026: Überschrift = Menüname (menue.py) #}
+  <form method="post" action="/fotos/einstellungen">
+    <label><input type="checkbox" name="aktiv" style="width:auto" {% if w.schoner_aktiv == '1' %}checked{% endif %}> Bildschirmschoner aktiv</label>
+    <label>Startet nach (ohne Bedienung)</label>  {# Schritt 115: Zahlrad #}
+    <div style="display:flex; align-items:center; gap:14px; margin:4px 0 10px;">
+      <input type="hidden" name="start" id="srWert" value="{{ schoner_start_sek() }}">
+      <div class="zahlrad" style="width:90px;">
+        <div class="zr-band"></div>
+        <div class="zr-liste" id="srListe">{% for s in schoner_start_werte() %}<div class="zr-zahl" data-w="{{ s }}">{{ s }}</div>{% endfor %}</div>
+      </div>
+      <span>Sekunden</span>
+    </div>
+    <style>
+      .zahlrad { position: relative; height: 150px; border-radius: 14px; background: #f4f6fb; border: 1px solid #ccd; overflow: hidden; }
+      .zr-liste { height: 100%; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; padding: 55px 0; box-sizing: border-box; }
+      .zr-liste::-webkit-scrollbar { display: none; }
+      .zr-zahl { height: 40px; line-height: 40px; text-align: center; font-size: 1.3rem; color: #aaa; scroll-snap-align: center; cursor: pointer;
+                 transition: color .2s, font-size .2s; }
+      .zr-zahl.aktiv { color: #222; font-weight: bold; font-size: 1.7rem; }
+      .zr-band { position: absolute; left: 6px; right: 6px; top: 55px; height: 40px; border-top: 2px solid #4f8cff;
+                 border-bottom: 2px solid #4f8cff; pointer-events: none; }
+    </style>
+    <script>
+      (function () {  // Zahlrad: die Zahl im blauen Band ist gewählt
+        var liste = document.getElementById("srListe"), wert = document.getElementById("srWert");
+        var zahlen = liste.querySelectorAll(".zr-zahl");
+        function markieren() {
+          var i = Math.max(0, Math.min(zahlen.length - 1, Math.round(liste.scrollTop / 40)));
+          zahlen.forEach(function (z, j) { z.classList.toggle("aktiv", j === i); });
+          wert.value = zahlen[i].dataset.w;
+        }
+        var start = Array.prototype.findIndex.call(zahlen, function (z) { return z.dataset.w === wert.value; });
+        liste.scrollTop = Math.max(0, start) * 40;
+        markieren();
+        liste.addEventListener("scroll", markieren, { passive: true });
+        zahlen.forEach(function (z, j) { z.addEventListener("click", function () { liste.scrollTo({ top: j * 40, behavior: "smooth" }); }); });
+      })();
+    </script>
+    <label>Foto wechselt alle</label>
+    <select name="sekunden">
+      {% for s in [5, 10, 15, 30, 60] %}<option value="{{ s }}" {% if w.schoner_sekunden == s|string %}selected{% endif %}>{{ s }} Sekunden</option>{% endfor %}
+    </select>
+    <label>Reihenfolge</label>
+    <select name="zufall">
+      <option value="0" {% if w.schoner_zufall == '0' %}selected{% endif %}>Wie unten sortiert</option>
+      <option value="1" {% if w.schoner_zufall == '1' %}selected{% endif %}>Zufällig</option>
+    </select>
+    <button type="submit">Einstellungen speichern</button>
+  </form>
+</div>
+<div class="karte">
+  <h2>➕ Fotos hochladen</h2>
+  <form method="post" action="/fotos/hochladen" enctype="multipart/form-data">
+    <input type="file" name="fotos" accept="image/*" multiple required>
+    <button type="submit">Hochladen</button>
+  </form>
+  <small>Du kannst mehrere Fotos auf einmal auswählen (am besten höchstens 10 pro Durchgang). Sie werden automatisch verkleinert.</small>
+</div>
+<div class="karte">
+  <h2>Meine Fotos ({{ liste|length }})</h2>
+  {% if not liste %}<p>Noch keine Fotos hochgeladen.</p>{% endif %}
+  {# test003 (Wunsch 16.11.): Fotos nur auf Wunsch anzeigen und laden – vorher wird kein einziges Bild geholt #}
+  {% if liste %}<button type="button" id="fotosZeigen" style="width:auto;">📷 {{ liste|length }} Fotos anzeigen</button>{% endif %}
+  <div class="fotogitter" id="fotoGitter" hidden>
+    {% for f in liste %}
+    <div class="foto {% if not f.aktiv %}aus{% endif %}">
+      <img data-src="/diashow/{{ f.id }}_t.jpg?v={{ foto_stand(f.id) }}" alt="" loading="lazy">
+      <div class="knoepfe">
+        <form method="post" action="/fotos/{{ f.id }}/umschalten"><button style="background:{{ '#3cb371' if f.aktiv else '#999' }};">{{ 'Aktiv' if f.aktiv else 'Aus' }}</button></form>
+        <form method="post" action="/fotos/{{ f.id }}/verschieben/hoch"><button title="Nach vorne schieben" aria-label="Nach vorne schieben">▲</button></form>
+        <form method="post" action="/fotos/{{ f.id }}/verschieben/runter"><button title="Nach hinten schieben" aria-label="Nach hinten schieben">▼</button></form>
+        {# Schritt 198: bearbeiten / Original #}
+        <button type="button" onclick="fotoBearbeiten({{ f.id }}, {{ 'true' if foto_bearbeitet(f.id) else 'false' }})" title="Foto bearbeiten" aria-label="Foto bearbeiten">✏️</button>
+        {% if foto_bearbeitet(f.id) %}<form method="post" action="/fotos/{{ f.id }}/original" onsubmit="return confirm('Bearbeitung verwerfen und das Original wiederherstellen?');"><button style="background:#888;" title="Original wiederherstellen" aria-label="Original wiederherstellen">↺</button></form>{% endif %}
+        <form method="post" action="/fotos/{{ f.id }}/loeschen" onsubmit="return confirm('Foto wirklich löschen?');"><button style="background:#e55;" title="Foto löschen" aria-label="Foto löschen">🗑</button></form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+<script>
+  // Fotos erst auf Knopfdruck zeigen und laden; bleibt in diesem Browser-Tab offen, bis er geschlossen wird
+  (function () {
+    var k = document.getElementById("fotosZeigen"), g = document.getElementById("fotoGitter");
+    if (!k || !g) { return; }
+    function auf(an) {
+      g.hidden = !an;
+      k.textContent = an ? "🙈 Fotos ausblenden" : "📷 {{ liste|length }} Fotos anzeigen";
+      if (an) { g.querySelectorAll("img[data-src]").forEach(function (i) { i.src = i.dataset.src; i.removeAttribute("data-src"); }); }
+      try { sessionStorage.setItem("fotosOffen", an ? "1" : "0"); } catch (x) {}
+    }
+    k.addEventListener("click", function () { auf(g.hidden); });
+    var offen = false; try { offen = sessionStorage.getItem("fotosOffen") === "1"; } catch (x) {}
+    if (offen) { auf(true); }
+  })();
+</script>
+{# Schritt 198: Foto-Editor #}
+<style>
+  dialog#feDialog { border: none; border-radius: 16px; padding: 16px; width: min(720px, 96vw); box-shadow: 0 8px 30px rgba(0,0,0,.3); text-align: center; }
+  dialog#feDialog::backdrop { background: rgba(0,0,0,.55); }
+  #feCanvas { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; touch-action: none; cursor: grab; display: block; margin: 10px 0; }
+  .fe-leiste { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .fe-leiste button { width: auto; margin: 0; padding: 8px 12px; }
+  .fe-leiste input[type=range] { flex: 1 1 200px; margin: 0; }
+</style>
+<dialog id="feDialog">
+  <h3 style="margin:0;">✏️ Foto bearbeiten</h3>
+  <small>So erscheint es im Bildschirmschoner. Ziehen zum Verschieben, Regler oder Mausrad zum Zoomen.</small>
+  <canvas id="feCanvas" width="1920" height="1080"></canvas>
+  <div class="fe-leiste">
+    <button type="button" id="feLinks" title="Nach links drehen">↺ drehen</button>
+    <button type="button" id="feRechts" title="Nach rechts drehen">↻ drehen</button>
+    <span>🔍</span><input type="range" id="feZoom" min="1" max="5" step="0.01" value="1">
+    <button type="button" id="feGanz" style="background:#888;" title="Ganzes Foto zeigen">⤢ ganzes Foto</button>
+    <button type="button" id="feFuellen" style="background:#888;" title="Bildschirm ganz füllen">⬛ füllen</button>
+  </div>
+  <div class="fe-leiste" style="margin-top:12px;">
+    <button type="button" id="feSpeichern">💾 Speichern</button>
+    <button type="button" id="feAbbrechen" style="background:#999;">Abbrechen</button>
+  </div>
+</dialog>
+<script>
+  (function () {
+    var W = 1920, H = 1080;  // Bildschirm-Format des Schoners
+    var dlg = document.getElementById("feDialog"), cv = document.getElementById("feCanvas");
+    var ctx = cv.getContext("2d"), zoom = document.getElementById("feZoom");
+    var orig = null, quelle = null, dreh = 0, fid = 0;  // quelle = gedrehtes Foto als Canvas
+    var c = 1, s = 1, ox = 0, oy = 0, zieht = false, lx = 0, ly = 0;
+    function drehen() {  // Original um dreh x 90° gedreht in ein Hilfs-Canvas zeichnen
+      var quer = dreh % 2 === 1, q = document.createElement("canvas");
+      q.width = quer ? orig.naturalHeight : orig.naturalWidth;
+      q.height = quer ? orig.naturalWidth : orig.naturalHeight;
+      var g = q.getContext("2d");
+      g.translate(q.width / 2, q.height / 2);
+      g.rotate(dreh * Math.PI / 2);
+      g.drawImage(orig, -orig.naturalWidth / 2, -orig.naturalHeight / 2);
+      quelle = q;
+      c = Math.min(W / q.width, H / q.height);  // Zoom 1 = ganzes Foto sichtbar (wie bisher im Schoner)
+      zoom.value = 1; s = c;
+      ox = (W - q.width * s) / 2; oy = (H - q.height * s) / 2;
+      zeichnen();
+    }
+    function begrenzen() {  // größer als der Bildschirm -> nicht über den Rand schieben, kleiner -> mittig
+      var w = quelle.width * s, h = quelle.height * s;
+      ox = w >= W ? Math.min(0, Math.max(W - w, ox)) : (W - w) / 2;
+      oy = h >= H ? Math.min(0, Math.max(H - h, oy)) : (H - h) / 2;
+    }
+    function zeichnen() {
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(quelle, ox, oy, quelle.width * s, quelle.height * s);
+    }
+    function zoomen(wert) {  // um die Mitte zoomen
+      var cx = (W / 2 - ox) / s, cy = (H / 2 - oy) / s;
+      s = c * wert; ox = W / 2 - cx * s; oy = H / 2 - cy * s;
+      begrenzen(); zeichnen();
+    }
+    window.fotoBearbeiten = function (id, hatOriginal) {  // immer vom Original aus bearbeiten
+      fid = id; dreh = 0;
+      var b = new Image();
+      b.onload = function () { orig = b; drehen(); dlg.showModal(); };
+      b.onerror = function () { alert("Das Foto konnte nicht geladen werden."); };
+      b.src = "/diashow/" + id + (hatOriginal ? "_o" : "") + ".jpg?t=" + Date.now();
+    };
+    document.getElementById("feLinks").addEventListener("click", function () { dreh = (dreh + 3) % 4; drehen(); });
+    document.getElementById("feRechts").addEventListener("click", function () { dreh = (dreh + 1) % 4; drehen(); });
+    document.getElementById("feGanz").addEventListener("click", function () { zoom.value = 1; zoomen(1); });
+    document.getElementById("feFuellen").addEventListener("click", function () {  // so weit zoomen, dass kein Schwarz bleibt
+      var f = Math.max(W / quelle.width, H / quelle.height) / c;
+      zoom.value = Math.min(5, f); zoomen(parseFloat(zoom.value));
+    });
+    zoom.addEventListener("input", function () { zoomen(parseFloat(zoom.value)); });
+    cv.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      var neu = Math.min(5, Math.max(1, parseFloat(zoom.value) - e.deltaY * 0.002));
+      zoom.value = neu; zoomen(neu);
+    }, { passive: false });
+    // Verschieben mit Maus oder Finger (Anzeige kleiner als 1920 px -> umrechnen)
+    cv.addEventListener("pointerdown", function (e) { zieht = true; lx = e.clientX; ly = e.clientY; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; });
+    cv.addEventListener("pointermove", function (e) {
+      if (!zieht) { return; }
+      var f = W / cv.clientWidth;
+      ox += (e.clientX - lx) * f; oy += (e.clientY - ly) * f;
+      lx = e.clientX; ly = e.clientY;
+      begrenzen(); zeichnen();
+    });
+    function loslassen() { zieht = false; cv.style.cursor = "grab"; }
+    cv.addEventListener("pointerup", loslassen);
+    cv.addEventListener("pointercancel", loslassen);
+    document.getElementById("feAbbrechen").addEventListener("click", function () { dlg.close(); });
+    document.getElementById("feSpeichern").addEventListener("click", function () {
+      var knopf = this; knopf.disabled = true; knopf.textContent = "⏳ Speichere ...";
+      cv.toBlob(function (blob) {  // fertiges Bild (1920 x 1080) an den Pi schicken
+        var fd = new FormData();
+        fd.append("bild", blob, "foto.jpg");
+        fetch("/fotos/" + fid + "/bearbeiten", { method: "POST", body: fd, credentials: "same-origin" })
+          .then(function (r) { if (!r.ok) { throw 0; } location.reload(); })
+          .catch(function () { alert("Speichern fehlgeschlagen."); knopf.disabled = false; knopf.textContent = "💾 Speichern"; });
+      }, "image/jpeg", 0.9);
+    });
+  })();
+</script>
+
+{# 20.11.2026 (Aufräumen): Nachtmodus gehört zu „Bildschirm“ – vorher unter Gestaltung #}
+{% set nm = nacht_einstellungen() %}
+<div class="karte" id="nachtmodus">
+  <h3>🌙 Nachtmodus <span style="display:inline-block; font-size:.75rem; padding:3px 10px; border-radius:12px; background:#e3f2fd; color:#0d47a1; vertical-align:middle;">🏠 für alle · nur Eltern</span></h3>
+  <p><small>Nachts wird der Kiosk dunkel und zeigt nur die Uhr und den nächsten Termin. Antippen weckt ihn für 5 Minuten auf. Gilt nur am Kiosk-Bildschirm an der Wand.</small></p>
+  <form method="post" action="/meine-ansicht" style="display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center;"><input type="hidden" name="zurueck" value="/fotos#nachtmodus">
+    <input type="hidden" name="aktion" value="nachtmodus">
+    <label style="display:flex; gap:6px; align-items:center; margin:0;"><input type="checkbox" name="an" value="1" style="width:auto; margin:0;" {% if nm.an %}checked{% endif %}> einschalten</label>
+    {# 23.11.2026 (Wunsch): Uhrzeiten per Scrollrad (Stunde · Minute) #}
+    <div style="display:flex; align-items:center; gap:8px;"><b>von</b><span class="zeit-rad" data-name="von" data-wert="{{ nm.von }}"></span></div>
+    <div style="display:flex; align-items:center; gap:8px;"><b>bis</b><span class="zeit-rad" data-name="bis" data-wert="{{ nm.bis }}"></span></div>
+    <label style="margin:0;">Art
+      <select name="modus" style="width:auto; margin:0;">
+        <option value="dimmen" {% if nm.modus == 'dimmen' %}selected{% endif %}>gedimmt</option>
+        <option value="aus" {% if nm.modus == 'aus' %}selected{% endif %}>Monitor aus (Antippen weckt ihn)</option>
+      </select>
+    </label>
+    <label style="margin:0;">Monitor aus nach
+      <select name="aus_min" style="width:auto; margin:0;">
+        {% for mi in [1, 5, 10, 15, 30, 60] %}<option value="{{ mi }}" {% if nm.aus_min == mi %}selected{% endif %}>{% if mi == 1 %}sofort (1 Min.){% else %}{{ mi }} Min.{% endif %}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" style="width:auto; margin:0;">💾 Speichern</button>
+    <a href="/woche?nachtvorschau=1" style="font-weight:bold;">👁 Vorschau (15 s)</a>
+  </form>
+</div>
+
+<script>
+  // 23.11.2026: Zeit-Scrollrad – zwei Räder (Stunde, Minute in 5er-Schritten) schreiben „HH:MM“ in ein verstecktes Feld
+  (function () {
+    function rad(werte, start, beiWahl) {
+      var r = document.createElement("div"); r.className = "zahlrad"; r.style.width = "70px";
+      r.innerHTML = '<div class="zr-band"></div><div class="zr-liste"></div>';
+      var l = r.querySelector(".zr-liste");
+      werte.forEach(function (w) { var z = document.createElement("div"); z.className = "zr-zahl"; z.dataset.w = w; z.textContent = w; l.appendChild(z); });
+      var zahlen = l.querySelectorAll(".zr-zahl");
+      function markieren() {
+        var i = Math.max(0, Math.min(zahlen.length - 1, Math.round(l.scrollTop / 40)));
+        zahlen.forEach(function (z, j) { z.classList.toggle("aktiv", j === i); });
+        beiWahl(zahlen[i].dataset.w);
+      }
+      setTimeout(function () { l.scrollTop = Math.max(0, werte.indexOf(start)) * 40; markieren(); }, 0);
+      l.addEventListener("scroll", markieren, { passive: true });
+      zahlen.forEach(function (z, j) { z.addEventListener("click", function () { l.scrollTo({ top: j * 40, behavior: "smooth" }); }); });
+      return r;
+    }
+    var H = [], M = [];
+    for (var i = 0; i < 24; i++) { H.push(("0" + i).slice(-2)); }
+    for (var k = 0; k < 60; k += 5) { M.push(("0" + k).slice(-2)); }
+    document.querySelectorAll(".zeit-rad").forEach(function (z) {
+      var t = (z.dataset.wert || "22:30").split(":"), h = t[0], m = ("0" + Math.round(parseInt(t[1] || "0", 10) / 5) * 5).slice(-2);
+      if (m === "60") { m = "55"; }
+      var feld = document.createElement("input"); feld.type = "hidden"; feld.name = z.dataset.name; feld.value = h + ":" + m;
+      z.style.cssText = "display:inline-flex; align-items:center; gap:4px;";
+      z.appendChild(feld);
+      z.appendChild(rad(H, h, function (w) { h = w; feld.value = h + ":" + m; }));
+      var dp = document.createElement("b"); dp.textContent = ":"; z.appendChild(dp);
+      z.appendChild(rad(M, m, function (w) { m = w; feld.value = h + ":" + m; }));
+    });
+  })();
+</script>
+{% endblock %}

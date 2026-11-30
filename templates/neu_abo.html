@@ -1,0 +1,27 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 29.11.2026: 📲 Kalender-Abo (bereich_abo.py) #}
+{% with hid="h_abo", titel="So kommt der Kalender aufs Handy", punkte=[
+  "iPhone: QR-Code mit der Kamera scannen oder unten „📲 Abonnieren“ antippen → „Abonnieren“. Oder: Einstellungen → Kalender → Accounts → Account hinzufügen → Andere → Kalenderabo hinzufügen → Link einfügen.",
+  "Android: kostenlose App „ICSx⁵“ installieren (F-Droid oder Play Store) → ➕ → Link einfügen. Der Google-Kalender selbst kann es nicht, weil er den Link aus dem Internet holen müsste.",
+  "Home Assistant: Einstellungen → Geräte & Dienste → Integration „Remote-Kalender“ → Link einfügen.",
+  "Nur ansehen: Geändert wird weiter hier im Familienkalender. Das Handy holt Neues, wenn es im WLAN zu Hause ist.",
+  "Link verraten? „🔑 Neuer Schlüssel“ – dann geht der alte nicht mehr."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+{% for l in abo_links %}
+<div class="karte" style="display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start;">
+  <div style="flex:none; background:#fff; border-radius:10px; padding:4px; line-height:0;">{{ l.qr|safe }}</div>
+  <div style="flex:1; min-width:240px;">
+    <h2 style="margin-top:0;">{{ l.emoji }} {{ l.name }}</h2>
+    <p style="margin:4px 0; color:#666;">{% if l.id == "familie" %}Alle Termine der Familie.{% else %}Termine von {{ l.name.split(' ')[0] }}, Familien-Termine und eingebundene Kalender (z. B. WebUntis).{% endif %}</p>
+    <input type="text" readonly value="{{ l.url }}" onclick="this.select()" style="font-size:.85rem;">
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+      <a href="{{ l.webcal }}" style="display:inline-block; padding:10px 16px; background:#4f8cff; color:#fff; border-radius:10px; text-decoration:none; font-weight:bold;">📲 Abonnieren</a>
+      <button type="button" style="width:auto; margin:0;" onclick="navigator.clipboard && navigator.clipboard.writeText('{{ l.url }}').then(function(){ alert('Link kopiert'); })">📋 Link kopieren</button>
+      <form method="post" style="margin:0;" onsubmit="return confirm('Neuer Schlüssel: Der alte Link funktioniert dann nicht mehr. Weiter?')">
+        <button type="submit" name="neu" value="{{ l.id }}" style="width:auto; margin:0; background:#9e9e9e;">🔑 Neuer Schlüssel</button></form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# test003 / Funktion 6: Gäste und Hinweis-Karten verwalten (nur Eltern) #}
+<script src="/static/neu.js"></script>
+<style>
+  .gv-zeile { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eee; flex-wrap: wrap; }
+  .gv-zeile .gv-was { flex: 1; min-width: 180px; }
+  .gv-zeile button { width: auto; margin: 0; padding: 6px 10px; }
+  .gv-wahl { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .gv-wahl label { display: inline-flex !important; align-items: center; gap: 4px; border: 2px solid #ddd; border-radius: 18px; padding: 4px 12px; margin: 0 !important; cursor: pointer; }
+  .gv-wahl label:has(input:checked) { border-color: var(--farbe-haupt); background: var(--farbe-haupt-hell); font-weight: bold; }
+  .gv-wahl input { width: auto; margin: 0 !important; }
+  .gv-raster { display: grid; grid-template-columns: 2fr 90px 1fr 1fr; gap: 8px; align-items: end; }
+  @media (max-width: 700px) { .gv-raster { grid-template-columns: 1fr 1fr; } }
+  .gv-notiz { background: #fffbe6; border-radius: 10px; padding: 8px 12px; margin: 6px 0; white-space: pre-wrap; }
+  .gv-notiz.neu { border-left: 6px solid #f0ad4e; }
+</style>
+
+{% with hid="h_gaeste", titel="Gäste-Modus", punkte=[
+  "Gäste (Oma, Opa, Babysitter) brauchen kein eigenes Konto: Auf der Anmeldeseite tippen sie „Ich bin zu Besuch“ und dann ihre Kachel.",
+  "Du legst fest, wessen Termine ein Gast sieht (z. B. nur die der Kinder). Familientermine sieht er immer. Ändern kann ein Gast nichts.",
+  "Eine Gäste-PIN (4–8 Ziffern) ist freiwillig. Nach 3 falschen Versuchen ist 5 Minuten Pause.",
+  "Hinweis-Karten sind Zettel für Gäste: Abholzeiten, Allergien, WLAN, Notfallnummern. „für alle Gäste“ oder nur für einen.",
+  "Gäste können euch eine Nachricht schreiben – sie steht unten."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h2>👴 Gäste</h2>
+  <form id="gvForm">
+    <div class="gv-raster">
+      <label>Name<input name="name" maxlength="40" required placeholder="z. B. Oma Heidi"></label>
+      <label>Symbol<input name="emoji" maxlength="8" value="👵"></label>
+      <label>Art<select name="art"><option value="oma">Oma</option><option value="opa">Opa</option><option value="babysitter">Babysitter</option><option value="gast">Gast</option></select></label>
+      <label>Gäste-PIN (freiwillig)<input name="pin" inputmode="numeric" maxlength="8" placeholder="leer = ohne / unverändert"></label>
+    </div>
+    <div>Sieht die Termine von:</div>
+    <div class="gv-wahl">
+      {% for p in personen %}<label><input type="checkbox" name="spalten" value="{{ p.id }}"{% if p.rolle == "kind" %} checked{% endif %}> {{ p.emoji }} {{ p.name }}</label>{% endfor %}
+    </div>
+    <label style="display:inline-flex; align-items:center; gap:6px;"><input type="checkbox" name="aktiv" checked style="width:auto;"> aktiv (Kachel wird angezeigt)</label>
+    <button type="submit" id="gvKnopf">➕ Gast speichern</button>
+    <button type="button" id="gvAbbruch" style="display:none; background:#888;">Abbrechen</button>
+  </form>
+  <div id="gvListe"></div>
+</div>
+
+<div class="karte">
+  <h2>📌 Hinweis-Karten</h2>
+  <form id="hkForm">
+    <div class="gv-raster" style="grid-template-columns: 2fr 90px 1fr;">
+      <label>Titel<input name="titel" maxlength="80" required placeholder="z. B. Abholung Kita"></label>
+      <label>Symbol<input name="emoji" maxlength="8" value="📌"></label>
+      <label>Für<select name="gast_id" id="hkFuer"><option value="">alle Gäste</option></select></label>
+    </div>
+    <textarea name="text" rows="3" maxlength="2000" required placeholder="z. B. Montags 16 Uhr, Gruppe Sonnenschein" style="width:100%; box-sizing:border-box; border-radius:8px; border:1px solid #ccd; padding:8px;"></textarea>
+    <button type="submit" id="hkKnopf">➕ Karte speichern</button>
+  </form>
+  <div id="hkListe"></div>
+</div>
+
+<div class="karte">
+  <h2>✉️ Nachrichten von Gästen</h2>
+  <div id="gnListe"><small style="color:#999;">lädt …</small></div>
+</div>
+
+<script>
+(function () {
+  const PERSONEN = {{ personen|tojson }};
+  let gaeste = [], karten = [];
+  const gvForm = document.getElementById("gvForm"), hkForm = document.getElementById("hkForm");
+
+  async function gaesteLaden() {
+    gaeste = await fos("GET", "/gaeste/alle");
+    document.getElementById("gvListe").innerHTML = gaeste.map(g => `<div class="gv-zeile"><span style="font-size:1.8rem;">${esc(g.emoji)}</span>
+      <div class="gv-was"><b>${esc(g.name)}</b>${g.aktiv ? "" : ' <small style="color:#d9534f;">(aus)</small>'}<br><small style="color:#777;">
+      ${g.hat_pin ? "🔒 mit PIN" : "ohne PIN"} · sieht: ${esc(g.spalten.map(i => (PERSONEN.find(p => p.id === i) || {}).name).filter(Boolean).join(", ") || "nur Familientermine")}</small></div>
+      <button type="button" data-b="${g.id}" title="Bearbeiten">✏️</button>
+      <button type="button" data-w="${g.id}" style="background:#d9534f;" title="Entfernen">🗑</button></div>`).join("") || '<p><small style="color:#999;">Noch keine Gäste.</small></p>';
+    document.getElementById("hkFuer").innerHTML = '<option value="">alle Gäste</option>' + gaeste.map(g => `<option value="${g.id}">${esc(g.emoji)} ${esc(g.name)}</option>`).join("");
+    document.querySelectorAll("#gvListe button[data-b]").forEach(b => b.onclick = () => {
+      const g = gaeste.find(x => x.id === +b.dataset.b);
+      gvForm.dataset.id = g.id; gvForm.name.value = g.name; gvForm.emoji.value = g.emoji; gvForm.art.value = g.art; gvForm.pin.value = "";
+      gvForm.aktiv.checked = g.aktiv;
+      gvForm.querySelectorAll("[name=spalten]").forEach(c => c.checked = g.spalten.includes(+c.value));
+      document.getElementById("gvKnopf").textContent = "💾 Änderungen speichern";
+      document.getElementById("gvAbbruch").style.display = "";
+      gvForm.scrollIntoView({ behavior: "smooth" });
+    });
+    document.querySelectorAll("#gvListe button[data-w]").forEach(b => b.onclick = async () => {
+      if (!confirm("Diesen Gast entfernen?")) return;
+      await fos("DELETE", "/gaeste/" + b.dataset.w).catch(() => {});
+      gaesteLaden();
+    });
+  }
+
+  function gvLeeren() {
+    gvForm.reset(); delete gvForm.dataset.id;
+    gvForm.querySelectorAll("[name=spalten]").forEach(c => c.checked = (PERSONEN.find(p => p.id === +c.value) || {}).rolle === "kind");
+    document.getElementById("gvKnopf").textContent = "➕ Gast speichern";
+    document.getElementById("gvAbbruch").style.display = "none";
+  }
+  document.getElementById("gvAbbruch").onclick = gvLeeren;
+
+  gvForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(gvForm);
+    const d = { name: f.get("name"), emoji: f.get("emoji"), art: f.get("art"), aktiv: gvForm.aktiv.checked,
+                spalten: f.getAll("spalten").map(Number) };
+    if (f.get("pin")) d.pin = f.get("pin");
+    try {
+      if (gvForm.dataset.id) await fos("PATCH", "/gaeste/" + gvForm.dataset.id, d);
+      else await fos("POST", "/gaeste", d);
+      hinweis("Gast gespeichert."); gvLeeren(); gaesteLaden();
+    } catch (err) { /* Meldung kommt */ }
+  };
+
+  async function kartenLaden() {
+    karten = await fos("GET", "/hinweise");
+    document.getElementById("hkListe").innerHTML = karten.map(k => `<div class="gv-zeile"><div class="gv-was">
+      <b>${esc(k.emoji)} ${esc(k.titel)}</b> <small style="color:#777;">${k.gast_id ? "nur " + esc((gaeste.find(g => g.id === k.gast_id) || {}).name || "?") : "alle Gäste"}</small>
+      <div class="gv-notiz">${esc(k.text)}</div></div>
+      <button type="button" data-w="${k.id}" style="background:#d9534f;" title="Löschen">🗑</button></div>`).join("") || '<p><small style="color:#999;">Noch keine Karten.</small></p>';
+    document.querySelectorAll("#hkListe button[data-w]").forEach(b => b.onclick = async () => {
+      if (!confirm("Karte löschen?")) return;
+      await fos("DELETE", "/hinweise/" + b.dataset.w).catch(() => {});
+      kartenLaden();
+    });
+  }
+
+  hkForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(hkForm);
+    try {
+      await fos("POST", "/hinweise", { titel: f.get("titel"), emoji: f.get("emoji"), text: f.get("text"), gast_id: f.get("gast_id") || null });
+      hkForm.reset(); hinweis("Karte gespeichert."); kartenLaden();
+    } catch (err) { /* Meldung kommt */ }
+  };
+
+  async function notizenLaden() {
+    const l = await fos("GET", "/gast-notizen");
+    document.getElementById("gnListe").innerHTML = l.map(n => `<div class="gv-notiz ${n.gelesen ? "" : "neu"}"><b>${esc(n.gast_name)}</b>
+      <small style="color:#777;">${esc((n.zeit || n.erstellt || "").slice(0, 16).replace("T", " "))}</small><br>${esc(n.text)}</div>`).join("") ||
+      '<small style="color:#999;">Noch keine Nachrichten.</small>';
+    if (l.some(n => !n.gelesen)) fos("POST", "/gast-notizen/gelesen").catch(() => {});
+  }
+
+  (async function () { await gaesteLaden(); kartenLaden(); notizenLaden(); })().catch(() => {});
+})();
+</script>
+{% endblock %}

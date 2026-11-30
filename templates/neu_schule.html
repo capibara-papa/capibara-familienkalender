@@ -1,0 +1,188 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# test003 / Funktion 1: Schule – Stundenplan, Hausaufgaben, Packliste, Packregeln (aus FamilyOS) #}
+<script src="/static/neu.js"></script>
+<style>
+  main { max-width: 1100px !important; }
+  .sc-kinder { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .sc-kinder a { padding: 8px 16px; border-radius: 20px; border: 3px solid #ddd; background: #fff; color: #222;
+                 text-decoration: none; font-weight: bold; }
+  .sc-kinder a.an { color: #fff; }
+  /* Wunsch 16.11.: passt sich jeder Breite an – Packliste und Hausaufgaben nebeneinander nur, wenn genug Platz ist */
+  .sc-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; align-items: stretch; }
+  /* Wunsch 16.11.: Packliste und Hausaufgaben gleich groß */
+  .sc-raster > div:not(.karte) { display: flex; flex-direction: column; }
+  .sc-raster > div:not(.karte) > .karte { flex: 1; }
+  .sc-raster > * { min-width: 0; }
+  .sc-raster > .karte, .sc-raster > div > .karte { margin-top: 0; }
+  table.sc-plan { width: 100%; border-collapse: separate; border-spacing: 4px; }
+  table.sc-plan th { font-size: .9rem; color: #555; }
+  table.sc-plan td { background: #f4f6fb; border-radius: 8px; height: 44px; text-align: center; padding: 2px; }
+  table.sc-plan td.std { background: none; color: #777; font-size: .8rem; width: 70px; }
+  table.sc-plan select { margin: 0; padding: 4px; font-size: .9rem; border: none; background: transparent; }
+  .sc-zeile { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eee; }
+  .sc-zeile.fertig span.t { text-decoration: line-through; color: #999; }
+  .sc-zeile input[type=checkbox] { width: 26px; height: 26px; margin: 0; }
+  .sc-zeile button { width: auto; margin: 0 0 0 auto; padding: 6px 10px; background: #d9534f; }
+  .sc-zeile > :not(button):not(input) { min-width: 0; overflow-wrap: anywhere; }
+  .sc-zeile button, .sc-zeile input[type=checkbox] { flex: none; }
+  .sc-form { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end; }
+  .sc-form label { flex: 1 1 160px; min-width: 0; margin: 0; }
+  .sc-form label.breit { flex: 2 1 240px; }
+  .sc-form input, .sc-form select { width: 100%; box-sizing: border-box; min-width: 0; }
+  .sc-form button { flex: 0 0 auto; width: auto; margin: 0; }
+  @media (max-width: 560px) { .sc-form button { flex: 1 1 100%; } }
+  .sc-klein { color: #777; font-size: .85rem; }
+  .sc-dinge li { padding: 6px 0; list-style: none; }
+  .sc-dinge label { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 1.1rem; }
+  .sc-dinge input { width: 26px; height: 26px; margin: 0; }
+</style>
+
+{% with hid="h_rucksack", titel="Rucksack", punkte=[
+  "Oben das Kind wählen (Eltern sehen alle Kinder, Kinder nur sich selbst).",
+  "Packliste: Was morgen (ab 14 Uhr) bzw. heute mit muss – aus „Heute mitnehmen“ und den Packregeln für Termine (auch Schultermine aus WebUntis). Abhaken durch Antippen.",
+  "Hausaufgaben: eintragen und bis wann, abhaken wenn erledigt. Kinder dürfen ihre eigenen eintragen.",
+  "Eltern: Packregeln wie „schwimmen → Badesachen, Handtuch“ und unten der Brief-Scan für Elternbriefe.",
+  "Den Stundenplan gibt es hier nicht mehr – der kommt automatisch aus WebUntis in den Kalender."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="sc-kinder">
+  {% for k in kinder %}
+  <a href="/schule?kind={{ k.id }}" class="{{ 'an' if k.id == gewaehlt }}"
+     style="border-color:{{ k.farbe }};{% if k.id == gewaehlt %} background:{{ k.farbe }};{% endif %}">{{ k.emoji }} {{ k.name }}</a>
+  {% endfor %}
+</div>
+
+<div class="sc-raster">
+  <div class="karte">
+    <h3 style="margin-top:0;">🎒 Packliste <span id="packTag" class="sc-klein"></span></h3>
+    <ul class="sc-dinge" id="packListe" style="padding:0; margin:0;"><li class="sc-klein">lädt …</li></ul>
+  </div>
+
+  <div>
+    <div class="karte">
+      <h3 style="margin-top:0;">📝 Hausaufgaben</h3>
+      <form class="sc-form" id="haForm">
+        <label>Fach<select name="fach_id" id="haFach"><option value="">–</option></select></label>
+        <label class="breit">Was?<input name="text" maxlength="200" required placeholder="z. B. Mathe-Buch S. 34 Nr. 2"></label>
+        <label>Bis<input type="date" name="faellig" id="haFaellig" required></label>
+        <button type="submit">➕ Eintragen</button>
+      </form>
+      <div id="haListe"></div>
+    </div>
+
+
+  </div>
+</div>
+
+{% if eltern %}
+
+<div class="karte">
+  <h3 style="margin-top:0;">🧠 Packregeln für Termine</h3>
+  <p class="sc-klein">Steht das Stichwort im Titel eines Termins, kommen die Dinge an dem Tag auf die Packliste der beteiligten Kinder.</p>
+  <form class="sc-form" id="regelForm">
+    <label>Stichwort<input name="stichwort" maxlength="40" required placeholder="schwimmen"></label>
+    <label class="breit">Dinge (mit Komma trennen)<input name="dinge" required placeholder="Badesachen, Handtuch, Duschgel"></label>
+    <button type="submit">➕ Speichern</button>
+  </form>
+  <div id="regelListe"></div>
+</div>
+{% include "neu_brief_teil.html" %}  {# Brief-Scan steckt jetzt im Rucksack #}
+{% endif %}
+
+<script>
+(function () {
+  const KIND = {{ gewaehlt }}, ELTERN = {{ 'true' if eltern else 'false' }};
+  let faecher = [];
+
+  const morgen = new Date(); morgen.setDate(morgen.getDate() + 1);
+  document.getElementById("haFaellig").value = morgen.toLocaleDateString("sv-SE");   // 30.11.2026: JJJJ-MM-TT in Ortszeit (toISOString = UTC, nachts falscher Tag)
+
+  function datumDe(iso) { const [j, m, t] = iso.split("-"); return t + "." + m + "."; }
+
+  async function packliste() {
+    const d = await fos("GET", "/schule/packliste");
+    const tag = new Date(d.datum + "T12:00");
+    const heute = new Date().toLocaleDateString("sv-SE");   // 30.11.2026: Ortszeit statt UTC
+    document.getElementById("packTag").textContent =
+      (d.datum === heute ? "heute" : "für " + ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][tag.getDay()] + " " + datumDe(d.datum));
+    const p = d.personen.find(x => x.person_id === KIND);
+    const ul = document.getElementById("packListe");
+    if (!p || !p.dinge.length) { ul.innerHTML = '<li class="sc-klein">Nichts einzupacken. 🎉</li>'; return; }
+    ul.innerHTML = p.dinge.map((x, i) =>
+      `<li><label><input type="checkbox" data-i="${i}" ${x.erledigt ? "checked" : ""}> <span>${esc(x.text)}</span>
+       <small class="sc-klein">${esc(x.grund)}</small></label></li>`).join("");
+    ul.querySelectorAll("input").forEach(cb => cb.onchange = async () => {
+      const x = p.dinge[cb.dataset.i];
+      try { await fos("POST", "/schule/packliste/haken", { datum: d.datum, person_id: KIND, text: x.text }); }
+      catch (e) { cb.checked = !cb.checked; }
+    });
+  }
+
+  async function hausaufgaben() {
+    const l = await fos("GET", "/schule/hausaufgaben?person_id=" + KIND);
+    const box = document.getElementById("haListe");
+    if (!l.length) { box.innerHTML = '<p class="sc-klein">Keine Hausaufgaben. 🎉</p>'; return; }
+    box.innerHTML = l.map(h => `<div class="sc-zeile ${h.erledigt ? "fertig" : ""}">
+        <input type="checkbox" data-id="${h.id}" ${h.erledigt ? "checked" : ""} title="erledigt">
+        <span style="border-left:5px solid ${esc(h.farbe || "#ccc")}; padding-left:8px;">${esc(h.emoji)} <b>${esc(h.fach || "")}</b></span>
+        <span class="t">${esc(h.text)}</span><small class="sc-klein">bis ${datumDe(h.faellig)}</small>
+        <button data-weg="${h.id}" title="Löschen">🗑</button></div>`).join("");
+    box.querySelectorAll("input").forEach(cb => cb.onchange = async () => {
+      await fos("POST", `/schule/hausaufgaben/${cb.dataset.id}/erledigt`).catch(() => {});
+      hausaufgaben();
+    });
+    box.querySelectorAll("button[data-weg]").forEach(b => b.onclick = async () => {
+      if (!confirm("Diese Hausaufgabe löschen?")) return;
+      await fos("DELETE", `/schule/hausaufgaben/${b.dataset.weg}`).catch(() => {});
+      hausaufgaben();
+    });
+  }
+
+  document.getElementById("haForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    try {
+      await fos("POST", "/schule/hausaufgaben", { person_id: KIND, fach_id: f.get("fach_id") || null,
+                                                    text: f.get("text"), faellig: f.get("faellig") });
+      e.target.text.value = ""; hinweis("Hausaufgabe eingetragen."); hausaufgaben();
+    } catch (err) { /* Meldung kommt von fos() */ }
+  };
+
+  async function faecherLaden() {   // Fächer nur noch als Auswahl bei den Hausaufgaben
+    faecher = await fos("GET", "/schule/faecher");
+    document.getElementById("haFach").innerHTML = '<option value="">–</option>' +
+      faecher.map(f => `<option value="${f.id}">${esc(f.emoji)} ${esc(f.name)}</option>`).join("");
+  }
+
+  async function regeln() {
+    const box = document.getElementById("regelListe");
+    if (!box) return;
+    const l = await fos("GET", "/schule/packregeln");
+    box.innerHTML = l.map(r => `<div class="sc-zeile"><b>„${esc(r.muster.replace(/\\(.)/g, "$1"))}“</b>
+        <span>→ ${esc(r.dinge.join(", "))}</span><button data-r="${r.id}" title="Löschen">🗑</button></div>`).join("") ||
+      '<p class="sc-klein">Noch keine Packregeln.</p>';
+    box.querySelectorAll("button[data-r]").forEach(b => b.onclick = async () => {
+      await fos("DELETE", "/schule/packregeln/" + b.dataset.r).catch(() => {});
+      regeln(); packliste();
+    });
+  }
+
+  const regelForm = document.getElementById("regelForm");
+  if (regelForm) regelForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(regelForm);
+    try {
+      await fos("POST", "/schule/packregeln", { stichwort: f.get("stichwort"),
+        dinge: f.get("dinge").split(",").map(s => s.trim()).filter(Boolean) });
+      regelForm.reset(); hinweis("Packregel gespeichert."); regeln(); packliste();
+    } catch (err) { /* Meldung kommt von fos() */ }
+  };
+
+  (async function () {
+    try { await faecherLaden(); } catch (e) { return; }
+    hausaufgaben(); packliste(); regeln();
+  })();
+})();
+</script>
+{% endblock %}

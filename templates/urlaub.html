@@ -1,0 +1,101 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_urlaub", titel="Urlaube", punkte=["„➕ Neuer Urlaub“: Von, Bis, wer mitfährt und eine Farbe.", "Der Urlaub erscheint als farbige Leiste in der Wochenansicht.", "Mit ✏️ bearbeiten oder löschen."] %}{% include "neu_hilfe.html" %}{% endwith %}
+{# Schritt 90: eigene Seite für Urlaube (vorher auf der Termine-Seite) #}
+{# Schritt 85: Urlaube eintragen, ansehen, bearbeiten #}
+{% set ub = urlaub_holen(request.args.get("u")) %}
+<div class="karte" id="urlaub">
+  <h2>🏝 Urlaube</h2>
+  <style>
+    /* Schritt 86: Auswahl der Mitreisenden als Chips */
+    .urlaub-personen { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+    label.up-wahl { display: inline-flex !important; align-items: center; gap: 6px; margin: 0 !important;
+                    border: 2px solid #ddd; border-radius: 20px; padding: 4px 12px 4px 6px; cursor: pointer; }
+    label.up-wahl:has(input:checked) { border-color: #ff8c42; background: #fff3e8; }
+    label.up-wahl input { width: auto; margin: 0 !important; }
+    label.up-wahl img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+    /* Schritt 208: kein Haken - Bild bunt = fährt mit, grau = fährt nicht mit */
+    label.up-wahl { position: relative; transition: background .2s, border-color .2s; }
+    label.up-wahl input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+    label.up-wahl img, label.up-wahl .up-emo { filter: grayscale(1); opacity: .5; transition: filter .25s, opacity .25s, transform .2s; }
+    label.up-wahl { color: #999; }
+    label.up-wahl:has(input:checked) { color: #222; }
+    label.up-wahl:has(input:checked) img, label.up-wahl:has(input:checked) .up-emo { filter: none; opacity: 1; transform: scale(1.08); }
+    label.up-wahl.up-alle { margin-left: auto !important; font-weight: bold; }
+  </style>
+  {% for u in urlaube_alle(nur_kommende=True) %}
+  <div style="display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid #eee;">
+    <span style="width:10px; align-self:stretch; border-radius:5px; background:{{ u.farbe }};"></span>
+    <span style="font-size:1.6rem;">{{ u.emoji }}</span>
+    <div style="flex:1;"><b>{{ u.titel }}</b>{% for p in alle_personen() if p.id in u.personen %} {{ p.emoji }}{% endfor %}<br>
+      <small style="color:#777;">{{ u.start_d.strftime('%d.%m.') }} – {{ u.ende_d.strftime('%d.%m.%Y') }} · {{ u.dauer }} Tage{% if u.im_counter %} · ⏳ im Countdown{% endif %}</small></div>
+    {% if current_user.ist_eltern %}
+    <a href="/urlaub?u={{ u.id }}#urlaub" style="background:#f0a020; color:#fff; text-decoration:none; font-weight:bold; border-radius:8px; padding:8px 12px;">✏️ Bearbeiten</a>
+    {% endif %}
+  </div>
+  {% else %}
+  <p>Noch keine Urlaube eingetragen.</p>
+  {% endfor %}
+  {% if current_user.ist_eltern %}
+  <h3 style="margin-top:16px;">{% if ub %}✏️ Urlaub bearbeiten{% else %}➕ Neuer Urlaub{% endif %}</h3>
+  <form method="post" action="/urlaube">
+    <input type="hidden" name="aktion" value="{{ 'speichern' if ub else 'neu' }}">
+    {% if ub %}<input type="hidden" name="uid" value="{{ ub.id }}">{% endif %}
+    <input name="titel" placeholder="Titel (z. B. Mallorca)" value="{{ ub.titel if ub else '' }}" required maxlength="60">
+    <input name="emoji" value="{{ ub.emoji if ub else '' }}" maxlength="8">
+    <label>Von</label>
+    <input name="start" type="date" value="{{ ub.start if ub else '' }}" required>
+    <label>Bis</label>
+    <input name="ende" type="date" value="{{ ub.ende if ub else '' }}" required>
+    <p id="urlaubDauer" style="margin:4px 0; font-weight:bold;"></p>
+    <label>Farbe der Leiste</label>
+    <input type="color" name="farbe" value="{{ ub.farbe if ub else '#ff8c42' }}" style="height:48px;">
+    <label>Wer fährt mit?</label>
+    <div class="urlaub-personen">
+      {% for p in alle_personen() %}
+      <label class="up-wahl"><input type="checkbox" name="personen" value="{{ p.id }}" {% if ub and p.id in ub.personen %}checked{% endif %}>
+        {% if p.bild %}<img src="{{ p.bild }}" alt="">{% else %}<span class="up-emo">{{ p.emoji }}</span>{% endif %} {{ p.name }}</label>
+      {% endfor %}
+      {# Schritt 208: alle auf einmal an/aus #}
+      <label class="up-wahl up-alle"><input type="checkbox" id="upAlle"><span class="up-emo">👨‍👩‍👧‍👦</span> Alle zusammen</label>
+    </div>
+    <script>
+      (function () {  // "Alle zusammen" schaltet alle Personen; steht von selbst auf an, wenn alle gewählt sind
+        var alle = document.getElementById("upAlle");
+        var personen = Array.prototype.slice.call(document.querySelectorAll('.urlaub-personen input[name="personen"]'));
+        function pruefen() { alle.checked = personen.length > 0 && personen.every(function (x) { return x.checked; }); }
+        alle.addEventListener("change", function () { personen.forEach(function (x) { x.checked = alle.checked; }); });
+        personen.forEach(function (x) { x.addEventListener("change", pruefen); });
+        pruefen();
+      })();
+    </script>
+    <label><input type="checkbox" name="im_counter" value="1" style="width:auto" {% if not ub or ub.im_counter %}checked{% endif %}> ⏳ Im Countdown zeigen</label>
+    <button type="submit">🏝 Urlaub speichern</button>
+  </form>
+  {% if ub %}
+  <p><a href="/urlaub#urlaub">Abbrechen</a></p>
+  <form method="post" action="/urlaube" onsubmit="return confirm('Diesen Urlaub wirklich löschen?');" style="border-top:1px solid #eee; padding-top:12px;">
+    <input type="hidden" name="aktion" value="loeschen">
+    <input type="hidden" name="uid" value="{{ ub.id }}">
+    <button type="submit" style="background:#e55;">🗑 Urlaub löschen</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</div>
+<script>
+  // Anzahl der Urlaubstage live anzeigen
+  (function () {
+    var f = document.querySelector("#urlaub form[action='/urlaube']");
+    if (!f) { return; }
+    function dauer() {
+      var s = f.querySelector('[name="start"]').value, e = f.querySelector('[name="ende"]').value;
+      var p = document.getElementById("urlaubDauer");
+      if (!s || !e) { p.textContent = ""; return; }
+      var t = Math.round((new Date(e + "T12:00") - new Date(s + "T12:00")) / 86400000) + 1;
+      p.textContent = t > 0 ? "= " + t + (t === 1 ? " Tag" : " Tage") : "⚠️ Ende liegt vor dem Beginn";
+    }
+    f.addEventListener("change", dauer);
+    dauer();
+  })();
+</script>
+{% endblock %}

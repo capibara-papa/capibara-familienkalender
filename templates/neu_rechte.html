@@ -1,0 +1,89 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# test003 / Funktion 7: Wer darf was? (Rechte je Rolle und Person) – Module seit 17.11. eigener Punkt (/einstellungen/bereiche) #}
+<script src="/static/neu.js"></script>
+<style>
+  main { max-width: 1200px !important; }
+  .rt-tab { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  .rt-tab th, .rt-tab td { padding: 6px 8px; border-bottom: 1px solid #eee; text-align: center; }
+  .rt-tab td:first-child, .rt-tab th:first-child { text-align: left; }
+  .rt-tab th { background: #f4f6fb; }
+  .rt-tab select { width: auto; margin: 0; padding: 4px; font-size: .9rem; }
+  .rt-tab select.ausnahme { border: 2px solid #f0ad4e; font-weight: bold; }
+  .rt-schalter { width: 26px; height: 26px; margin: 0; cursor: pointer; }
+  .rt-fest { color: #999; font-size: .85rem; }
+  .md-zeile { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #eee; }
+  .md-zeile label { display: flex !important; align-items: center; gap: 10px; margin: 0; cursor: pointer; font-size: 1.05rem; flex: 1; }
+  .md-zeile input { width: 26px; height: 26px; margin: 0; }
+</style>
+
+{% with hid="h_rechte", titel="Wer darf was?", punkte=[
+  "Spalten „Eltern“ und „Kinder“: Was die Rolle grundsätzlich darf (Haken = erlaubt).",
+  "Spalten je Person: Ausnahmen für einzelne Personen, z. B. darf ein älteres Kind schon Termine direkt eintragen. „wie Rolle“ = keine Ausnahme. Ausnahmen sind orange umrandet.",
+  "Grau = durch eine Grundregel fest (z. B. Termine löschen nur Eltern) und nicht änderbar.",
+  "Die Rechte gelten für die neuen Funktionen (Schule, Vorschläge, Essen-Extras, Gäste …). Die bisherigen Seiten unterscheiden weiter einfach zwischen Eltern und Kindern.",
+  "Ganze Bereiche ein- oder ausschalten: eigener Punkt „🧩 Module & Bereiche“ unter 👪 Familie & Zugang.",
+  "🛒 Einkaufsliste (unten): Haken setzen und „Speichern“ – dann dürfen auch Kinder Gerichte aus dem Essensplan übernehmen und die Liste aufs Handy schicken. Ohne Haken nur Eltern."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h2>🧭 Wer darf was?</h2>
+  <div style="overflow-x:auto;"><table class="rt-tab" id="rtTab"><tr><td>lädt …</td></tr></table></div>
+</div>
+
+{# 29.11.2026 (Idee #8, Papa: „schaltbar, erstmal auf nein“) – Schalter einkauf_kinder_duerfen, gespeichert über bereich_essen_einkauf #}
+<div class="karte" id="einkaufRecht">
+  <h3 style="margin-top:0;">🛒 Einkaufsliste</h3>
+  <form method="post" action="/einkauf/kinder-recht">
+    <div class="md-zeile">
+      <label><input type="checkbox" name="an" value="1"{% if einkauf_kinder_an() %} checked{% endif %}>
+        🧒 Kinder dürfen Gerichte in die Einkaufsliste übernehmen und die Liste aufs Handy schicken</label>
+    </div>
+    <button type="submit" style="width:auto;">💾 Speichern</button>
+  </form>
+</div>
+
+
+<script>
+(function () {
+  async function rechte() {
+    const m = await fos("GET", "/rechte");
+    let html = "<tr><th>Recht</th><th>👑 Eltern</th><th>🧒 Kinder</th>" +
+      m.personen.map(p => `<th>${esc(p.person.emoji || "🙂")}<br>${esc(p.person.name)}</th>`).join("") + "</tr>";
+    m.rechte.forEach(r => {
+      html += `<tr><td>${esc(r.beschreibung)}${r.fest ? ' <span class="rt-fest">🔒 Grundregel</span>' : ""}</td>`;
+      ["eltern", "kind"].forEach(rolle => {
+        const an = !!(m.rollen[rolle] || {})[r.schluessel];
+        html += `<td><input type="checkbox" class="rt-schalter" data-rolle="${rolle}" data-recht="${r.schluessel}" ${an ? "checked" : ""} ${r.fest ? "disabled" : ""}></td>`;
+      });
+      m.personen.forEach(p => {
+        const eigen = p.eigen[r.schluessel], wert = eigen === undefined ? "" : (eigen ? "1" : "0");
+        const wirksam = p.wirksam[r.schluessel];
+        html += `<td>${r.fest ? `<span class="rt-fest">${wirksam ? "✅" : "—"}</span>` :
+          `<select data-person="${p.person.id}" data-recht="${r.schluessel}" class="${wert ? "ausnahme" : ""}">
+            <option value="" ${wert === "" ? "selected" : ""}>wie Rolle${wert === "" ? (wirksam ? " (ja)" : " (nein)") : ""}</option>
+            <option value="1" ${wert === "1" ? "selected" : ""}>✅ darf</option>
+            <option value="0" ${wert === "0" ? "selected" : ""}>🚫 darf nicht</option></select>`}</td>`;
+      });
+      html += "</tr>";
+    });
+    const tab = document.getElementById("rtTab");
+    tab.innerHTML = html;
+    tab.querySelectorAll("input[data-rolle]").forEach(c => c.onchange = async () => {
+      try { await fos("PUT", `/rechte/rolle/${c.dataset.rolle}/${c.dataset.recht}`, { erlaubt: c.checked }); hinweis("Gespeichert."); }
+      catch (e) { /* Meldung kommt */ }
+      rechte();
+    });
+    tab.querySelectorAll("select[data-person]").forEach(s => s.onchange = async () => {
+      try {
+        await fos("PUT", `/rechte/person/${s.dataset.person}/${s.dataset.recht}`, { erlaubt: s.value === "" ? null : s.value === "1" });
+        hinweis("Gespeichert.");
+      } catch (e) { /* Meldung kommt */ }
+      rechte();
+    });
+  }
+
+  rechte().catch(() => {});
+})();
+</script>
+{% endblock %}

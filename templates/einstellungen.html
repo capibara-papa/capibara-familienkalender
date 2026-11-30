@@ -1,0 +1,36 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_einstellungen", titel="Einstellungen", punkte=["Hier findest du alle Einstellungen, nach Bereichen sortiert.", "Tippe auf einen Bereich, um ihn zu öffnen.", "Manche Einstellungen gelten für die ganze Familie, manche nur für dich – das steht jeweils dabei."] %}{% include "neu_hilfe.html" %}{% endwith %}
+{# Schritt 232: Übersicht über alle Einstellungen - von hier geht es in die einzelnen Seiten #}
+<style>
+  .eu-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .eu-karte { display: flex; gap: 12px; align-items: flex-start; min-height: 74px; padding: 12px 14px; border-radius: 14px;
+              background: #fff; border: 1px solid #e3e8f0; text-decoration: none; color: #223; }
+  .eu-karte:active { background: #eef3fb; }
+  .eu-karte .sym { font-size: 1.7rem; line-height: 1.1; flex: 0 0 auto; }
+  .eu-karte b { display: block; margin-bottom: 2px; }
+  .eu-karte small { color: #67717f; line-height: 1.3; }
+  .eu-karte.gefahr { border-color: #e6b5b5; background: #fff7f7; }
+  .eu-kopf small { color: #67717f; }
+</style>
+
+<div class="karte eu-kopf">
+  <h2>⚙️ Einstellungen</h2>
+  <small>Angemeldet als {{ current_user.emoji }} {{ current_user.name }}{% if current_user.ist_eltern %} · Elternbereich{% else %} · Kinderbereich{% endif %}.
+  {% if not current_user.ist_eltern %}Die Verwaltung der Familie können nur Mama und Papa öffnen.{% endif %}</small>
+</div>
+
+{% for g in gruppen %}
+<div class="karte">
+  <h2>{{ g.name }}</h2>
+  <div class="eu-karten">
+    {% for s in g.seiten %}
+    <a class="eu-karte{% if s.pfad == '/system' %} gefahr{% endif %}" href="{{ s.pfad }}">
+      <span class="sym">{{ s.symbol }}</span>
+      <span><b>{% if s.nr %}{{ s.nr }} {% endif %}{{ s.name }}</b><small>{{ s.text }}</small></span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,179 @@
+{# Schritt 231: Wisch-Menü ("Kontrollzentrum") - vom oberen Rand herunterziehen.
+   Wird von basis.html (große Ansicht/Kiosk) und handy.html eingebunden.
+   Technik: eine einzige CSS-Verschiebung (transform), kein Dauerläufer im Hintergrund. #}
+{% if current_user.is_authenticated %}
+<style>
+  /* Griff-Strich ganz oben: nur ein Hinweis, fängt selbst keine Berührung ab (pointer-events: none) */
+  #wmHinweis { position: fixed; top: calc(2px + env(safe-area-inset-top)); left: 50%; width: 44px; height: 5px; margin-left: -22px;
+               border-radius: 3px; background: rgba(255, 255, 255, .5); z-index: 61; pointer-events: none; }
+  html.wm-offen #wmHinweis { display: none; }
+  /* Dunkler Schleier hinter dem Menü */
+  #wmSchleier { position: fixed; inset: 0; background: #000; opacity: 0; visibility: hidden; z-index: 70; }
+  /* Das Menü selbst: liegt oberhalb des Bildschirms und wird nach unten geschoben */
+  #wmPanel { position: fixed; top: 0; left: 0; right: 0; z-index: 71; transform: translateY(-100%);
+             background: #20242c; color: #fff; border-radius: 0 0 20px 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+             padding: calc(8px + env(safe-area-inset-top)) 12px 0; max-height: 92vh; overflow-y: auto;
+             -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  /* Der Übergang muss auch dort laufen, wo sonst alle Animationen abgeschaltet sind (Handy-Ansicht, Turbo) */
+  #wmPanel.wm-anim, #wmSchleier.wm-anim { transition: transform .22s ease, opacity .22s ease !important; }
+  /* Kacheln für den Schnellzugriff: groß genug für den Finger (mind. 64 px) */
+  .wm-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+  .wm-kachel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+               min-height: 72px; padding: 8px 4px; border-radius: 14px; background: #2d323c; color: #fff;
+               text-decoration: none; font-size: .82rem; text-align: center; line-height: 1.15; }
+  .wm-kachel span { font-size: 1.7rem; line-height: 1; }
+  .wm-kachel:active { background: #3a4150; }
+  /* Schalter im Menue */
+  .wm-schalter { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; margin: 10px 0 0;
+                 padding: 10px 14px; border: none; border-radius: 14px; background: #2d323c; color: #fff;
+                 font: inherit; font-size: 1rem; text-align: left; cursor: pointer; }
+  .wm-schalter .wm-pille { margin-left: auto; width: 48px; height: 28px; border-radius: 14px; background: #555c6a; position: relative; flex: 0 0 48px; }
+  .wm-schalter .wm-pille::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; }
+  .wm-schalter.an .wm-pille { background: #3cb371; }
+  .wm-schalter.an .wm-pille::after { left: 23px; }
+  /* Überschriften und Listen (führen in die vollständigen Einstellungen) */
+  .wm-gruppe { font-size: .78rem; text-transform: uppercase; letter-spacing: .5px; color: #98a0ad; margin: 14px 4px 6px; }
+  .wm-liste { display: flex; flex-direction: column; gap: 2px; }
+  .wm-liste a { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 14px; border-radius: 12px;
+                background: #2d323c; color: #fff; text-decoration: none; font-size: 1rem; }
+  .wm-liste a:active { background: #3a4150; }
+  .wm-liste a.gefahr { background: #7a2b2b; }
+  /* Unterer Griff zum Zuschieben */
+  #wmZu { padding: 14px 0 calc(10px + env(safe-area-inset-bottom)); text-align: center; cursor: pointer; }
+  #wmZu span { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: #6b7382; }
+  /* Knopf in der Kopfleiste (falls die Wischgeste auf einem Gerät nicht geht) */
+  #wmKnopf { width: 38px; height: 38px; flex: 0 0 38px; border: none; border-radius: 50%; background: rgba(255, 255, 255, .18);
+             color: #fff; font-size: 1.3rem; line-height: 1; display: flex; align-items: center; justify-content: center;
+             cursor: pointer; padding: 0; }
+  html.wm-offen { overflow: hidden; }
+  @media (max-width: 380px) { .wm-kacheln { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); } }
+</style>
+
+<div id="wmHinweis" aria-hidden="true"></div>
+<div id="wmSchleier" onclick="wmSchliessen()" aria-hidden="true"></div>
+<div id="wmPanel" role="dialog" aria-label="Schnellmenü" aria-modal="true">
+  <div class="wm-kacheln">
+    <a class="wm-kachel" href="/"><span>🏠</span>Start</a>
+    {% if ist_handy() %}<a class="wm-kachel" href="/handy"><span>📱</span>Handy</a>{% endif %}
+    <a class="wm-kachel" href="/aufgaben"><span>✅</span>Aufgaben</a>
+    <a class="wm-kachel" href="/beloni"><span>🎁</span>Beloni</a>
+    <a class="wm-kachel" href="/podest"><span>🏆</span>Podest</a>
+    <a class="wm-kachel" href="/einkauf"><span>🛒</span>Einkauf</a>
+    <a class="wm-kachel" href="/essen"><span>🍽</span>Essen</a>
+    <a class="wm-kachel" href="/countdowns"><span>⏳</span>Countdowns</a>
+    {% if current_user.ist_eltern %}<a class="wm-kachel" href="/termine"><span>📅</span>Termine</a>{% endif %}
+  </div>
+  {% if current_user.ist_eltern %}
+  <button type="button" class="wm-schalter{% if turbo_an() %} an{% endif %}" onclick="wmTurbo()"
+          title="Turbo-Modus: keine Animationen, schlicht und schnell">
+    <span>⚡ Turbo-Modus</span><span class="wm-pille" aria-hidden="true"></span></button>
+  {% endif %}
+  {# Kein volles Einstellungs-Verzeichnis hier: von hier geht es in die richtigen Einstellungsseiten #}
+  <div class="wm-gruppe">Einstellungen</div>
+  <div class="wm-liste">
+    <a href="/einstellungen">⚙️ Alle Einstellungen</a>
+    {% if current_user.ist_eltern %}<a href="/systemstatus">🩺 Systemstatus</a>{% endif %}
+    <a href="/logout">🚪 Abmelden</a>
+  </div>
+  <div id="wmZu" onclick="wmSchliessen()" aria-label="Menü schließen"><span></span></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var panel = document.getElementById("wmPanel");
+  var schleier = document.getElementById("wmSchleier");
+  if (!panel || !schleier) { return; }
+  var kopf = document.querySelector("header");
+  // Von wo aus darf nach unten gewischt werden? Vom oberen Rand bzw. über die Kopfleiste.
+  var zone = Math.min(kopf ? Math.round(kopf.getBoundingClientRect().height) : 30, 90) || 30;
+  var hoehe = 0;        // Höhe des Menüs in Pixeln
+  var offen = false;    // steht das Menü gerade offen?
+  var bereit = false;   // hat die Berührung an der richtigen Stelle begonnen?
+  var zieht = false;    // wird gerade wirklich gezogen?
+  var startX = 0, startY = 0, dy = 0, startZeit = 0;
+
+  function messen() { hoehe = panel.offsetHeight || Math.round(window.innerHeight * 0.6); }
+
+  function setzen(y, weich) {
+    // y = sichtbarer Teil des Menüs in Pixeln (0 = zu, hoehe = ganz offen)
+    panel.classList.toggle("wm-anim", !!weich);
+    schleier.classList.toggle("wm-anim", !!weich);
+    panel.style.transform = "translateY(" + (y - hoehe) + "px)";
+    schleier.style.opacity = hoehe ? (y / hoehe) * 0.5 : 0;
+  }
+
+  window.wmOeffnen = function () {
+    messen();
+    schleier.style.visibility = "visible";
+    if (!offen) { setzen(Math.max(0, parseFloat(panel.dataset.y || 0)), false); }
+    offen = true;
+    document.documentElement.classList.add("wm-offen");
+    requestAnimationFrame(function () { setzen(hoehe, true); });
+  };
+
+  window.wmSchliessen = function () {
+    offen = false;
+    messen();
+    setzen(0, true);
+    document.documentElement.classList.remove("wm-offen");
+    setTimeout(function () { if (!offen) { schleier.style.visibility = "hidden"; } }, 260);
+  };
+
+  window.wmTurbo = function () {  // Schnellschalter umschalten (nur Eltern) und Seite neu laden
+    fetch("/turbo", { method: "POST", credentials: "same-origin" })
+      .then(function () { location.reload(); })
+      .catch(function () { location.reload(); });
+  };
+
+  document.addEventListener("touchstart", function (e) {
+    if (e.touches.length !== 1) { bereit = false; return; }
+    var t = e.touches[0];
+    startX = t.clientX; startY = t.clientY; dy = 0; startZeit = Date.now(); zieht = false;
+    if (offen) {
+      // Zuschieben: nur vom Menü aus und nur, wenn es nicht nach unten gescrollt ist
+      bereit = panel.contains(e.target) && panel.scrollTop <= 0;
+    } else {
+      bereit = startY <= zone;   // Aufziehen: nur vom oberen Rand aus
+    }
+  }, { passive: true });
+
+  document.addEventListener("touchmove", function (e) {
+    if (!bereit || e.touches.length !== 1) { return; }
+    var t = e.touches[0];
+    var ady = t.clientY - startY, adx = t.clientX - startX;
+    if (!zieht) {
+      if (Math.abs(ady) < 8) { return; }                      // noch zu wenig Bewegung
+      if (Math.abs(adx) > Math.abs(ady)) { bereit = false; return; }   // waagerecht: gehört nicht uns
+      if ((!offen && ady < 0) || (offen && ady > 0)) { bereit = false; return; }  // falsche Richtung
+      zieht = true;
+      messen();
+      schleier.style.visibility = "visible";
+    }
+    dy = ady;
+    var y = (offen ? hoehe : 0) + dy;
+    setzen(Math.max(0, Math.min(hoehe, y)), false);
+    e.preventDefault();   // die Seite darf dabei nicht mitscrollen
+  }, { passive: false });
+
+  function losgelassen() {
+    if (!zieht) { bereit = false; return; }
+    zieht = false; bereit = false;
+    var y = Math.max(0, Math.min(hoehe, (offen ? hoehe : 0) + dy));
+    var schwung = (Date.now() - startZeit) < 300 && Math.abs(dy) > 40;  // kurzer, kräftiger Wisch
+    panel.dataset.y = y;
+    if (schwung ? dy > 0 : y > hoehe * 0.4) { window.wmOeffnen(); } else { window.wmSchliessen(); }
+  }
+  document.addEventListener("touchend", losgelassen, { passive: true });
+  document.addEventListener("touchcancel", losgelassen, { passive: true });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && offen) { window.wmSchliessen(); }
+  });
+  window.addEventListener("resize", function () { if (offen) { messen(); setzen(hoehe, false); } });
+  messen();
+  setzen(0, false);   // Ausgangslage: zu (erst messen, sonst stünde das Menü beim Laden offen)
+  window.addEventListener("load", function () { if (!offen) { messen(); setzen(0, false); } });
+})();
+</script>
+{% endif %}

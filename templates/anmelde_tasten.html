@@ -1,0 +1,14 @@
+{# 19.11.2026 (Wunsch): Tastatur fest IN der Anmeldekarte (Kiosk) – kann nicht verschwinden. Bedienung in basis.html. #}
+<div class="anmelde-tasten" aria-label="Tastatur">
+  {% for reihe in ["1234567890", "qwertzuiopü", "asdfghjklöä", "yxcvbnm"] %}
+  <div class="at-reihe">
+    {% if loop.index == 4 %}<button type="button" class="at-breit" data-k="shift" title="Großbuchstaben">⇧</button>{% endif %}
+    {% for z in reihe %}<button type="button" data-t="{{ z }}">{{ z }}</button>{% endfor %}
+    {% if loop.index == 4 %}<button type="button" class="at-breit" data-k="weg" title="Löschen">⌫</button>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="at-reihe">
+    <button type="button" data-t="-">-</button><button type="button" data-t=".">.</button><button type="button" data-t="_">_</button>
+    <button type="button" class="at-ok" data-k="ok">Anmelden ✓</button>
+  </div>
+</div>

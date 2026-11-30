@@ -1,0 +1,130 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 26.11.2026 (Wunsch Papa): 🎛 Stimmen-Labor – Stimmen mit Schiebereglern ausprobieren und auf eine Kalender-Stimme speichern. #}
+{% with hid="h_sprache_labor", titel="So funktioniert das Stimmen-Labor", punkte=[
+  "Oben eine Stimme wählen (z. B. Schwarm) – ihre aktuelle Einstellung wird geladen.",
+  "Text eintippen, Grundstimme und Regler einstellen, „▶ Anhören“ – der Ton kommt aus dem Gerät, auf dem du gerade bist.",
+  "Hall = wie stark es nachklingt, Raumgröße = wie groß der Raum wirkt, Hall-Verzögerung = wie weit weg die Wände sind.",
+  "Die Knöpfe unter „Schnellwahl“ setzen fertige Mischungen – danach kannst du weiter drehen.",
+  "„💾 Speichern“ (nur Mama und Papa): die gewählte Stimme klingt ab dann überall im Kalender so. „↺ Zurücksetzen“ holt den alten Klang zurück."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+<style>
+  .lb-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px 22px; }
+  .lb-regler label { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 2px; }
+  .lb-regler label span { font-weight: normal; color: #4f6b8f; font-variant-numeric: tabular-nums; }
+  .lb-regler input[type=range] { width: 100%; height: 34px; accent-color: #4f8cff; }
+  .lb-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
+  .lb-knoepfe button { width: auto; }
+  #lbMeldung { min-height: 1.4em; font-weight: bold; color: #2e7d32; }
+  #lbMeldung.fehler { color: #c62828; }
+</style>
+<div class="karte">
+  <h2>🎛 Stimmen-Labor</h2>
+  <div class="lb-gitter">
+    <div class="lb-regler"><label>🎭 Kalender-Stimme</label>
+      <select id="lbZiel">{% for k, s in stimmen.items() %}<option value="{{ k }}">{{ s.emoji }} {{ s.name }}</option>{% endfor %}</select></div>
+    <div class="lb-regler"><label>🗣 Grundstimme</label>
+      <select id="lbModell">{% for m in modelle %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></div>
+    <div class="lb-regler" id="lbSprecherBox" style="display:none"><label>👥 Sprechweise / Sprecher</label><select id="lbSprecher"></select></div>
+  </div>
+  <div class="lb-regler" style="margin-top:12px"><label>📝 Text zum Anhören</label>
+    <textarea id="lbText" rows="2" maxlength="300">Willkommen im Schwarm. Alle Sicherheitssysteme sind aktiv.</textarea></div>
+</div>
+
+<div class="karte">
+  <h2>🎚 Regler</h2>
+  <div class="lb-gitter">
+    {% for k, titel, lo, hi, schritt, std, einheit in regler %}
+    <div class="lb-regler"><label for="r_{{ k }}">{{ titel }} <span id="w_{{ k }}">{{ std }} {{ einheit }}</span></label>
+      <input type="range" id="r_{{ k }}" data-k="{{ k }}" data-einheit="{{ einheit }}" min="{{ lo }}" max="{{ hi }}" step="{{ schritt }}" value="{{ std }}"></div>
+    {% endfor %}
+  </div>
+  <h3 style="margin:14px 0 6px">⚡ Schnellwahl</h3>
+  <div class="lb-knoepfe">
+    <button type="button" data-mix="schwarm">🔴 Schwarm</button>
+    <button type="button" data-mix="butler">🟡 Butler</button>
+    <button type="button" data-mix="roboter">🤖 Roboter</button>
+    <button type="button" data-mix="riese">🗿 Riese</button>
+    <button type="button" data-mix="maus">🐭 Maus</button>
+    <button type="button" data-mix="funk">📻 Funkspruch</button>
+    <button type="button" data-mix="kirche">⛪ Kirche</button>
+    <button type="button" data-mix="neutral">⚪ Neutral</button>
+  </div>
+</div>
+
+<div class="karte">
+  <div class="lb-knoepfe">
+    <button type="button" id="lbHoeren" style="background:#2e7d32">▶ Anhören</button>
+    {% if current_user.ist_eltern %}
+    <button type="button" id="lbSpeichern">💾 Speichern als <b id="lbZielName"></b></button>
+    <button type="button" id="lbReset" style="background:#9e9e9e">↺ Zurücksetzen</button>
+    {% endif %}
+    <a href="/sprache-toene" style="align-self:center">⬅ Sprache &amp; Stimme</a>
+  </div>
+  <div id="lbMeldung"></div>
+</div>
+<script id="lbModelle" type="application/json">{{ modelle|tojson }}</script>
+<script>
+(function () {
+  var MODELLE = JSON.parse(document.getElementById("lbModelle").textContent);
+  var $ = function (id) { return document.getElementById(id); };
+  var regler = Array.prototype.slice.call(document.querySelectorAll("input[type=range][data-k]"));
+  var MIX = {
+    neutral: { tempo: 1, tonhoehe: 0, bass: 0, hoehen: 0, hall: 0, raum: 50, vorhall: 0, echo_ms: 0, echo: 0, roboter: 0, verzerrung: 0, hochpass: 0, tiefpass: 12000 },
+    schwarm:    { tempo: 0.96, tonhoehe: 120, bass: -2, hoehen: 4, hall: 25, raum: 30, vorhall: 10, echo_ms: 22, echo: 0.18, roboter: 12, hochpass: 180, tiefpass: 7500 },
+    butler:  { tempo: 0.93, tonhoehe: -60, bass: 3, hoehen: 1, hall: 30, raum: 55, vorhall: 20, echo_ms: 0, echo: 0, roboter: 0, hochpass: 0, tiefpass: 12000 },
+    roboter: { tempo: 1, tonhoehe: 0, roboter: 80, verzerrung: 4, echo_ms: 8, echo: 0.5, hall: 10 },
+    riese:   { tempo: 0.8, tonhoehe: -600, bass: 6, hall: 60, raum: 90, vorhall: 60 },
+    maus:    { tempo: 1.25, tonhoehe: 700, hoehen: 3 },
+    funk:    { hochpass: 400, tiefpass: 3200, verzerrung: 6, hall: 0, echo: 0 },
+    kirche:  { tempo: 0.9, hall: 95, raum: 100, vorhall: 120, echo_ms: 300, echo: 0.25 }
+  };
+  function anzeigen(r) { $("w_" + r.dataset.k).textContent = r.value + " " + r.dataset.einheit; }
+  regler.forEach(function (r) { r.addEventListener("input", function () { anzeigen(r); }); });
+  function setzen(p, ganz) {
+    if (ganz) { Object.keys(MIX.neutral).forEach(function (k) { if (!(k in p)) { p[k] = MIX.neutral[k]; } }); }
+    regler.forEach(function (r) { if (r.dataset.k in p) { r.value = p[r.dataset.k]; anzeigen(r); } });
+    if (p.modell) { $("lbModell").value = p.modell; sprecherFuellen(p.sprecher); }
+  }
+  function sprecherFuellen(wert) {
+    var m = MODELLE.filter(function (x) { return x.id === $("lbModell").value; })[0];
+    var s = $("lbSprecher"); s.innerHTML = "";
+    $("lbSprecherBox").style.display = m && m.sprecher.length ? "" : "none";
+    if (m) { m.sprecher.forEach(function (x) { var o = document.createElement("option"); o.value = x[1]; o.textContent = x[0]; s.appendChild(o); }); }
+    if (wert !== undefined && wert !== "") { s.value = wert; }
+  }
+  function werte() {
+    var p = { modell: $("lbModell").value, sprecher: $("lbSprecherBox").style.display === "none" ? "" : $("lbSprecher").value };
+    regler.forEach(function (r) { p[r.dataset.k] = parseFloat(r.value); });
+    return p;
+  }
+  function meldung(t, fehler) { var m = $("lbMeldung"); m.textContent = t; m.classList.toggle("fehler", !!fehler); }
+  function laden() {
+    var k = $("lbZiel").value; if ($("lbZielName")) { $("lbZielName").textContent = $("lbZiel").selectedOptions[0].textContent; }
+    fetch("/sprache/labor/stimme/" + k, { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+      setzen(d.p, true); meldung(d.eigen ? "Gespeicherte Labor-Einstellung geladen." : "Grundeinstellung geladen (noch nichts im Labor gespeichert).");
+    });
+  }
+  $("lbZiel").addEventListener("change", laden);
+  $("lbModell").addEventListener("change", function () { sprecherFuellen(); });
+  document.querySelectorAll("[data-mix]").forEach(function (b) { b.addEventListener("click", function () { setzen(Object.assign({}, MIX[b.dataset.mix]), b.dataset.mix === "neutral"); meldung("Schnellwahl „" + b.textContent.trim() + "“ gesetzt – jetzt ▶ Anhören."); }); });
+  $("lbHoeren").addEventListener("click", function () {
+    meldung("⏳ Stimme wird erzeugt … (britische Stimmen brauchen beim ersten Mal einige Sekunden)");
+    fetch("/sprache/labor/hoeren", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                                     body: JSON.stringify({ text: $("lbText").value, p: werte(), ziel: $("lbZiel").value }) })
+      .then(function (r) { return r.json(); }).then(function (a) {
+        if (a.fehler) { meldung(a.fehler, true); return; }
+        meldung(""); window.SPRACHE && SPRACHE.spielen(a);
+      }).catch(function () { meldung("Keine Verbindung zum Kalender.", true); });
+  });
+  function speichern(reset) {
+    fetch("/sprache/labor/speichern", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({ ziel: $("lbZiel").value, p: werte(), zuruecksetzen: !!reset }) })
+      .then(function (r) { return r.json(); }).then(function (a) { meldung(a.text || a.fehler, !a.ok); if (reset) { laden(); } });
+  }
+  if ($("lbSpeichern")) { $("lbSpeichern").addEventListener("click", function () { speichern(false); }); $("lbReset").addEventListener("click", function () { speichern(true); }); }
+  try { var w = new URLSearchParams(location.search).get("stimme"); if (w) { $("lbZiel").value = w; } } catch (e) {}
+  laden();
+})();
+</script>
+{% endblock %}

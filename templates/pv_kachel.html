@@ -1,0 +1,143 @@
+{# 20.11.2026 (Wunsch): PV-Kachel „Sonnenbogen“ unten bei Heizung/Countdowns. Nur Anzeige, nur lesend aus Home Assistant.
+   Aufruf in woche.html: {% set pv = pv_stand() %}{% if pv %}{% include "pv_kachel.html" %}{% endif %}
+   - Bogen = Weg der Sonne von Aufgang (links) bis Untergang (rechts); erledigter Teil leuchtet, Rest gestrichelt.
+   - Strahlen am Bogen = PV-Leistung zu der Zeit (lang = viel Sonne); leuchtende Sonne = jetzt.
+   - Mitte: aktuelle Leistung in kW; abends/nachts dunkel mit Mond, Mitte = heute erzeugte kWh.
+   - Jede Minute frische Zahlen über /pv.json.
+   - 22.11.2026 (Wunsch): die Kachel ist fester Bestandteil. Ohne PV-Werte (HA weg) zeigt sie nur Sonnen- und
+     Mondverlauf: Auf-/Untergang und Sonnenstand rechnet sie selbst (SunCalc, Ort = Wetter-Ort), Mitte = Tageslicht übrig
+     bzw. Zeit bis Sonnenaufgang.
+   Kiosk-Regel: keine Dauer-Animation, nur neu zeichnen, wenn neue Zahlen kommen. #}
+<script src="/static/suncalc.js"></script>{# 20.11.2026: Mond-Auf-/Untergang (SunCalc, BSD-2, siehe static/suncalc.LICENSE) #}
+<div id="pvKarte" title="Photovoltaik – heute">
+  <script type="application/json" id="pvDaten">{{ pv|tojson }}</script>
+</div>
+<style>
+  .unten-reihe > #pvKarte { flex: 0 0 240px; max-width: 240px; box-sizing: border-box; border-radius: 16px;
+    position: relative; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,.15); 
+    background: radial-gradient(ellipse at 50% 120%, #ffb347 0%, #ff7e5f 22%, #6a3093 62%, #1f1c4d 100%); }
+  #pvKarte.pv-nacht { background: radial-gradient(ellipse at 50% 120%, #2b3a67 0%, #141a3a 55%, #0a0d22 100%); }
+  #pvKarte svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #pvKarte text { font-family: system-ui, "Segoe UI", sans-serif; fill: #fff; }
+</style>
+<script>
+  (function () {
+    var W = 300, H = 210, CX = 150, CY = 166, R = 104;
+    function zahl(x, st) { return (Math.round(x * Math.pow(10, st)) / Math.pow(10, st)).toFixed(st).replace(".", ","); }
+    function punkt(anteil, abstand) {
+      var a = Math.PI * (1 - anteil);
+      return [CX + Math.cos(a) * abstand, CY - Math.sin(a) * abstand];
+    }
+    // Mondphase: p = 0 Neumond, 0,5 Vollmond (mittlerer synodischer Monat ab dem Neumond 6.1.2000 18:14 UTC)
+    function mondPhase(jetzt) {
+      var SYN = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5;
+      var p = ((jetzt.getTime() / 864e5 - ref) / SYN) % 1; if (p < 0) { p += 1; }
+      var licht = (1 - Math.cos(2 * Math.PI * p)) / 2;   // beleuchteter Anteil 0..1
+      var name = p < 0.03 || p > 0.97 ? "Neumond" : Math.abs(p - 0.5) < 0.03 ? "Vollmond"
+               : Math.abs(p - 0.25) < 0.03 ? "erstes Viertel" : Math.abs(p - 0.75) < 0.03 ? "letztes Viertel"
+               : p < 0.5 ? "zunehmend" : "abnehmend";
+      return { p: p, licht: licht, name: name };
+    }
+    // beleuchteter Teil als Pfad: Außenrand auf der hellen Seite (zunehmend rechts), zurück über die Schattengrenze (Ellipse)
+    function mondPfad(cx, cy, r, p) {
+      var zun = p < 0.5, rx = Math.abs(Math.cos(2 * Math.PI * p)) * r, dick = Math.abs(p - 0.5) < 0.25;
+      var s1 = zun ? 1 : 0, s2 = zun ? (dick ? 1 : 0) : (dick ? 0 : 1);
+      return "M " + cx + " " + (cy - r) + " A " + r + " " + r + " 0 0 " + s1 + " " + cx + " " + (cy + r) +
+             " A " + rx.toFixed(2) + " " + r + " 0 0 " + s2 + " " + cx + " " + (cy - r) + " Z";
+    }
+    function hm(t) { return ("0" + t.getHours()).slice(-2) + ":" + ("0" + t.getMinutes()).slice(-2); }
+    // Mond über dem Horizont? Dann letzter Aufgang + nächster Untergang → Stelle auf dem Bogen (sonst null)
+    function mondLauf(d, jetzt) {
+      if (!window.SunCalc || !d.ort) { return null; }
+      var la = d.ort[0], lo = d.ort[1], auf = null, unter = null;
+      if (SunCalc.getMoonPosition(jetzt, la, lo).altitude <= 0) { return null; }
+      [-1, 0].forEach(function (t) { var z = SunCalc.getMoonTimes(new Date(jetzt.getTime() + t * 864e5), la, lo);
+        if (z.rise && z.rise <= jetzt && (!auf || z.rise > auf)) { auf = z.rise; } });
+      [0, 1].forEach(function (t) { var z = SunCalc.getMoonTimes(new Date(jetzt.getTime() + t * 864e5), la, lo);
+        if (z.set && z.set > jetzt && (!unter || z.set < unter)) { unter = z.set; } });
+      if (!auf || !unter) { return null; }
+      return { anteil: Math.max(0, Math.min(1, (jetzt - auf) / (unter - auf))), auf: hm(auf), unter: hm(unter) };
+    }
+    // 22.11.2026: ohne PV-Werte Sonnenzeiten selbst rechnen (SunCalc) – gleiche Felder wie aus Home Assistant
+    function ohnePv(d) {
+      var jetzt = new Date(), la = d.ort[0], lo = d.ort[1], t = SunCalc.getTimes(jetzt, la, lo);
+      var auf = t.sunrise, unter = t.sunset, nacht = jetzt < auf || jetzt > unter;
+      var naechsterAuf = jetzt > unter ? SunCalc.getTimes(new Date(jetzt.getTime() + 864e5), la, lo).sunrise : auf;
+      return Object.assign({}, d, { auf: hm(auf), unter: hm(unter), nacht: nacht, jetzt: hm(jetzt), strahlen: [],
+        anteil: Math.max(0, Math.min(1, (jetzt - auf) / (unter - auf))), restMin: Math.round(((nacht ? naechsterAuf : unter) - jetzt) / 6e4),
+        tagMin: Math.round((unter - auf) / 6e4) });
+    }
+    function dauer(min) { return Math.floor(min / 60) + ":" + ("0" + (min % 60)).slice(-2); }
+    function zeichnen(k, d) {
+      if (d.ohne_pv) { if (!window.SunCalc) { return; } d = ohnePv(d); }
+      k.className = d.nacht ? "pv-nacht" : "";
+      var n = 64, max = Math.max(d.spitze || 0, 0.5), s = [];
+      s.push('<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><defs>' +
+        '<linearGradient id="pvG" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe259"/><stop offset="1" stop-color="#ffa751"/></linearGradient>' +
+        '<radialGradient id="pvS"><stop offset="0" stop-color="#fffbe0"/><stop offset=".45" stop-color="#ffd93b"/><stop offset="1" stop-color="rgba(255,200,40,0)"/></radialGradient>' +
+        '</defs>');
+      s.push('<path d="M ' + (CX - R) + ' ' + CY + ' A ' + R + ' ' + R + ' 0 0 1 ' + (CX + R) + ' ' + CY +
+             '" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5" stroke-dasharray="3 5"/>');
+      (d.strahlen || []).forEach(function (kw, i) {
+        var x = (i + 0.5) / n, len = 5 + Math.min(1, kw / max) * 32;
+        var p1 = punkt(x, R + 4), p2 = punkt(x, R + 4 + len);
+        s.push('<line x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) +
+               '" stroke="url(#pvG)" stroke-opacity="' + (0.55 + 0.45 * Math.min(1, kw / max)).toFixed(2) + '" stroke-width="3.2" stroke-linecap="round"/>');
+      });
+      var a = d.nacht ? 1 : d.anteil, sp = punkt(a, R);
+      if (a > 0) {
+        var bogen = 'M ' + (CX - R) + ' ' + CY + ' A ' + R + ' ' + R + ' 0 0 1 ' + sp[0].toFixed(1) + ' ' + sp[1].toFixed(1);
+        s.push('<path d="' + bogen + '" fill="none" stroke="#ffd36b" stroke-width="4" stroke-opacity=".55" stroke-linecap="round"/>');
+        s.push('<path d="' + bogen + '" fill="none" stroke="#fff2c4" stroke-width="1.6" stroke-linecap="round"/>');
+      }
+      if (!d.nacht) {
+        s.push('<circle cx="' + sp[0].toFixed(1) + '" cy="' + sp[1].toFixed(1) + '" r="19" fill="url(#pvS)"/>' +
+               '<circle cx="' + sp[0].toFixed(1) + '" cy="' + sp[1].toFixed(1) + '" r="7" fill="#fff6c8"/>');
+      } else {
+        // 20.11.2026 (Wunsch): nachts der Mond, wie er WIRKLICH steht (Phase aus dem Mondzyklus, ohne Internet)
+        var jetzt = new Date(), m = mondPhase(jetzt), lauf = mondLauf(d, jetzt), MX = 250, MY = 40, MR = 13;
+        if (lauf) {   // Mond ist am Himmel: er steht auf dem Bogen, wo tagsüber die Sonne läuft
+          var mp = punkt(lauf.anteil, R); MX = +mp[0].toFixed(1); MY = +mp[1].toFixed(1); MR = 11;
+          d = Object.assign({}, d, { auf: "☾ " + lauf.auf, unter: lauf.unter });
+        }
+        s.push('<circle cx="' + MX + '" cy="' + MY + '" r="' + (MR + 6) + '" fill="rgba(244,241,208,' + (0.06 + 0.16 * m.licht).toFixed(2) + ')"/>' +
+               '<circle cx="' + MX + '" cy="' + MY + '" r="' + MR + '" fill="#262d52"/>' +
+               (m.licht > 0.02 ? '<path d="' + mondPfad(MX, MY, MR, m.p) + '" fill="#f4f1d0"/>' : '') +
+               (lauf ? '' : '<text x="' + MX + '" y="' + (MY + MR + 13) + '" text-anchor="middle" font-size="9.5" opacity=".75">' + m.name + '</text>'));
+        [[40, 30], [80, 52], [205, 22], [270, 82], [120, 18], [28, 92]].forEach(function (p) {
+          s.push('<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.3" fill="#fff" opacity=".7"/>');
+        });
+      }
+      // kleine gezeichnete Sonne (Emoji kann die SVG-Schrift am Kiosk nicht) + Titel wie bei der Heizungs-Kachel
+      s.push('<g transform="translate(22 17)" stroke="#ffd93b" stroke-width="1.6" stroke-linecap="round">' +
+             [0, 45, 90, 135, 180, 225, 270, 315].map(function (w) { return '<line x1="0" y1="-8.5" x2="0" y2="-6" transform="rotate(' + w + ')"/>'; }).join("") +
+             '<circle r="4.2" fill="#ffd93b" stroke="none"/></g>');
+      s.push('<text x="36" y="22" font-size="13" font-weight="700" letter-spacing="1">' + (d.ohne_pv ? "SONNE · MOND" : "PV · SONNE") + '</text>');
+      var gross = d.nacht ? zahl(d.heute, 1) : zahl(d.leistung, 2), einheit = d.nacht ? " kWh" : " kW";
+      if (d.ohne_pv) { gross = dauer(d.restMin); einheit = " h"; }
+      s.push('<text x="' + CX + '" y="132" text-anchor="middle" font-size="40" font-weight="800">' + gross +
+             '<tspan font-size="20" font-weight="600">' + einheit + '</tspan></text>');
+      var zeile = d.nacht ? "heute erzeugt · Spitze " + zahl(d.spitze, 1) + " kW"   /* 20.11.: ohne Uhrzeit – passt zwischen den Bogen */
+                          : "heute " + zahl(d.heute, 1) + " kWh · Spitze " + zahl(d.spitze, 1) + " kW";
+      if (d.ohne_pv) { zeile = d.nacht ? "bis Sonnenaufgang" : "noch hell · Tag " + dauer(d.tagMin) + " h"; }
+      s.push('<text x="' + CX + '" y="153" text-anchor="middle" font-size="12.5" opacity=".9">' + zeile + '</text>');
+      s.push('<text x="14" y="200" font-size="12" font-weight="600">↑ ' + d.auf + '</text>');
+      if (!d.nacht) { s.push('<text x="' + CX + '" y="200" text-anchor="middle" font-size="12" font-weight="600">jetzt ' + d.jetzt + '</text>'); }
+      s.push('<text x="286" y="200" text-anchor="end" font-size="12" font-weight="600">' + d.unter + ' ↓</text></svg>');
+      var alt = k.querySelector("svg");
+      if (alt) { alt.remove(); }
+      k.insertAdjacentHTML("beforeend", s.join(""));
+    }
+    var k = document.getElementById("pvKarte"), quelle = document.getElementById("pvDaten");
+    if (!k || !quelle) { return; }
+    try { zeichnen(k, JSON.parse(quelle.textContent)); } catch (e) { /* nächster Versuch in einer Minute */ }
+    /* Der Zeitgeber gehört zur Seite (seitenwechsel.js räumt ihn beim Verlassen weg). */
+    setInterval(function () {
+      if (document.documentElement.classList.contains("schoner-an")) { return; }   // unter dem Schoner ruht alles
+      fetch("/pv.json", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (x) {
+        if (!x) { return; }
+        zeichnen(k, x.ok ? x.pv : x.ersatz);   // 22.11.: HA weg → Kachel bleibt, nur Sonne und Mond
+      }).catch(function () {});
+    }, 60000);
+  })();
+</script>

@@ -1,0 +1,16 @@
+# 30.11.2026 (Papa „j“): 📡 Radar LD2410C am Wandbildschirm – liest /dev/radar (udev-Regel betrieb/udev/91-familie-radar.rules)
+# und legt den Stand in /run/user/<uid>/familie-radar.json ab (Arbeitsspeicher). Der Kalender liest nur diese Datei.
+# Einrichten: cp nach ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now familie-radar
+[Unit]
+Description=Familienkalender: Radar LD2410C am Wandbildschirm
+After=default.target
+
+[Service]
+WorkingDirectory=/home/BENUTZER/familie/app
+ExecStart=/home/BENUTZER/familie/venv/bin/python /home/BENUTZER/familie/app/radar_dienst.py
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=default.target

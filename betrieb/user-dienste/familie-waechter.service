@@ -1,0 +1,9 @@
+[Unit]
+Description=Familienkalender: Waechter (prueft, ob alles laeuft)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/BENUTZER/familie/app
+ExecStart=/home/BENUTZER/familie/venv/bin/python /home/BENUTZER/familie/app/waechter.py
+# wenig Vorrang: der Kalender geht immer vor
+Nice=10

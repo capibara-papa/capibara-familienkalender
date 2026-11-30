@@ -1,0 +1,31 @@
+{# 28.11.2026: Karte „👀 Bewegungsmelder“ – steht unter Wandbildschirm UND unter System & Wartung (/system/bewegungsmelder) #}
+{# 29.11.2026: 👀 Bewegungsmelder aus Home Assistant weckt den Wandbildschirm #}
+{% set bw = bewegung_einst() %}{% set bws = bewegung_sensoren() %}{% set rs = radar_stand() %}
+<div class="karte" id="bewegungKarte">
+  <h2>👀 Bewegungsmelder</h2>
+  <p>Ein Bewegungsmelder aus Home Assistant (z. B. IKEA MYGGSPRAY) oder das 📡 Radar am Wandbildschirm schaltet den Wandbildschirm <b>ein, sobald jemand
+     vorbeigeht</b>, und <b>aus, wenn eine Weile niemand da ist</b> und keiner tippt. Spart Strom und ist nachts ruhig.
+     Tippen weckt ihn wie gewohnt. Infrarot-Melder sehen nur Bewegung – wer still davor steht und liest, hält ihn mit einem Tipp wach.</p>
+  <form method="post" action="/wandbildschirm/bewegungsmelder" style="display:grid; gap:10px; max-width:560px;">
+    <input type="hidden" name="zurueck" value="{{ bw_zurueck|default('/wandbildschirm') }}">
+    <label style="display:flex; align-items:center; gap:10px; margin:0;"><input type="checkbox" name="an" value="1" style="width:22px; height:22px; margin:0;" {% if bw.an %}checked{% endif %}> Bewegungsmelder benutzen</label>
+    <label style="margin:0;">Melder
+      <select name="sensor">
+        <option value="">– bitte wählen –</option>
+        {# 30.11.2026: 📡 Radar direkt am Wandbildschirm – auch zu sehen, wenn es gespeichert ist und gerade fehlt (Gate 1 B6) #}
+        {% if rs is not none or bw.sensor == "radar" %}<optgroup label="📡 Am Wandbildschirm"><option value="radar" {% if bw.sensor == "radar" %}selected{% endif %}>📡 Radar (am Wandbildschirm{{ "" if rs and not rs.fehler else " – gerade nicht erreichbar" }})</option></optgroup>{% endif %}
+        {% macro bw_option(eid, name, zustand, tipp) %}<option value="{{ eid }}" {% if eid == bw.sensor %}selected{% endif %}>{{ tipp }}{{ name }} ({{ "Bewegung" if zustand == "on" else "ruhig" if zustand == "off" else "nicht erreichbar" if zustand == "unavailable" else zustand }})</option>{% endmacro %}
+        {% set raum = bws|rejectattr(3)|list %}{% set kam = bws|selectattr(3)|list %}
+        {% if raum %}<optgroup label="⭐ Melder im Raum (empfohlen)">{% for eid, name, zustand, k in raum %}{{ bw_option(eid, name, zustand, "⭐ ") }}{% endfor %}</optgroup>{% endif %}
+        {% if kam %}<optgroup label="📷 Kameras (eher nicht – melden draußen / in anderen Zimmern)">{% for eid, name, zustand, k in kam %}{{ bw_option(eid, name, zustand, "") }}{% endfor %}</optgroup>{% endif %}
+      </select></label>
+    {% if not bws %}<small style="color:#c62828;">Home Assistant meldet gerade keinen Bewegungsmelder (oder ist nicht erreichbar). Sobald der Sensor dort gekoppelt ist, steht er hier.</small>{% endif %}
+    {% if rs is not none or bw.sensor == "radar" %}<small style="color:#666;">📡 Radar reagiert bis <b>{{ "%.1f"|format(bw.radar_cm / 100)|replace(".", ",") }} m</b> – einstellen unter System &amp; Wartung → <a href="/system/radar">📡 Radar</a>.</small>{% endif %}
+    <label style="margin:0;">Ausschalten nach
+      <select name="minuten" style="width:auto;">{% for m in BEWEGUNG_MINUTEN %}<option value="{{ m }}" {% if m == bw.minuten %}selected{% endif %}>{{ m }} Minuten ohne Bewegung</option>{% endfor %}</select></label>
+    <button type="submit" style="width:auto;">💾 Speichern</button>
+  </form>
+{% if rs is not none or bw.sensor == "radar" %}
+  <p style="margin-top:14px;"><a href="/system/radar">📡 Radar ausrichten und Live-Bild ansehen</a> (System &amp; Wartung → Radar)</p>
+{% endif %}
+</div>

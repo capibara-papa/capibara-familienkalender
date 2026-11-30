@@ -1,0 +1,251 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_woche_einstellungen", titel="Wochenansicht einstellen", punkte=["Hier stellst du ein, wie die Wochenansicht am Wandbildschirm aussieht: Farben, durchsichtige Tageskästen, Wetter-Ort.", "„Zurück nach (Minuten)“: wann der Wandbildschirm von allein zur Woche zurückkehrt.", "„↺ Standard“ setzt eine Einstellung zurück."] %}{% include "neu_hilfe.html" %}{% endwith %}
+{# Schritt 75: eigene Einstellungsseite für die Wochenansicht #}
+{# 20.11.2026 (Wunsch): Eltern-Schalter – Tageskästen am Kiosk durchsichtig (Hintergrund scheint durch) #}
+<div class="karte" id="kioskDurchsichtig">
+  <h2>🪟 Durchsichtige Tageskästen am Kiosk <span class="fuer-wen alle">👨‍👩‍👧‍👦 gilt für alle</span></h2>
+  <p><small>Nur am Kiosk (Bildschirm an der Wand mit bewegtem Hintergrund): Die Tageskästen aller Spalten werden zu
+    etwa 80 % durchsichtig, der Hintergrund scheint durch; eine leicht graue Umrandung hält die Tage gut erkennbar.
+    Die Termine selbst bleiben voll farbig. Im Browser und auf dem Handy bleibt alles in voller Farbe auf Schwarz.
+    Nur Eltern können das umstellen.</small></p>
+  <form method="post" action="/einstellungen/kiosk-durchsichtig" style="display:flex; gap:8px; flex-wrap:wrap;">
+    {% set kd = kiosk_durchsichtig_an() %}
+    <button type="submit" name="wert" value="an" style="width:auto; margin:0; padding:10px 14px; {% if not kd %}background:var(--farbe-rand); color:#333;{% endif %}">{% if kd %}✅ {% endif %}🪟 an</button>
+    <button type="submit" name="wert" value="aus" style="width:auto; margin:0; padding:10px 14px; {% if kd %}background:var(--farbe-rand); color:#333;{% endif %}">{% if not kd %}✅ {% endif %}⬜ aus</button>
+  </form>
+</div>
+{# 21.11.2026 (Wunsch): Home-Assistant-Knopf am Kiosk #}
+<div class="karte" id="haKiosk">
+  <h2>🏠 Home Assistant am Kiosk <span class="fuer-wen alle">👨‍👩‍👧‍👦 gilt für alle</span></h2>
+  {% set hl, hm = ha_kiosk_werte() %}
+  <p><small>Unten rechts neben dem Tastatur-Symbol sitzt am Kiosk ein Kreis 🏠. Antippen zeigt diese Home-Assistant-Ansicht
+    zum Bedienen. Derselbe Kreis wird dann zum Zurück-Knopf ↩; nach der eingestellten Zeit kommt der Kalender von selbst wieder.
+    Den Link kannst du einfach aus Home Assistant kopieren (z. B. <code>http://homeassistant.local:8123/familie-dashboard</code>) – genommen wird
+    nur der Teil hinter der Adresse. Am Kiosk zeigt Home Assistant nur diese Ansicht: ohne Seitenleiste und Kopfzeile,
+    andere HA-Seiten springen zurück. Feld leer lassen = Kreis ausgeblendet. Nur Eltern können das umstellen.</small></p>
+  <form method="post" action="/einstellungen/ha-kiosk" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+    <label style="flex:1 1 280px; margin:0;">Link zur Ansicht
+      <input type="text" name="link" value="{{ hl }}" placeholder="leer = kein Kreis" style="margin:4px 0 0;"></label>
+    <label style="flex:0 0 160px; margin:0;">Zurück nach (Minuten)
+      <input type="number" name="minuten" min="1" max="120" value="{{ hm }}" inputmode="numeric" style="margin:4px 0 0;"></label>
+    <button type="submit" style="width:auto; margin:0; min-height:44px;">💾 Speichern</button>
+  </form>
+  <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:10px 0 2px; padding:8px 12px; border-radius:12px; background:#f6f8fc; border:1px dashed #c5cbe0;">
+    <span style="font-size:.7rem; font-weight:bold; color:#8a4b00; background:#fff3e0; border-radius:8px; padding:2px 8px;">BEISPIEL</span>
+    <span style="display:inline-flex; gap:8px;"><span style="width:34px; height:34px; border-radius:50%; background:#2b3040; display:inline-flex; align-items:center; justify-content:center;">🩺</span><span style="width:34px; height:34px; border-radius:50%; background:#2b3040; display:inline-flex; align-items:center; justify-content:center;">🏠</span><span style="width:34px; height:34px; border-radius:50%; background:#2b3040; display:inline-flex; align-items:center; justify-content:center;">⌨️</span></span>
+    <small>so sitzen die Kreise unten rechts; der angetippte wird blau mit ↩</small></div>
+</div>
+{# 21.11.2026 (Wunsch): eine eigene Web-App wie Home Assistant am Kiosk einblenden #}
+<div class="karte" id="stbKiosk">
+  <h2>🧩 Eigene Web-App am Kiosk <span class="fuer-wen alle">👨‍👩‍👧‍👦 gilt für alle</span></h2>
+  {% set sl, sm = kreis_werte("stb") %}
+  <p><small>Ein zweiter Kreis 🧩 neben dem 🏠 zeigt eine eigene Web-App, die auf diesem Rechner läuft (z. B. auf Port 8001). Derselbe Kreis wird
+    zum Zurück-Knopf ↩; nach der eingestellten Zeit kommt der Kalender von selbst wieder. Standard ist die Startseite <code>/</code>;
+    du kannst auch einen Link aus der Web-App einfügen – genommen wird nur der Teil hinter der Adresse.
+    Feld leer lassen = Kreis ausgeblendet. Nur Eltern können das umstellen.</small></p>
+  <form method="post" action="/einstellungen/stb-kiosk" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+    <label style="flex:1 1 280px; margin:0;">Link zur Seite
+      <input type="text" name="link" value="{{ sl }}" placeholder="leer = kein Kreis" style="margin:4px 0 0;"></label>
+    <label style="flex:0 0 160px; margin:0;">Zurück nach (Minuten)
+      <input type="number" name="minuten" min="1" max="120" value="{{ sm }}" inputmode="numeric" style="margin:4px 0 0;"></label>
+    <button type="submit" style="width:auto; margin:0; min-height:44px;">💾 Speichern</button>
+  </form>
+</div>
+<div class="karte">
+  <h2>🗓 Wochenansicht <span class="fuer-wen alle">👨‍👩‍👧‍👦 gilt für alle</span></h2>
+  <p>Das ist der <b>Familien-Standard</b>. Er gilt am Kiosk, solange niemand angemeldet ist, und für alle, die unter
+     <a href="/meine-ansicht">🎨 Gestaltung</a> nichts Eigenes eingestellt haben.</p>
+  {% set eig = eigene_wochenwerte() %}
+  {% if eig %}
+  <div class="eigen-warnung">
+    <b>⚠️ Achtung, {{ current_user.name }}: Bei dir gelten eigene Werte – die gehen vor.</b>
+    <p style="margin:6px 0;">Deshalb siehst du Änderungen auf dieser Seite nicht, solange du angemeldet bist:</p>
+    <ul>{% for name, wert in eig %}<li>{{ name }}: <b>{{ wert }}</b></li>{% endfor %}</ul>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <form method="post" action="/meine-ansicht/familien-standard" style="margin:0;">
+        <input type="hidden" name="zurueck" value="woche">
+        <button type="submit" style="width:auto; margin:0;">🧹 Meine eigenen Werte löschen – Familien-Standard auch für mich</button>
+      </form>
+      <a href="/meine-ansicht" style="align-self:center; font-weight:bold;">👤 Meine eigenen Werte ansehen</a>
+    </div>
+  </div>
+  {% elif current_user.is_authenticated %}
+  <p><small>✅ Du ({{ current_user.name }}) hast nichts Eigenes eingestellt – Änderungen hier siehst du also auch selbst.</small></p>
+  {% endif %}
+</div>
+<style>
+  .fuer-wen { display: inline-block; font-size: .8rem; font-weight: bold; padding: 3px 10px; border-radius: 12px; vertical-align: middle; margin-left: 6px; }
+  .fuer-wen.alle { background: #e3f2fd; color: #0d47a1; }
+  .fuer-wen.ich { background: #fff3e0; color: #8a4b00; }
+  .eigen-warnung { background: #fff3e0; border: 2px solid #ffb74d; border-radius: 12px; padding: 12px 14px; margin-top: 10px; }
+  .eigen-warnung ul { margin: 4px 0 10px; padding-left: 22px; }
+</style>
+
+<div class="karte">
+  <h3>🎨 Standard für den Kiosk und alle ohne eigene Einstellung <span class="fuer-wen alle">👨‍👩‍👧‍👦 für alle</span></h3>
+  <p><small>Deine eigene Ansicht stellst du unter 👑 → 🎨 Gestaltung ein (<a href="/meine-ansicht">🎨 Gestaltung</a>).</small></p>
+  <form method="post" action="/countdowns" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
+    <input type="hidden" name="aktion" value="heute_farbe">
+    <input type="hidden" name="zurueck" value="woche">
+    <label style="margin:0;">Farbe für „heute“</label>
+    <input type="color" name="wert" value="{{ heute_farbe_std() }}" data-farbe="heute" style="width:70px; height:44px; margin:0; padding:2px;">
+    <button type="submit" style="width:auto; margin:0;">💾 Speichern</button>
+  </form>
+  <form method="post" action="/countdowns" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
+    <input type="hidden" name="aktion" value="tag_farbe">
+    <input type="hidden" name="zurueck" value="woche">
+    <label style="margin:0;">Farbe für die anderen Tage</label>
+    <input type="color" name="wert" value="{{ tag_farbe_std() or '#ffffff' }}" data-farbe="tag" data-aktiv="{{ '1' if tag_farbe_std() else '0' }}" style="width:70px; height:44px; margin:0; padding:2px;">
+    <button type="submit" style="width:auto; margin:0;">💾 Speichern</button>
+    <button type="submit" name="standard" value="1" style="width:auto; margin:0; background:#888;">↺ Standard</button>
+  </form>
+  <p style="margin:6px 0;">Tageskacheln <small style="color:#777;">– die Höhe passt sich immer den Terminen an (für alle gleich)</small></p>
+  {# Schritt 78c: links die Knöpfe, rechts eine Beispiel-Kachel in echter Größe #}
+  <div class="hoehe-wahl">
+    <div class="inhalt-schalter">
+      <span>Inhalt der Tage:</span>
+      {% for wert, text in [("auf", "📖 Aufgeklappt – alle Infos"), ("zu", "📕 Zugeklappt – nur Titel")] %}
+      <form method="post" action="/countdowns" style="margin:0;">
+        <input type="hidden" name="aktion" value="tag_inhalt">
+        <input type="hidden" name="wert" value="{{ wert }}">
+        <input type="hidden" name="zurueck" value="woche">
+        <button type="submit" style="width:auto; margin:0; padding:10px 14px; {% if tag_inhalt_std() != wert %}background:var(--farbe-rand); color:#333;{% endif %}">{% if tag_inhalt_std() == wert %}✅ {% endif %}{{ text }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    <div class="hv-paar" data-inhalt="{{ tag_inhalt_std() }}">
+      <div class="hoehe-vorschau hv-heute" style="min-height:{{ tag_hoehe_std() }}px;">
+        <b class="hv-titel" id="hvHeuteTitel">Heute</b>
+        <div class="hv-eintrag"><b>Handball</b><br><small>17:00–18:00 · Max</small>
+          <div class="hv-zusatz" style="display:{{ 'block' if tag_hoehe_std() >= 280 else 'none' }};">Sporttasche mitnehmen</div></div>
+      </div>
+      <div class="hoehe-vorschau hv-morgen" style="min-height:{{ tag_hoehe_std() }}px;">
+        <b class="hv-titel" id="hvMorgenTitel">Morgen</b>
+        <div class="hv-eintrag"><b>Zahnarzt</b><br><small>15:00–16:00 · Lena</small></div>
+        <small class="hv-mass" id="hoeheMass">{{ tag_hoehe_std() }} Pixel hoch</small>
+      </div>
+    </div>
+  </div>
+  <style>
+    .hoehe-wahl { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 14px; }
+    .hoehe-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; }
+    .hoehe-vorschau { position: relative; flex: 0 0 230px; background: #fff; border-radius: 12px; padding: 10px;
+                      box-shadow: 0 2px 6px rgba(0,0,0,.12); box-sizing: border-box; transition: min-height .25s; }
+    .hv-eintrag { border-left: 6px solid #999; background: #f7f9ff; border-radius: 6px; padding: 5px 7px;
+                  margin-top: 8px; font-size: .9rem; }
+    .hv-mass { position: absolute; bottom: 6px; right: 10px; color: #999; }
+  </style>
+  <script>
+  // Schritt 82: Vorschau mit "heute" und "morgen"; Höhe und Farben werden live angezeigt
+  (function () {
+    var kacheln = document.querySelectorAll(".hoehe-vorschau");
+    var heuteK = document.querySelector(".hv-heute"), morgenK = document.querySelector(".hv-morgen");
+    var mass = document.getElementById("hoeheMass");
+    var aktuell = parseInt(heuteK.style.minHeight, 10);
+    // Echte Daten von heute und morgen als Überschrift
+    var wt = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+    function datum(d) { return wt[d.getDay()] + ", " + ("0" + d.getDate()).slice(-2) + "." + ("0" + (d.getMonth() + 1)).slice(-2) + "."; }
+    var h = new Date(), mo = new Date(h.getFullYear(), h.getMonth(), h.getDate() + 1);
+    document.getElementById("hvHeuteTitel").textContent = datum(h) + " · Heute";
+    document.getElementById("hvMorgenTitel").textContent = datum(mo);
+    // Höhe beider Kacheln (ab 280 Pixel mit Notiz)
+    // Schritt 83: 0 = Angepasst (so hoch wie der Inhalt), auf/zu aus der Einstellung
+    var inhalt = document.querySelector(".hv-paar").dataset.inhalt || "auf";
+    function zeige(x) {
+      x = parseInt(x, 10);
+      kacheln.forEach(function (k) { k.style.minHeight = x ? x + "px" : "0"; });
+      mass.textContent = x ? x + " Pixel hoch" : "Angepasst, " + (inhalt === "zu" ? "zugeklappt" : "aufgeklappt");
+      var notiz = x >= 280 || (x === 0 && inhalt === "auf");
+      var kurz = x === 0 && inhalt === "zu";
+      document.querySelectorAll(".hv-zusatz").forEach(function (z) { z.style.display = notiz ? "block" : "none"; });
+      document.querySelectorAll(".hv-eintrag small").forEach(function (t) { t.style.display = kurz ? "none" : ""; });
+    }
+    // Farben aus den Farbwählern übernehmen
+    var wahlHeute = document.querySelector('input[data-farbe="heute"]');
+    var wahlTag = document.querySelector('input[data-farbe="tag"]');
+    function farben() {
+      var fh = wahlHeute.value;
+      heuteK.style.outline = "3px solid " + fh;
+      heuteK.style.background = "linear-gradient(" + fh + "1f, " + fh + "1f), #fff";
+      heuteK.querySelector(".hv-titel").style.color = fh;
+      var ft = wahlTag.dataset.aktiv === "1" ? wahlTag.value : "";
+      if (ft) {
+        morgenK.style.outline = "2px solid " + ft;
+        morgenK.style.background = "linear-gradient(" + ft + "1f, " + ft + "1f), #fff";
+        morgenK.querySelector(".hv-titel").style.color = ft;
+      } else {  // keine Farbe für die anderen Tage: wie bisher weiß
+        morgenK.style.outline = "none";
+        morgenK.style.background = "#fff";
+        morgenK.querySelector(".hv-titel").style.color = "";
+      }
+    }
+    wahlHeute.addEventListener("input", farben);
+    wahlTag.addEventListener("input", function () { wahlTag.dataset.aktiv = "1"; farben(); });
+    document.querySelectorAll("[data-hoehe]").forEach(function (k) {
+      k.addEventListener("mouseenter", function () { zeige(k.dataset.hoehe); });
+      k.addEventListener("focus", function () { zeige(k.dataset.hoehe); });
+      k.addEventListener("touchstart", function () { zeige(k.dataset.hoehe); }, {passive: true});
+      k.addEventListener("mouseleave", function () { zeige(aktuell); });
+    });
+    farben();
+    zeige(aktuell);
+  })();
+</script>
+  <style>
+    .zl-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .zl-form label { display: flex; gap: 6px; align-items: center; margin: 0; }
+    .zl-form select { width: auto; margin: 0; }
+  </style>
+  <p>Nach wie langer Zeit ohne Berührung rutscht „heute“ wieder in die Mitte?</p>
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px;">
+    {% for wert, text in [(10, "10 Sek."), (30, "30 Sek."), (60, "1 Min."), (120, "2 Min."), (300, "5 Min.")] %}
+    <form method="post" action="/countdowns" style="margin:0;">
+      <input type="hidden" name="aktion" value="rueckkehr">
+      <input type="hidden" name="wert" value="{{ wert }}">
+      <input type="hidden" name="zurueck" value="woche">
+      <button type="submit" style="padding:12px 6px; {% if woche_rueckkehr() != wert %}background:var(--farbe-rand); color:#333;{% endif %}">{% if woche_rueckkehr() == wert %}✅ {% endif %}{{ text }}</button>
+    </form>
+    {% endfor %}
+  </div>
+</div>
+
+<style>
+  .hv-paar { display: flex; gap: 12px; flex-wrap: wrap; }
+  .hv-paar .hoehe-vorschau { flex: 0 0 200px; }
+  .hv-titel { display: block; }
+</style>
+<style>
+  .hoehe-knoepfe form { flex: 1 1 110px; }
+  .inhalt-schalter { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: 1 1 100%; }
+  .hoehe-vorschau { padding-bottom: 26px; }
+</style>
+<style>
+  /* Schritt 83b: links Knöpfe (feste Spalte), rechts die Beispiele -> nichts springt */
+  .hoehe-wahl { display: grid; grid-template-columns: 210px 1fr; gap: 12px 16px; align-items: start; }
+  .hoehe-knoepfe { flex-direction: column; flex-wrap: nowrap; grid-column: 1; }
+  .hoehe-knoepfe form { flex: none; }
+  .inhalt-schalter { grid-column: 1; flex-direction: column; align-items: stretch; }
+  .inhalt-schalter button { width: 100% !important; }
+  .hv-paar { grid-column: 2; grid-row: 1 / span 2; flex-wrap: nowrap; }
+  @media (max-width: 640px) {
+    .hoehe-wahl { grid-template-columns: 1fr; }
+    .hv-paar { grid-column: 1; grid-row: auto; flex-wrap: wrap; }
+  }
+</style>
+
+{# 20.11.2026: Vorschau der Zeitleiste entfernt (Zeitleiste gibt es nicht mehr) #}
+
+{# 20.11.2026 (Aufräumen): Wetter-Ort gehört zu „Kalender & Termine“ – vorher unter Gestaltung #}
+{# Schritt 154: Ort für das Wetter neben der Uhr #}
+<div class="karte" id="wetterort">
+  <h3>🌦 Wetter-Ort <span style="display:inline-block; font-size:.75rem; padding:3px 10px; border-radius:12px; background:#e3f2fd; color:#0d47a1; vertical-align:middle;">🏠 für alle · nur Eltern</span></h3>
+  <p><small>Das Wetter neben der Uhr gilt für: <b>{{ wetter_ort()[0] }}</b></small></p>
+  <form method="post" action="/meine-ansicht" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;"><input type="hidden" name="zurueck" value="/einstellungen/woche#wetterort">
+    <input type="hidden" name="aktion" value="wetter_ort">
+    <input name="ort" placeholder="Ort, z. B. Köln oder 50667" style="flex:1 1 200px; margin:0;" required>
+    <button type="submit" style="width:auto; margin:0;">🔎 Übernehmen</button>
+  </form>
+</div>
+
+{% endblock %}

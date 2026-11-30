@@ -1,0 +1,111 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# test003 / Funktion 3: Terminvorschläge – Kinder schlagen vor, Eltern geben mit einem Tipp frei #}
+<script src="/static/neu.js"></script>
+<style>
+  .vs-zeile { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #eee; flex-wrap: wrap; }
+  .vs-zeile .vs-was { flex: 1; min-width: 200px; }
+  .vs-zeile button { width: auto; margin: 0; }
+  .vs-status { border-radius: 12px; padding: 2px 10px; font-size: .85rem; font-weight: bold; }
+  .vs-offen { background: #fff3cd; } .vs-angenommen { background: #d4edda; } .vs-abgelehnt { background: #f8d7da; }
+  .vs-antwort { color: #a94442; }
+  .vs-form { display: grid; grid-template-columns: 2fr 1fr 110px 110px; gap: 8px; align-items: end; }
+  @media (max-width: 700px) { .vs-form { grid-template-columns: 1fr 1fr; } }
+  .vs-wer { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .vs-wer label { display: inline-flex !important; align-items: center; gap: 4px; border: 2px solid #ddd; border-radius: 18px; padding: 4px 12px; margin: 0 !important; cursor: pointer; }
+  .vs-wer label:has(input:checked) { border-color: #4f8cff; background: #eef3ff; font-weight: bold; }
+  .vs-wer input { width: auto; margin: 0 !important; }
+</style>
+
+{% with hid="h_vorschlaege", titel="Termine vorschlagen", punkte=[
+  "Kinder tragen hier Termine ein. Ob der Termin sofort im Kalender steht oder erst ein Elternteil zustimmen muss, legen die Eltern unter „Wer darf was?“ fest.",
+  "Eltern sehen offene Vorschläge hier und als Zahl am 💡 in der Leiste. ✅ trägt den Termin ein, ❌ lehnt ihn ab – das Kind bekommt Bescheid.",
+  "Unten steht, was zuletzt entschieden wurde."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h2>💡 {{ "Termin eintragen oder vorschlagen" if eltern else "Termin vorschlagen" }}</h2>
+  <form id="vsForm">
+    <div class="vs-form">
+      <label>Was?<input name="titel" maxlength="80" required placeholder="z. B. Geburtstag bei Lina"></label>
+      <label>Tag<input type="date" name="datum" required></label>
+      <label>von<input type="time" name="von" value="15:00"></label>
+      <label>bis<input type="time" name="bis" value="17:00"></label>
+    </div>
+    <label style="display:inline-flex; align-items:center; gap:6px;"><input type="checkbox" name="ganztaegig" style="width:auto;"> ganztägig</label>
+    <div class="vs-wer">
+      {% for p in personen %}<label><input type="checkbox" name="personen" value="{{ p.id }}"{% if p.id == ich %} checked{% endif %}> {{ p.emoji }} {{ p.name }}</label>{% endfor %}
+    </div>
+    <textarea name="beschreibung" rows="2" maxlength="500" placeholder="Notiz (optional), z. B. Geschenk nicht vergessen" style="width:100%; box-sizing:border-box; border-radius:8px; border:1px solid #ccd; padding:8px;"></textarea>
+    <button type="submit">💡 Absenden</button>
+  </form>
+</div>
+
+<div class="karte">
+  <h3>{{ "⏳ Warten auf Freigabe" if eltern else "⏳ Meine offenen Vorschläge" }}</h3>
+  <div id="vsOffen"><small style="color:#999;">lädt …</small></div>
+</div>
+
+<div class="karte">
+  <h3>📜 Zuletzt entschieden</h3>
+  <div id="vsAlt"><small style="color:#999;">lädt …</small></div>
+</div>
+
+<script>
+(function () {
+  const ELTERN = {{ 'true' if eltern else 'false' }};
+  const STATUS = { offen: "wartet", angenommen: "✅ im Kalender", abgelehnt: "❌ abgelehnt" };
+  const morgen = new Date(); morgen.setDate(morgen.getDate() + 1);
+  document.querySelector("#vsForm [name=datum]").value = morgen.toLocaleDateString("sv-SE");   // 30.11.2026: JJJJ-MM-TT in Ortszeit statt UTC
+
+  function wann(v) {
+    const s = v.start, e = v.ende;
+    const tag = s.slice(8, 10) + "." + s.slice(5, 7) + "." + s.slice(0, 4);
+    return s.slice(11, 16) === "00:00" && e.slice(11, 16) === "23:59" ? tag + ", ganztägig" : tag + ", " + s.slice(11, 16) + "–" + e.slice(11, 16);
+  }
+
+  function zeile(v, knoepfe) {
+    return `<div class="vs-zeile"><div class="vs-was"><b>${esc(v.titel)}</b><br><small>📅 ${wann(v)} · 👤 ${esc(v.personen_namen || "")}
+      · von ${esc(v.ersteller.name)}</small>${v.status === "abgelehnt" && v.antwort ? `<br><small class="vs-antwort">💬 ${esc(v.antwort)}</small>` : ""}</div><span class="vs-status vs-${v.status}">${STATUS[v.status]}</span>
+      ${knoepfe ? `<button type="button" data-ja="${v.id}" style="background:#28a745;">✅ Eintragen</button>
+                  <button type="button" data-nein="${v.id}" style="background:#d9534f;">❌ Ablehnen</button>` : ""}</div>`;
+  }
+
+  async function laden() {
+    const offen = await fos("GET", "/vorschlaege?status=offen");
+    const box = document.getElementById("vsOffen");
+    box.innerHTML = offen.length ? offen.map(v => zeile(v, ELTERN)).join("") : '<small style="color:#999;">Nichts offen. 👍</small>';
+    box.querySelectorAll("button[data-ja]").forEach(b => b.onclick = async () => {
+      try { await fos("POST", `/vorschlaege/${b.dataset.ja}/annehmen`); hinweis("Termin eingetragen."); } catch (e) { /* Meldung */ }
+      laden();
+    });
+    box.querySelectorAll("button[data-nein]").forEach(b => b.onclick = async () => {
+      // 29.11.2026 (B1): Grund ist freiwillig – das Kind sieht ihn; „Abbrechen“ lehnt nicht ab
+      const grund = prompt("Vorschlag ablehnen – Grund für das Kind (freiwillig):", "");
+      if (grund === null) return;
+      try { await fos("POST", `/vorschlaege/${b.dataset.nein}/ablehnen`, { antwort: grund }); hinweis("Vorschlag abgelehnt."); } catch (e) { /* Meldung */ }
+      laden();
+    });
+    const alt = (await fos("GET", "/vorschlaege?status=angenommen")).concat(await fos("GET", "/vorschlaege?status=abgelehnt"))
+      .sort((a, b) => b.id - a.id).slice(0, 15);
+    document.getElementById("vsAlt").innerHTML = alt.length ? alt.map(v => zeile(v, false)).join("") : '<small style="color:#999;">Noch nichts.</small>';
+  }
+
+  document.getElementById("vsForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const personen = f.getAll("personen").map(Number);
+    if (!personen.length) { hinweis("Bitte mindestens eine Person wählen.", true); return; }
+    try {
+      const r = await fos("POST", "/termine", { titel: f.get("titel"), datum: f.get("datum"), von: f.get("von"), bis: f.get("bis"),
+        ganztaegig: !!f.get("ganztaegig"), personen, beschreibung: f.get("beschreibung") });
+      hinweis(r.art === "direkt" ? "Termin steht im Kalender. 📅" : "Vorschlag ist bei den Eltern. ⏳");
+      e.target.titel.value = ""; e.target.beschreibung.value = "";
+      laden();
+    } catch (err) { /* Meldung kommt */ }
+  };
+
+  laden().catch(() => {});
+})();
+</script>
+{% endblock %}

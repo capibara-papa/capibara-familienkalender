@@ -14,8 +14,8 @@ Gebaut hat ihn eine KI. Ich habe gesagt, was ich will, und so lange „nee, ande
 > Sogar diesen Text hat Claude in meinem Namen geschrieben. Ich habe nur genickt (und zweimal gemeckert).
 > **Code von Claude · Bilder von ChatGPT · Ideen, Wünsche und Entscheidungen von mir.**
 
-> 🚧 **Stand:** Hier steht erst einmal die Beschreibung. Den Code lade ich in Kürze hoch – vorher putze ich noch
-> alles Private heraus (Namen, Adressen aus unserem Heimnetz). Wer mag, klickt oben auf **Watch**, dann merkt ihr, wenn es losgeht.
+> 🚧 **Stand:** Der Code ist da. Die Installationsanleitung habe ich aber noch nicht auf einem frischen Rechner
+> durchgespielt – wer es ausprobiert, schreibt gern ein Issue, wenn es irgendwo hakt.
 
 
 ---
@@ -407,4 +407,4 @@ issues are perfect. AI-assisted pull requests are welcome, as long as you say so
 
 **License:** EUPL-1.2. The UI is currently German only.
 
-> 🚧 **Status:** only the description is here so far – the code follows soon, once all private bits (names, home network addresses) are cleaned out.
+> 🚧 **Status:** the code is here, but the install guide hasn’t been tested on a fresh machine yet – please open an issue if something doesn’t work.

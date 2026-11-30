@@ -1,0 +1,17 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# test003: Ziel des Lesezeichens „⭐ In den Familienkalender“ – Rezept von Chefkoch & Co. mit einem Klick übernehmen #}
+<div class="karte" style="text-align:center;">
+  <h2>🍳 Rezept übernehmen?</h2>
+  {% if url.startswith("http") %}
+  <p style="word-break:break-all;"><small>{{ url }}</small></p>
+  <form method="post" action="/rezept/import" id="rhForm">
+    <input type="hidden" name="url" value="{{ url }}">
+    <button type="submit" style="font-size:1.2rem;">✅ Ja, ins Kochbuch holen</button>
+  </form>
+  {% else %}
+  <p>Es wurde keine Rezept-Adresse mitgeschickt.</p>
+  {% endif %}
+  <p><a href="/essen">← zurück zum Essen</a></p>
+</div>
+{% endblock %}

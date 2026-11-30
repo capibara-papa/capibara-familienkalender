@@ -1,0 +1,16 @@
+{# 21.11.2026 (Wunsch): Anmeldung nur mit PIN (4–6 Ziffern) – große Zahlentastatur. Bedienung in basis.html.
+   felder: Namen der versteckten Felder im selben <form>, der Reihe nach (z. B. "pin" oder "alt,pin,pin2");
+   titel: passende Überschriften, mit | getrennt. Nach dem letzten Feld wird das Formular abgeschickt. #}
+{% set felder = felder or "pin" %}{% set titel = titel or "PIN eingeben" %}
+{% for f in felder.split(",") %}<input type="hidden" name="{{ f }}" value="">{% endfor %}
+{# 23.11.2026: laenge = bekannte PIN-Länge → nach der letzten Ziffer von selbst abschicken, kein ✓ #}
+<div class="ziffern-tasten" data-felder="{{ felder }}" data-titel="{{ titel }}" data-stufe="0" data-max="{{ max or 6 }}"{% if laenge and felder.split(",")|length == 1 %} data-laenge="{{ laenge }}"{% endif %} aria-label="Zahlentastatur">
+  <div class="zt-titel">{{ titel.split("|")[0] }}</div>
+  <div class="zt-anzeige" aria-live="polite"><i></i><i></i><i></i><i></i></div>
+  <div class="zt-feld">
+    {% for z in "123456789" %}<button type="button" data-z="{{ z }}">{{ z }}</button>{% endfor %}
+    <button type="button" data-k="weg" class="zt-weg" aria-label="Löschen">⌫</button>
+    <button type="button" data-z="0">0</button>
+    {% if laenge and felder.split(",")|length == 1 %}<span class="zt-leer" aria-hidden="true"></span>{% else %}<button type="button" data-k="ok" class="zt-ok" aria-label="Fertig">✓</button>{% endif %}
+  </div>
+</div>

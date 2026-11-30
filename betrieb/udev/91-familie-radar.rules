@@ -1,0 +1,3 @@
+# Radar LD2410C am USB-Adapter CP2102 (10c4:ea60) – nur dieses Gerät gehört dem Kalender-Benutzer.
+# Papa „j“ am 30.11.2026 (statt Gruppe dialout für alle seriellen Geräte). Fester Name: /dev/radar
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", OWNER="BENUTZER", GROUP="dialout", MODE="0660", SYMLINK+="radar"

@@ -1,0 +1,172 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+<script src="/static/neu.js"></script>
+{# test003 (Wunsch 16.11.): Flugdaten-Dienste direkt hier einrichten – Schritt für Schritt wie bei Chefkoch und Müll #}
+<style>
+  .fd-schritte { margin: 6px 0 10px; padding-left: 22px; line-height: 1.6; }
+  .fd-zeile { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .fd-zeile button, .fd-zeile a.knopf { width: auto; margin: 0; }
+  .fd-ok { color: #1b5e20; font-weight: bold; }
+  .fd-test { margin-top: 6px; font-weight: bold; }
+  .fd-wahl label { display: inline-flex; align-items: center; gap: 6px; margin: 0 14px 0 0; font-weight: normal; }
+  .fd-wahl input { width: auto; margin: 0; }
+</style>
+
+{% with hid="h_flugdaten", titel="Flugdaten", punkte=[
+  "Steht eine Flugnummer im Termin (z. B. „LH 1128 FRA–BCN“), zeigt der Kalender beim Antippen Strecke, Karte und Flugzeit.",
+  "Mit einem kostenlosen Zugang kommen echte Daten dazu: Verspätung, erwartete Zeiten, Terminal, Gate, gestartet/gelandet/annulliert.",
+  "Empfohlen: AirLabs – alle Airlines, kostenlos, nur E-Mail, keine Kreditkarte. Reserve: aviationstack – kostenlos 100 Abfragen im Monat. Links zu den Konten stehen auf dieser Seite.",
+  "Lufthansa-Gruppe (Lufthansa, Swiss, Austrian, Brussels, Eurowings …): Lufthansa Open API – kostenlos, bis 1000 Abfragen pro Stunde (Anmeldung zurzeit geschlossen).",
+  "Der Kalender fragt nur, wenn ein Flug-Termin angetippt wird, nur am Vortag und Flugtag, und merkt sich die Antwort 10 Minuten.",
+  "Weitere Dienste (aufklappen): FlightAware (Kreditkarte nötig) und Lufthansa (Anmeldung zurzeit geschlossen).",
+  "Gesendet wird nur Flugnummer und Datum. Die Zugangsdaten bleiben auf dem Kalender-Rechner."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h2>✈️ Flugdaten-Dienst nutzen?</h2>
+  <form method="post" class="fd-wahl">
+    <input type="hidden" name="aktion" value="dienst">
+    <label><input type="radio" name="flug_dienst" value="ja" {% if dienst == "ja" %}checked{% endif %}> ✅ Ja</label>
+    <label><input type="radio" name="flug_dienst" value="nein" {% if dienst == "nein" %}checked{% endif %}> 🚫 Nein</label>
+    <label><input type="radio" name="flug_dienst" value="fragen" {% if dienst == "fragen" %}checked{% endif %}> ❓ beim nächsten Flug fragen</label>
+    <button type="submit" style="width:auto; margin-left:8px;">💾 Speichern</button>
+  </form>
+</div>
+
+{# 22.11.2026: AirLabs – Hauptdienst (ohne Kreditkarte, alle Daten wie bei Google); aviationstack darunter als Reserve #}
+<div class="karte" style="border-left:6px solid var(--farbe-gut); border-radius:0 12px 12px 0;">
+  <h2>🛫 AirLabs – alle Airlines {% if ein.airlabs %}<span class="fd-ok">· eingerichtet</span>{% else %}<small style="font-weight:normal; color:var(--farbe-gut);">(empfohlen · ohne Kreditkarte)</small>{% endif %}</h2>
+  <p style="margin:4px 0;"><small>Kostenlos, nur E-Mail nötig. Liefert Gate, Terminal, Verspätung und geplante/erwartete/tatsächliche
+    Zeiten. Wie viele Abfragen im Monat frei sind, steht im AirLabs-Konto – die Grenze unten passend einstellen.
+    Ist sie erreicht oder findet AirLabs nichts, fragt der Kalender aviationstack (Reserve).</small></p>
+  <div class="fd-zeile" style="margin:6px 0 10px;">
+    <a class="knopf" href="https://airlabs.co/account" target="_blank" rel="noopener" style="padding:8px 14px; border-radius:10px; background:var(--farbe-haupt-hell); text-decoration:none;">🔑 Mein Konto &amp; Schlüssel</a>
+    <a class="knopf" href="https://airlabs.co/signup" target="_blank" rel="noopener" style="padding:8px 14px; border-radius:10px; background:var(--farbe-haupt-hell); text-decoration:none;">➕ Kostenlos anmelden</a>
+    <a class="knopf" href="https://airlabs.co/docs/flight" target="_blank" rel="noopener" style="padding:8px 14px; border-radius:10px; background:var(--farbe-haupt-hell); text-decoration:none;">📖 Anleitung des Dienstes</a>
+  </div>
+  <details {% if not ein.airlabs %}open{% endif %}><summary style="cursor:pointer; font-weight:bold; color:var(--farbe-haupt);">So bekommst du den Schlüssel (einmalig, ca. 3 Minuten)</summary>
+    <ol class="fd-schritte">
+      <li>Oben auf <b>„➕ Kostenlos anmelden“</b> tippen, den <b>Free</b>-Plan wählen. Bei „Your activity“ <b>„Personal“</b>,
+        bei Webseite/Firma z. B. „Familienkalender privat“. <b>Keine Kreditkarte nötig.</b></li>
+      <li>E-Mail bestätigen. Im Konto (<b>„🔑 Mein Konto &amp; Schlüssel“</b>) steht der <b>API Key</b> (Buchstaben, Zahlen und Bindestriche).</li>
+      <li>Den Schlüssel kopieren, unten einfügen, <b>Speichern</b>, dann <b>„Verbindung testen“</b> (1 Abfrage).</li>
+      <li>Im Konto nachsehen, wie viele Abfragen pro Monat frei sind, und die Grenze unten etwas darunter setzen.</li>
+    </ol>
+  </details>
+  <form method="post" autocomplete="off">
+    <input type="hidden" name="aktion" value="airlabs">
+    <label>API Key</label><input name="flug_al_key" type="password" placeholder="{{ '•••••• gespeichert – nur zum Ändern neu eingeben' if ein.airlabs else '' }}">
+    <label>Höchstens Abfragen pro Monat</label><input name="flug_al_grenze" type="number" min="1" max="100000" value="{{ al_grenze }}" style="max-width:140px;">
+    <small style="color:#777;">Diesen Monat verbraucht: <b>{{ al_zahl }}</b> von {{ al_grenze }}. Am Monatsanfang beginnt die Zählung neu.</small>
+    <div class="fd-zeile">
+      <button type="submit">💾 Speichern</button>
+      {% if ein.airlabs %}<button type="button" class="fd-testen" data-dienst="airlabs" style="background:#43a047;">🔌 Verbindung testen (1 Abfrage)</button>{% endif %}
+    </div>
+  </form>
+  {% if ein.airlabs %}<form method="post" onsubmit="return confirm('AirLabs-Zugang entfernen?');" style="margin-top:8px;"><input type="hidden" name="aktion" value="airlabs_weg"><button style="width:auto; background:#999;">Zugang entfernen</button></form>{% endif %}
+  <div class="fd-test" id="test_airlabs"></div>
+</div>
+
+{# 22.11.2026 (Wunsch: „Webseite im Kalender hinterlegen, fest einbauen für andere Familien“): aviationstack ist der
+   empfohlene Dienst – kostenlos, ohne Kreditkarte, alle Airlines. Links zur Webseite stehen fest hier. #}
+<div class="karte" style="border-left:6px solid var(--farbe-gut); border-radius:0 12px 12px 0;">
+  <h2>🌍 aviationstack – Reserve {% if ein.aviationstack %}<span class="fd-ok">· eingerichtet</span>{% else %}<small style="font-weight:normal; color:var(--farbe-gut);">(ohne Kreditkarte)</small>{% endif %}</h2>
+  <p style="margin:4px 0;"><small>Kostenlos: <b>100 Abfragen im Monat</b>, nur E-Mail nötig. Der Kalender fragt nur, wenn ein Flug-Termin
+    angetippt wird, nur am Vortag und Flugtag, und merkt sich jede Antwort 10 Minuten – das reicht für etwa 30 Flüge im Monat.</small></p>
+  <div class="fd-zeile" style="margin:6px 0 10px;">
+    <a class="knopf" href="https://aviationstack.com/dashboard" target="_blank" rel="noopener" style="padding:8px 14px; border-radius:10px; background:var(--farbe-haupt-hell); text-decoration:none;">🔑 Mein Konto &amp; Schlüssel</a>
+    <a class="knopf" href="https://aviationstack.com/signup/free" target="_blank" rel="noopener" style="padding:8px 14px; border-radius:10px; background:var(--farbe-haupt-hell); text-decoration:none;">➕ Kostenlos anmelden</a>
+    <a class="knopf" href="https://aviationstack.com/documentation" target="_blank" rel="noopener" style="padding:8px 14px; border-radius:10px; background:var(--farbe-haupt-hell); text-decoration:none;">📖 Anleitung des Dienstes</a>
+  </div>
+  <details {% if not ein.aviationstack %}open{% endif %}><summary style="cursor:pointer; font-weight:bold; color:var(--farbe-haupt);">So bekommst du den Schlüssel (einmalig, ca. 3 Minuten)</summary>
+    <ol class="fd-schritte">
+      <li>Oben auf <b>„➕ Kostenlos anmelden“</b> tippen – Plan <b>„Free“</b>. Name, E-Mail und Passwort eingeben, E-Mail bestätigen.
+        <b>Keine Kreditkarte nötig.</b></li>
+      <li>Danach öffnet sich das Dashboard (später jederzeit über <b>„🔑 Mein Konto &amp; Schlüssel“</b>).
+        Dort steht der <b>„Your API Access Key“</b> – eine lange Zeichenkette aus Buchstaben und Zahlen.</li>
+      <li>Den Schlüssel kopieren, unten einfügen und <b>Speichern</b>.</li>
+      <li><b>„Verbindung testen“</b> drücken (verbraucht 1 Abfrage) – fertig.</li>
+      <li>Schlüssel versehentlich weitergegeben? Im Dashboard einen neuen erzeugen („Reset“) und hier neu eintragen.</li>
+    </ol>
+  </details>
+  <form method="post" autocomplete="off">
+    <input type="hidden" name="aktion" value="aviationstack">
+    <label>API Access Key</label><input name="flug_avs_key" type="password" placeholder="{{ '•••••• gespeichert – nur zum Ändern neu eingeben' if ein.aviationstack else '' }}">
+    <label>Höchstens Abfragen pro Monat (Gratis: 100)</label><input name="flug_avs_grenze" type="number" min="1" max="100000" value="{{ avs_grenze }}" style="max-width:140px;">
+    <small style="color:#777;">Diesen Monat verbraucht: <b>{{ avs_zahl }}</b> von {{ avs_grenze }}. Am Monatsanfang beginnt die Zählung neu.</small>
+    <div class="fd-zeile">
+      <button type="submit">💾 Speichern</button>
+      {% if ein.aviationstack %}<button type="button" class="fd-testen" data-dienst="aviationstack" style="background:#43a047;">🔌 Verbindung testen (1 Abfrage)</button>{% endif %}
+    </div>
+  </form>
+  {% if ein.aviationstack %}<form method="post" onsubmit="return confirm('aviationstack-Zugang entfernen?');" style="margin-top:8px;"><input type="hidden" name="aktion" value="aviationstack_weg"><button style="width:auto; background:#999;">Zugang entfernen</button></form>{% endif %}
+  <div class="fd-test" id="test_aviationstack"></div>
+</div>
+
+<details class="karte"{% if ein.lufthansa or ein.flightaware %} open{% endif %}>
+  <summary style="cursor:pointer; font-weight:bold; font-size:1.1rem;">➕ Weitere Dienste (Lufthansa, FlightAware)</summary>
+  <p><small>Nur nötig, wenn aviationstack nicht reicht. <b>Lufthansa</b>: kostenlos, aber die Anmeldung ist zurzeit geschlossen.
+    <b>FlightAware</b>: 5 $ Gratis-Guthaben im Monat, verlangt aber eine <b>Kreditkarte</b>.</small></p>
+<div class="karte" style="box-shadow:none; border:1px solid #e3e6ee;">
+  <h2>🟡 Lufthansa-Gruppe <small style="font-weight:normal; color:#b26a00;">(Anmeldung zurzeit geschlossen)</small> {% if ein.lufthansa %}<span class="fd-ok">· eingerichtet</span>{% endif %}</h2>
+  <details {% if not ein.lufthansa %}open{% endif %}><summary style="cursor:pointer; font-weight:bold; color:var(--farbe-haupt);">So bekommst du den Zugang (einmalig, ca. 5 Minuten)</summary>
+    <ol class="fd-schritte">
+      <li><a href="https://developer.lufthansa.com/member/register" target="_blank" rel="noopener"><b>developer.lufthansa.com</b></a> öffnen und kostenlos registrieren (E-Mail bestätigen).</li>
+      <li>Oben auf deinen Namen → <b>„Applications“</b> → <b>„Create a new App“</b>. Name z. B. „Familienkalender“, Plan <b>„Public“ / „Open“</b>.</li>
+      <li>Die App zeigt <b>Key</b> (= Client-ID) und <b>Secret</b> (= Geheimnis). Beides unten einfügen und speichern.</li>
+      <li>„Verbindung testen“ drücken – fertig.</li>
+    </ol>
+  </details>
+  <form method="post" autocomplete="off">
+    <input type="hidden" name="aktion" value="lufthansa">
+    <label>Key (Client-ID)</label><input name="flug_lh_id" placeholder="{{ '•••••• gespeichert – nur zum Ändern neu eingeben' if ein.lufthansa else 'z. B. abcd1234efgh…' }}">
+    <label>Secret</label><input name="flug_lh_geheim" type="password" placeholder="{{ '•••••• gespeichert' if ein.lufthansa else '' }}">
+    <div class="fd-zeile">
+      <button type="submit">💾 Speichern</button>
+      {% if ein.lufthansa %}<button type="button" class="fd-testen" data-dienst="lufthansa" style="background:#43a047;">🔌 Verbindung testen</button>{% endif %}
+    </div>
+  </form>
+  {% if ein.lufthansa %}<form method="post" onsubmit="return confirm('Lufthansa-Zugang entfernen?');" style="margin-top:8px;"><input type="hidden" name="aktion" value="lufthansa_weg"><button style="width:auto; background:#999;">Zugang entfernen</button></form>{% endif %}
+  <div class="fd-test" id="test_lufthansa"></div>
+</div>
+
+{# 22.11.2026: FlightAware – Lufthansa-Anmeldung ist geschlossen; FlightAware deckt alle Airlines weltweit ab #}
+<div class="karte" style="box-shadow:none; border:1px solid #e3e6ee;">
+  <h2>🛩 FlightAware – alle Airlines {% if ein.flightaware %}<span class="fd-ok">· eingerichtet</span>{% else %}<small style="font-weight:normal; color:#b26a00;">(Kreditkarte nötig)</small>{% endif %}</h2>
+  <p style="margin:4px 0;"><small>Kostenlos im Tarif <b>„Personal“</b>: keine Grundgebühr, <b>5 $ Guthaben pro Monat</b> = etwa 1000 Abfragen.
+    Der Kalender fragt nur am Vortag und Flugtag, merkt sich jede Antwort 15 Minuten und hört bei der Grenze unten auf.</small></p>
+  <details {% if not ein.flightaware %}open{% endif %}><summary style="cursor:pointer; font-weight:bold; color:var(--farbe-haupt);">So bekommst du den Schlüssel (einmalig, ca. 5 Minuten)</summary>
+    <ol class="fd-schritte">
+      <li>Bei FlightAware anmelden (Konto hast du schon) und <a href="https://www.flightaware.com/aeroapi/portal/" target="_blank" rel="noopener"><b>flightaware.com/aeroapi/portal</b></a> öffnen.</li>
+      <li>Tarif <b>„Personal“</b> wählen und den Bedingungen zustimmen (ggf. will FlightAware eine Zahlungsart – bis 5 $ im Monat ist es frei).</li>
+      <li>Im Portal <b>„API Keys“</b> → <b>„Create API Key“</b>, Name z. B. „Familienkalender“.</li>
+      <li>Den Schlüssel kopieren, unten einfügen, speichern und „Verbindung testen“ drücken – fertig.</li>
+    </ol>
+  </details>
+  <form method="post" autocomplete="off">
+    <input type="hidden" name="aktion" value="flightaware">
+    <label>API Key</label><input name="flug_fa_key" type="password" placeholder="{{ '•••••• gespeichert – nur zum Ändern neu eingeben' if ein.flightaware else '' }}">
+    <label>Höchstens Abfragen pro Monat (max. 1000 = 5 $)</label><input name="flug_fa_grenze" type="number" min="1" max="1000" value="{{ fa_grenze }}" style="max-width:140px;">
+    <small style="color:#777;">Diesen Monat verbraucht: <b>{{ fa_zahl }}</b> von {{ fa_grenze }} (≈ {{ "%.2f"|format(fa_zahl * 0.005) }} $ von 5 $ Guthaben).</small>
+    <div class="fd-zeile">
+      <button type="submit">💾 Speichern</button>
+      {% if ein.flightaware %}<button type="button" class="fd-testen" data-dienst="flightaware" style="background:#43a047;">🔌 Verbindung testen (1 Abfrage)</button>{% endif %}
+    </div>
+  </form>
+  {% if ein.flightaware %}<form method="post" onsubmit="return confirm('FlightAware-Zugang entfernen?');" style="margin-top:8px;"><input type="hidden" name="aktion" value="flightaware_weg"><button style="width:auto; background:#999;">Zugang entfernen</button></form>{% endif %}
+  <div class="fd-test" id="test_flightaware"></div>
+</div>
+</details>
+
+<script>
+  document.querySelectorAll(".fd-testen").forEach(function (k) {
+    k.addEventListener("click", function () {
+      var aus = document.getElementById("test_" + k.dataset.dienst);
+      aus.textContent = "⏳ teste …"; k.disabled = true;
+      fetch("/flugdaten?test=" + k.dataset.dienst, { credentials: "same-origin" }).then(function (r) { return r.json(); })
+        .then(function (d) { aus.textContent = d.text; aus.style.color = d.ok ? "#1b5e20" : "#b26a00"; })
+        .catch(function () { aus.textContent = "⚠️ Keine Antwort."; }).then(function () { k.disabled = false; });
+    });
+  });
+</script>
+{% endblock %}

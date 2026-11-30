@@ -1,0 +1,10 @@
+# Phase 0 (FamilyOS): täglich 04:00 (30 Min. nach der Datensicherung); verpasste Läufe werden nachgeholt
+[Unit]
+Description=Familienkalender: Programmcode täglich sichern
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

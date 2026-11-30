@@ -1,0 +1,63 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_sicherung", titel="Datensicherung", punkte=["Jede Nacht wird automatisch gesichert; die letzten Sicherungen bleiben erhalten.", "„💾 Jetzt sichern“ macht sofort eine Sicherung; mit USB-Stick lässt sie sich zusätzlich darauf übertragen.", "„♻ Wiederherstellen“ setzt den Kalender auf eine Sicherung zurück – nur, wenn wirklich etwas schiefgegangen ist."] %}{% include "neu_hilfe.html" %}{% endwith %}
+<div class="karte">
+  <h2>💾 Datensicherung</h2>
+  <p>Jede Nacht um 03:30 Uhr wird automatisch gesichert. Es bleiben die letzten 14 Sicherungen erhalten.</p>
+  <form method="post" action="/sicherung/jetzt"><button type="submit">💾 Jetzt sichern</button></form>
+  <small>Die Sicherungen liegen auf dem Kalender-Rechner. Auf den USB-Stick kommen sie bei Bedarf: Stick einstecken – alles, was dort noch fehlt, wird von selbst übertragen (oder unten per Knopf).</small>
+</div>
+
+<div class="karte">
+  <h2>🔌 USB-Stick</h2>
+  {% if vorgang == 'laeuft' %}
+    <div style="background:#e8f0ff; border-radius:10px; padding:12px;">⏳ Der Stick wird gerade vorbereitet. Bitte nichts abziehen. Diese Seite lädt von selbst neu.</div>
+    <script>setTimeout(function () { window.location.reload(); }, 3000);</script>
+  {% elif vorgang == 'fertig' %}
+    <div style="background:#e8f7ee; border-radius:10px; padding:12px; margin-bottom:10px;">✅ Der Stick ist vorbereitet und die erste Kopie liegt darauf.</div>
+  {% elif vorgang == 'fehler' %}
+    <div style="background:#fde8e8; border-radius:10px; padding:12px; margin-bottom:10px;">⚠ Das Vorbereiten ist fehlgeschlagen. Stecke den Stick neu ein und versuche es noch einmal.</div>
+  {% endif %}
+  {% if usb.fehler %}
+    <p>⚠ Die Laufwerke konnten nicht gelesen werden.</p>
+  {% elif not usb.sticks %}
+    <div style="background:#fff3cd; border-radius:10px; padding:12px;">⚠ Kein USB-Stick erkannt. Stecke einen Stick in einen USB-Anschluss und <a href="/sicherung">lade die Seite neu</a>. Ohne Stick liegen die Sicherungen nur auf der SD-Karte.</div>
+  {% endif %}
+  {% if vorgang != 'laeuft' %}
+  {% for s in usb.sticks %}
+    <div style="border:2px solid {{ '#3cb371' if s.bereit else '#d9534f' }}; border-radius:12px; padding:12px; margin-top:10px;">
+      <strong>{{ s.name }}</strong> · {{ s.groesse }} · {{ s.dateisystem }}
+      {% if s.bereit %}
+        <p>✅ Für die Sicherung vorbereitet.</p>
+        <small>{{ s.frei }}<br>Kopien auf dem Stick: {{ s.anzahl }}{% if s.letzte %} · letzte: {{ s.letzte }}{% endif %}</small>
+        <form method="post" action="/sicherung/usb/abgleich" style="margin:8px 0;"><button type="submit">💾 Jetzt auf den USB-Stick übertragen</button></form>
+        <p><small>Beim Einstecken werden fehlende Sicherungen automatisch übertragen. Zum Abziehen nach der Meldung „übertragen“ etwa eine Minute warten.</small></p>
+      {% else %}
+        <p><strong>USB-Stick vorbereiten?</strong> Dieser Stick passt noch nicht für die Sicherung. Beim Vorbereiten werden <strong style="color:#d9534f;">ALLE Daten auf dem Stick gelöscht</strong> und er wird mit dem Namen FAMILIESICH neu formatiert (exFAT, auch unter Windows lesbar).</p>
+        <form method="post" action="/sicherung/usb/formatieren">
+          <input type="hidden" name="geraet" value="{{ s.pfad }}">
+          <label>Zum Bestätigen das Wort <strong>LÖSCHEN</strong> eintippen:</label>
+          <input name="bestaetigung" placeholder="LÖSCHEN" autocomplete="off" required>
+          <button type="submit" style="background:#d9534f;">🧹 Stick löschen und vorbereiten</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endfor %}
+  {% endif %}
+</div>
+
+<div class="karte">
+  <h2>Vorhandene Sicherungen</h2>
+  {% if not liste %}<p>Noch keine Sicherung vorhanden.</p>{% endif %}
+  {% for s in liste %}
+    <div style="display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid #eee;">
+      <div style="flex:1"><strong>{{ s.datum }}</strong><br><small>{{ s.groesse }}</small></div>
+      <a href="/sicherung/{{ s.name }}" style="text-decoration:none; background:#4f8cff; color:#fff; padding:8px 14px; border-radius:8px; font-weight:bold;">⬇ Herunterladen</a>
+    </div>
+  {% endfor %}
+</div>
+<div class="karte">
+  <h2>♻ Wiederherstellen</h2>
+  <small>Das geschieht bewusst per PuTTY, weil dabei alle aktuellen Daten ersetzt werden. Der Befehl folgt in einem eigenen Schritt.</small>
+</div>
+{% endblock %}

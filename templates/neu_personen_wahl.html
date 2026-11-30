@@ -1,0 +1,25 @@
+{# test003: Mehrfachauswahl „Für wen?“ für die Termin-Formulare (Neuer Termin, Bearbeiten).
+   Aufruf: {% with leute=…, gewaehlt=[ids] oder [] für Familie %}{% include "neu_personen_wahl.html" %}{% endwith %} #}
+<style>
+  .pw-wer { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+  .pw-wer label { display: inline-flex !important; align-items: center; gap: 5px; border: 2px solid #dfe3ee; border-radius: 18px;
+                  padding: 6px 12px; margin: 0 !important; cursor: pointer; font-weight: normal !important; background: #fff; }
+  .pw-wer label:has(input:checked) { border-color: #4f8cff; background: #eef3ff; font-weight: bold !important; }
+  .pw-wer input { width: auto !important; margin: 0 !important; }
+</style>
+{% set nur_ich = current_user.is_authenticated and not current_user.ist_eltern %}{# test003: Kinder nur für sich #}
+<div class="pw-wer">
+  {% if not nur_ich %}<label><input type="checkbox" name="personen" value="familie"{% if not gewaehlt %} checked{% endif %}> 👨‍👩‍👧‍👦 Ganze Familie</label>{% endif %}
+  {% for p in leute if not nur_ich or p.id == current_user.id %}<label><input type="checkbox" name="personen" value="{{ p.id }}"{% if p.id in gewaehlt %} checked{% endif %}> {{ p.emoji }} {{ p.name }}</label>{% endfor %}
+</div>
+<script>
+  (function () {
+    var box = document.currentScript.previousElementSibling;
+    box.addEventListener("change", function (e) {
+      var c = e.target, alle = box.querySelectorAll("input");
+      if (c.checked && c.value === "familie") { alle.forEach(function (x) { if (x !== c) { x.checked = false; } }); }
+      else if (c.checked && box.querySelector('input[value="familie"]')) { box.querySelector('input[value="familie"]').checked = false; }
+      if (!box.querySelector("input:checked")) { box.querySelector('input[value="familie"]').checked = true; }  // nie leer
+    });
+  })();
+</script>

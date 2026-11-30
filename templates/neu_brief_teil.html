@@ -1,0 +1,83 @@
+{# test003: Elternbrief-Scan als Teil des Rucksacks (nur Eltern) #}
+{# test003 / Funktion 10: Elternbrief-Scan – Foto oder PDF hochladen, erkannte Termine prüfen und übernehmen #}
+<style>
+  .bs-vorschlag { border-top: 1px solid #eee; padding: 10px 0; display: grid; grid-template-columns: 30px 2fr 150px 110px; gap: 8px; align-items: center; }
+  @media (max-width: 700px) { .bs-vorschlag { grid-template-columns: 30px 1fr; } }
+  .bs-vorschlag input { margin: 0; }
+  .bs-vorschlag input[type=checkbox] { width: 24px; height: 24px; }
+  .bs-zeile { grid-column: 2 / -1; color: #777; font-size: .85rem; }
+  .bs-wer { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .bs-wer label { display: inline-flex !important; align-items: center; gap: 4px; border: 2px solid #ddd; border-radius: 18px; padding: 4px 12px; margin: 0 !important; cursor: pointer; }
+  .bs-wer label:has(input:checked) { border-color: #4f8cff; background: #eef3ff; font-weight: bold; }
+  .bs-wer input { width: auto; margin: 0 !important; }
+  #bsText { white-space: pre-wrap; background: #f4f6fb; border-radius: 10px; padding: 10px; max-height: 260px; overflow-y: auto; font-size: .85rem; }
+</style>
+
+
+<div class="karte" id="brief">
+  <h3 style="margin-top:0;">📄 Elternbrief scannen</h3>
+  <p class="sc-klein">Foto oder PDF eines Elternbriefs – der Kalender liest die Termine heraus, du prüfst und übernimmst sie. Alles bleibt auf dem Pi.</p>
+  <div id="bsStand"></div>
+  <form id="bsForm">
+    <input type="file" name="datei" accept="image/jpeg,image/png,application/pdf" capture="environment" required>
+    <button type="submit" id="bsKnopf">🔎 Text lesen</button>
+  </form>
+</div>
+
+<div class="karte" id="bsErgebnis" style="display:none;">
+  <h3 style="margin-top:0;">📅 Gefundene Termine</h3>
+  <div id="bsListe"></div>
+  <div>Für wen?</div>
+  <div class="bs-wer">
+    {% for p in personen %}<label><input type="checkbox" name="wer" value="{{ p.id }}"{% if p.rolle == "kind" %} checked{% endif %}> {{ p.emoji }} {{ p.name }}</label>{% endfor %}
+  </div>
+  <button type="button" id="bsUebernehmen">📅 Ausgewählte übernehmen</button>
+  <details style="margin-top:12px;"><summary style="cursor:pointer;">Erkannter Text</summary><div id="bsText"></div></details>
+</div>
+
+<script>
+(function () {
+  let vorschlaege = [];
+  fos("GET", "/scan").then(s => {
+    if (!s.aktiv) document.getElementById("bsStand").innerHTML = '<p class="meldung">Der Elternbrief-Scan ist in den Einstellungen ausgeschaltet.</p>';
+    else if (!s.bereit) document.getElementById("bsStand").innerHTML = '<p class="meldung">Die Texterkennung ist auf dem Pi noch nicht eingerichtet.</p>';
+  }).catch(() => {});
+
+  document.getElementById("bsForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const k = document.getElementById("bsKnopf");
+    k.disabled = true; k.textContent = "⏳ lese Text …";
+    const fd = new FormData(); fd.append("datei", e.target.datei.files[0]);
+    try {
+      const r = await fos("POST", "/scan", fd);
+      vorschlaege = r.vorschlaege;
+      document.getElementById("bsText").textContent = r.text || "(kein Text erkannt)";
+      document.getElementById("bsListe").innerHTML = vorschlaege.length ? vorschlaege.map((v, i) => `<div class="bs-vorschlag">
+          <input type="checkbox" data-i="${i}" checked>
+          <input data-feld="titel" data-i="${i}" value="${esc(v.titel)}" maxlength="80">
+          <input type="date" data-feld="datum" data-i="${i}" value="${v.datum}">
+          <input type="time" data-feld="von" data-i="${i}" value="${v.von || ""}" title="leer = ganztägig">
+          <div class="bs-zeile">„${esc(v.zeile)}“</div></div>`).join("")
+        : '<p><small style="color:#999;">Im Text wurde kein Datum (heute oder später) gefunden.</small></p>';
+      document.getElementById("bsErgebnis").style.display = "";
+    } catch (err) { /* Meldung kommt */ }
+    k.disabled = false; k.textContent = "🔎 Text lesen";
+  };
+
+  document.getElementById("bsUebernehmen").onclick = async () => {
+    const wer = [...document.querySelectorAll("input[name=wer]:checked")].map(c => +c.value);
+    if (!wer.length) { hinweis("Bitte mindestens eine Person wählen.", true); return; }
+    let n = 0;
+    for (const c of document.querySelectorAll(".bs-vorschlag input[type=checkbox]:checked")) {
+      const i = c.dataset.i, wert = f => document.querySelector(`[data-feld="${f}"][data-i="${i}"]`).value;
+      const von = wert("von");
+      const bis = von ? String(Math.min(23, +von.slice(0, 2) + 1)).padStart(2, "0") + von.slice(2) : "";
+      try {
+        await fos("POST", "/termine", { titel: wert("titel"), datum: wert("datum"), ganztaegig: !von, von, bis, personen: wer });
+        n++; c.checked = false; c.disabled = true;
+      } catch (e) { /* Meldung kommt */ }
+    }
+    if (n) hinweis(`${n} Termin(e) eingetragen. 📅`);
+  };
+})();
+</script>

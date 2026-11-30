@@ -1,0 +1,198 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Schritt 184: ein Rezept ansehen (alle) und bearbeiten (Eltern) #}
+<style>
+  .rz-kopf { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .rz-gross { width: 220px; max-width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; box-shadow: 0 3px 10px rgba(0,0,0,.18); }
+  .rz-emoji { font-size: 4rem; }
+  .rz-zutaten li { margin: 3px 0; }
+  .rz-anleitung { white-space: pre-wrap; line-height: 1.5; }
+</style>
+{% set ptag = request.args.get("tag", "")[:10] %}{% if not (ptag|length == 10 and ptag[4] == "-" and ptag[7] == "-" and ptag.replace("-", "").isdigit()) %}{% set ptag = "" %}{% endif %}{# Schritt 208: aus der Wochenansicht geöffnet? (nur gültiges Datum) #}
+<p>{% if ptag %}<a href="/woche">← zur Woche</a> · {% endif %}<a href="/essen">← zum Essensplan</a></p>
+{% if r.id %}
+<div class="karte">
+  {% if eltern and ptag %}
+  {# Schritt 208: oben rechts - Rezept bearbeiten, Essen verlegen, vom Tag nehmen #}
+  <style>
+    .karte:has(> .rz-werkzeug) { position: relative; }
+    .rz-werkzeug { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; z-index: 2; }
+    .rz-rund { width: 42px; height: 42px; border-radius: 50%; border: none; padding: 0; margin: 0; cursor: pointer; color: #fff;
+               display: flex; align-items: center; justify-content: center; font-size: 1.15rem; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+    .rz-rund:active { transform: scale(.9); }
+    dialog#rzVerlegen { border: none; border-radius: 16px; padding: 18px; width: min(340px, 92vw); box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+    dialog#rzVerlegen::backdrop { background: rgba(0,0,0,.4); }
+    dialog#rzVerlegen button { width: auto; margin: 8px 6px 0 0; }
+  </style>
+  <div class="rz-werkzeug">
+    <button type="button" class="rz-rund" style="background:#f0a020;" title="Rezept bearbeiten"
+            onclick="var d = document.querySelector('details'); if (d) { d.open = true; d.scrollIntoView({behavior: 'smooth'}); }">✏️</button>
+    <button type="button" class="rz-rund" style="background:#4f8cff;" title="Auf einen anderen Tag verlegen"
+            onclick="document.getElementById('rzVerlegen').showModal()">📅</button>
+    <button type="button" class="rz-rund" style="background:#e55;" title="Vom Tag nehmen" onclick="rzEssen('weg')">🗑</button>
+  </div>
+  <dialog id="rzVerlegen">
+    <h3 style="margin-top:0;">📅 Verlegen</h3>
+    <small>Steht am neuen Tag schon ein Essen, tauschen die beiden.</small>
+    <input type="date" id="rzNach" value="{{ ptag }}">
+    <button type="button" style="background:#f0a020;" onclick="rzEssen('verlegen')">📅 Verlegen</button>
+    <button type="button" style="background:#999;" onclick="document.getElementById('rzVerlegen').close()">Abbrechen</button>
+  </dialog>
+  <script>
+    function rzEssen(aktion) {  // an den Pi schicken, danach zurück zur Woche
+      var nach = document.getElementById("rzNach").value;
+      if (aktion === "weg" && !confirm("„{{ r.titel }}“ vom {{ ptag[8:10] }}.{{ ptag[5:7] }}. nehmen?")) { return; }
+      if (aktion === "verlegen" && (!nach || nach === "{{ ptag }}")) { return; }
+      var fd = new FormData();
+      fd.append("aktion", aktion); fd.append("von", "{{ ptag }}"); fd.append("nach", nach);
+      fetch("/essen/tag", { method: "POST", body: fd, credentials: "same-origin" })
+        .then(function (r) { if (!r.ok) { throw 0; } location.href = "/woche"; })
+        .catch(function () { alert("Das hat nicht geklappt."); });
+    }
+  </script>
+  {% endif %}
+  <div class="rz-kopf">
+    <span id="rzKopfBild">{% if r.bild_url %}<img class="rz-gross" src="{{ r.bild_url }}" alt="">{% else %}<span class="rz-emoji">{{ r.emoji }}</span>{% endif %}</span>
+    <div>
+      <h2 style="margin:0;"><span id="rzKopfEmoji">{{ r.emoji }}</span> {{ r.titel }}</h2>
+      {% if r.portionen %}<small>für {{ r.portionen }}</small>{% endif %}
+      {% if r.quelle %}<br><small><a href="{{ r.quelle }}" target="_blank" rel="noopener">Original-Rezept</a></small>{% endif %}
+    </div>
+  </div>
+  {% if r.zutaten %}
+  <h3>🧺 Zutaten</h3>
+  {% if eltern %}
+  {# Schritt 186: Zutaten abhaken (was schon da ist, abwählen) und aufs Handy schicken #}
+  <form method="post">
+    <input type="hidden" name="einkauf" value="1">
+    <ul class="rz-zutaten" style="list-style:none; padding-left:0;">
+      {% for z in r.zutaten.splitlines() if z.strip() %}
+      <li><label style="display:flex; gap:8px; align-items:center; margin:0; font-weight:normal; cursor:pointer;">
+        <input type="checkbox" name="z" value="{{ z.strip() }}" checked style="width:20px; height:20px; margin:0;"> {{ z }}</label></li>
+      {% endfor %}
+    </ul>
+    <small style="color:#777;">Was schon im Haus ist, einfach abwählen.</small>
+    <button type="submit" style="margin-top:8px;">🛒 Auf die Einkaufsliste</button>
+  </form>
+  {% else %}
+  <ul class="rz-zutaten">{% for z in r.zutaten.splitlines() if z.strip() %}<li>{{ z }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% endif %}
+  {% if r.anleitung %}
+  <h3>👩‍🍳 Zubereitung</h3>
+  <button type="button" onclick="kochmodus({{ r.id }})" style="width:auto; margin:0 0 10px; background:#2e7d32;">👩‍🍳 Kochmodus starten</button>  {# test003 #}
+  <div class="rz-anleitung">{{ r.anleitung }}</div>
+  {% endif %}
+  {% include "neu_kochmodus.html" %}
+</div>
+{% endif %}
+
+{% if eltern %}
+<div class="karte">
+  <details{% if not r.id %} open{% endif %}>
+    <summary style="cursor:pointer; font-weight:bold; font-size:1.1rem;">{% if r.id %}✏️ Bearbeiten{% else %}➕ Neues Rezept{% endif %}</summary>
+    <form method="post" enctype="multipart/form-data" style="margin-top:10px;">
+      <label>Name</label>
+      <input name="titel" value="{{ r.titel or '' }}" maxlength="80" required>
+      <label>Symbol (Emoji) und Foto</label>
+      <input type="hidden" name="rz_emoji" id="rzEmoji" value="{{ r.emoji or '🍽' }}">  {# Schritt 188: eigenes Feld, keine Zusatz-Knöpfe #}
+      <div class="rz-vorschau">
+        <div class="rzv-bild" id="rzVorschauBild"{% if r.bild_url %} style="background-image:url('{{ r.bild_url }}');"{% endif %}>{% if not r.bild_url %}{{ r.emoji or '🍽' }}{% endif %}</div>
+        <span class="rzv-emoji" id="rzVorschauEmoji" title="gewähltes Emoji">{{ r.emoji or '🍽' }}</span>
+      </div>
+      <style>
+        .rz-vorschau { position: relative; width: 110px; height: 110px; margin: 4px 0 8px; }
+        .rzv-bild { width: 110px; height: 110px; border-radius: 50%; background: #fff8e1 center / cover no-repeat; display: flex;
+                    align-items: center; justify-content: center; font-size: 3.4rem; box-shadow: 0 3px 10px rgba(0,0,0,.18);
+                    border: 4px solid #fff; box-sizing: border-box; }
+        .rzv-emoji { position: absolute; right: -6px; bottom: -4px; background: #fff; border-radius: 50%; width: 42px; height: 42px;
+                     display: flex; align-items: center; justify-content: center; font-size: 1.5rem; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+        .rzv-bild.pop, .rzv-emoji.pop { animation: rzPop .3s ease-out; }
+        @keyframes rzPop { 50% { transform: scale(1.15); } }
+      </style>
+      {# Schritt 186: Emoji zum Antippen #}
+      {# Schritt 187: Emoji-Suche #}
+      <input type="search" id="emojiSuche" placeholder="🔍 Emoji suchen – z. B. Pfannkuchen, Nudeln, Suppe" autocomplete="off" style="margin:6px 0 0;">
+      <div class="emoji-wahl">
+        {% for e, n in [("🍝", "nudeln spaghetti pasta bolognese carbonara lasagne"), ("🍕", "pizza"), ("🍔", "burger hamburger cheeseburger"), ("🍟", "pommes fritten frites"), ("🌭", "hotdog würstchen wurst"), ("🥪", "sandwich toast brot belegt stulle"), ("🌮", "taco mexikanisch"), ("🌯", "burrito wrap"), ("🥙", "döner kebab gyros pita"), ("🧆", "falafel"), ("🥚", "ei eier gekocht"), ("🍳", "spiegelei rührei pfanne braten frühstück"), ("🥘", "eintopf paella pfanne auflauf"), ("🍲", "suppe eintopf topf gulasch chili"), ("🫕", "fondue käsefondue"), ("🥣", "müsli schüssel porridge brei"), ("🥗", "salat grün"), ("🍿", "popcorn kino"), ("🥫", "dose konserve ravioli tomatensuppe"), ("🍱", "bento box"), ("🍘", "reiskeks cracker"), ("🍙", "onigiri reisball"), ("🍚", "reis"), ("🍛", "curry reis indisch"), ("🍜", "nudelsuppe ramen asiatisch"), ("🍠", "süßkartoffel"), ("🍢", "spieß oden"), ("🍣", "sushi fisch japanisch"), ("🍤", "garnele scampi tempura"), ("🍥", "fischkuchen narutomaki"), ("🥟", "maultaschen teigtaschen dumpling gyoza"), ("🥠", "glückskeks"), ("🥡", "chinesisch asia box takeaway"), ("🦀", "krabbe krebs"), ("🦞", "hummer"), ("🦐", "garnele shrimp krabben"), ("🦑", "tintenfisch calamari"), ("🐟", "fisch lachs forelle fischstäbchen"), ("🍗", "hähnchen hühnchen keule chicken nuggets"), ("🍖", "fleisch knochen rippchen spareribs"), ("🥩", "steak fleisch rind schnitzel braten"), ("🥓", "speck bacon"), ("🧀", "käse überbacken raclette"), ("🥞", "pfannkuchen eierkuchen crepes pancakes palatschinken"), ("🧇", "waffel waffeln"), ("🥐", "croissant hörnchen"), ("🥖", "baguette brot"), ("🍞", "brot toast"), ("🥨", "brezel laugen"), ("🥯", "bagel"), ("🫓", "fladenbrot flammkuchen"), ("🥬", "salat kohl blattsalat spinat"), ("🥦", "brokkoli gemüse"), ("🥒", "gurke"), ("🌶️", "chili scharf peperoni"), ("🫑", "paprika"), ("🌽", "mais"), ("🥕", "karotte möhre"), ("🫒", "olive"), ("🧄", "knoblauch"), ("🧅", "zwiebel"), ("🥔", "kartoffel kartoffeln püree bratkartoffeln"), ("🍅", "tomate tomaten"), ("🍆", "aubergine"), ("🥑", "avocado guacamole"), ("🫘", "bohnen linsen"), ("🥜", "erdnuss nüsse"), ("🌰", "kastanie maronen"), ("🍄", "pilze champignons"), ("🥥", "kokos kokosnuss"), ("🍎", "apfel obst"), ("🍐", "birne"), ("🍊", "orange mandarine"), ("🍋", "zitrone"), ("🍌", "banane"), ("🍉", "wassermelone melone"), ("🍇", "trauben weintrauben"), ("🍓", "erdbeere erdbeeren"), ("🫐", "blaubeere heidelbeere"), ("🍈", "melone honigmelone"), ("🍒", "kirsche kirschen"), ("🍑", "pfirsich"), ("🥭", "mango"), ("🍍", "ananas"), ("🥝", "kiwi"), ("🍦", "eis softeis"), ("🍧", "eis wassereis"), ("🍨", "eisbecher eis"), ("🍩", "donut krapfen berliner"), ("🍪", "keks kekse plätzchen cookie"), ("🎂", "torte geburtstag kuchen"), ("🍰", "kuchen torte käsekuchen"), ("🧁", "muffin cupcake"), ("🥧", "kuchen tarte quiche pie"), ("🍫", "schokolade"), ("🍬", "bonbon süßigkeit"), ("🍭", "lolli lutscher"), ("🍮", "pudding karamell"), ("🍯", "honig"), ("🥛", "milch"), ("🧃", "saft"), ("🥤", "getränk cola limo"), ("🧋", "bubble tea"), ("☕", "kaffee"), ("🍵", "tee"), ("🐔", "huhn hähnchen geflügel"), ("🐷", "schwein schweinefleisch"), ("🐄", "rind kuh rindfleisch"), ("🐑", "lamm schaf"), ("🦃", "pute truthahn"), ("🍽️", "essen teller gericht"), ("🔥", "grillen grill bbq scharf"), ("🎉", "feier party fest"), ("🎃", "kürbis halloween kürbissuppe"), ("🎄", "weihnachten"), ("🌞", "sommer"), ("❄️", "winter")] %}
+        <button type="button" class="ew{% if e == r.emoji %} an{% endif %}" data-e="{{ e }}" data-n="{{ n }}" title="{{ n.split()[0]|capitalize }}" onclick="emojiWaehlen(this)">{{ e }}</button>
+        {% endfor %}
+      </div>
+      <style>
+        .emoji-wahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; max-height: 210px; overflow-y: auto;
+                      background: #f6f8fc; border-radius: 12px; padding: 8px; margin: 6px 0 12px; }
+        .emoji-wahl .ew { width: auto; margin: 0; padding: 4px 0; font-size: 1.6rem; background: transparent; color: inherit; border-radius: 10px;
+                          box-shadow: none; transition: transform .12s, background .12s; }
+        .emoji-wahl .ew:hover { transform: scale(1.18); background: #fff; }
+        .emoji-wahl .ew.an { background: #dfe8ff; outline: 2px solid #4f8cff; }
+      </style>
+      <script>
+        // Schritt 186: angetipptes Emoji ins Feld übernehmen und markieren
+        // Schritt 187: Suche - zeigt nur Emojis, deren Begriffe den Suchtext enthalten
+        (function () {
+          var feld = document.getElementById("emojiSuche");
+          if (!feld) { return; }
+          feld.addEventListener("input", function () {
+            var q = feld.value.trim().toLowerCase();
+            document.querySelectorAll(".emoji-wahl .ew").forEach(function (b) {
+              b.style.display = !q || (b.dataset.n || "").indexOf(q) >= 0 ? "" : "none";
+            });
+          });
+          feld.addEventListener("keydown", function (e) {   // Enter: erstes Treffer-Emoji nehmen, Formular nicht abschicken
+            if (e.key !== "Enter") { return; }
+            e.preventDefault();
+            var erstes = Array.prototype.find.call(document.querySelectorAll(".emoji-wahl .ew"), function (b) { return b.style.display !== "none"; });
+            if (erstes) { emojiWaehlen(erstes); }
+          });
+        })();
+        function emojiWaehlen(k) {
+          var e = k.dataset.e || k.textContent.trim();  /* Schritt 189: Emoji aus data-e (der Knopf zeigt ein Bild) */
+          document.getElementById("rzEmoji").value = e;
+          // Schritt 188: sofort zeigen - in der Vorschau und oben im Rezept
+          var ve = document.getElementById("rzVorschauEmoji"), vb = document.getElementById("rzVorschauBild");
+          if (ve) { ve.textContent = e; ve.classList.remove("pop"); void ve.offsetWidth; ve.classList.add("pop"); }
+          if (vb && !vb.style.backgroundImage) { vb.textContent = e; vb.classList.remove("pop"); void vb.offsetWidth; vb.classList.add("pop"); }
+          var ke = document.getElementById("rzKopfEmoji");
+          if (ke) { ke.textContent = e; }
+          var kb = document.querySelector("#rzKopfBild .rz-emoji");
+          if (kb) { kb.textContent = e; }
+          document.querySelectorAll(".emoji-wahl .ew").forEach(function (b) { b.classList.toggle("an", b === k); });
+        }
+      </script>
+      <label>Für wie viele?</label>
+      <input name="portionen" value="{{ r.portionen or '' }}" maxlength="30" placeholder="z. B. 4 Portionen">
+      <label>Zutaten <small>(eine pro Zeile)</small></label>
+      <textarea name="zutaten" rows="8">{{ r.zutaten or '' }}</textarea>
+      <label>Zubereitung</label>
+      <textarea name="anleitung" rows="8">{{ r.anleitung or '' }}</textarea>
+      <label>Link zum Original <small>(freiwillig)</small></label>
+      <input name="quelle" type="url" value="{{ r.quelle or '' }}">
+      <label>Foto <small>(freiwillig)</small></label>
+      <input name="bild" id="rzFoto" type="file" accept="image/*">
+      <button type="submit">💾 Speichern</button>
+    </form>
+    {% if r.id %}
+    <form method="post" onsubmit="return confirm('Rezept wirklich löschen?');">
+      <input type="hidden" name="loeschen" value="1">
+      <button type="submit" style="background:#d9534f;">🗑 Rezept löschen</button>
+    </form>
+    {% endif %}
+  </details>
+</div>
+{% endif %}
+<script>
+  // Schritt 188: gewähltes Foto sofort als Vorschau zeigen (wird erst mit "Speichern" hochgeladen)
+  (function () {
+    var f = document.getElementById("rzFoto");
+    if (!f) { return; }
+    f.addEventListener("change", function () {
+      if (!f.files || !f.files[0]) { return; }
+      var url = URL.createObjectURL(f.files[0]);
+      var vb = document.getElementById("rzVorschauBild");
+      if (vb) { vb.style.backgroundImage = "url('" + url + "')"; vb.textContent = ""; vb.classList.remove("pop"); void vb.offsetWidth; vb.classList.add("pop"); }
+      var kb = document.getElementById("rzKopfBild");
+      if (kb) { kb.innerHTML = '<img class="rz-gross" alt="">'; kb.firstChild.src = url; }
+    });
+  })();
+</script>
+{% endblock %}

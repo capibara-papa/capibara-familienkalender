@@ -1,0 +1,95 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# test003 (Wunsch 17.11.): Module ein-/ausschalten – nur Eltern. G1b (29.11.2026): Karten, je Modul „Einstellungen dazu“.
+   Inhalt und Reihenfolge der Karten: module_liste.py (eine Quelle); Links mit Nummer wie im ⚙️-Menü (menue.py). #}
+<script src="/static/neu.js"></script>
+<style>
+  .md-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--abstand-xl); margin-bottom: var(--abstand-xl); }
+  .md-karte { margin: 0; display: flex; flex-direction: column; gap: var(--abstand-m); border-top: 4px solid var(--farbe-gut); }
+  .md-karte.aus { border-top-color: var(--farbe-rand); background: var(--flaeche); }
+  .md-kopf { display: flex; align-items: center; gap: var(--abstand-l); }
+  .md-symbol { font-size: 2rem; width: 48px; text-align: center; flex: none; }
+  .md-titel { flex: 1; min-width: 0; font-weight: bold; font-size: 1.05rem; }
+  .md-karte.aus .md-symbol, .md-karte.aus .md-titel { opacity: .45; filter: grayscale(1); }
+  .md-text { color: #667; font-size: .92rem; line-height: 1.4; margin: 0; }
+  .br-schalter { margin: 0; flex: none; }
+  .br-schalter button { width: 74px; margin: 0; padding: 10px 0; border-radius: 22px; font-weight: bold; }
+  .br-schalter button.an { background: var(--farbe-gut); }
+  .br-schalter button.aus { background: #b8bcc8; color: #fff; }
+  .md-dazu { border-top: 1px solid var(--farbe-rand); padding-top: var(--abstand-m); }
+  .md-dazu small { display: block; color: #667; margin-bottom: var(--abstand-s); }
+  .md-dazu a { display: flex; align-items: center; gap: var(--abstand-m); min-height: 40px; padding: 0 var(--abstand-m);
+               border-radius: var(--rund-klein); color: var(--farbe-haupt); text-decoration: none; font-weight: bold; }
+  .md-dazu a:hover { background: var(--farbe-haupt-hell); }
+  .md-dazu .md-nr { color: #667; font-weight: normal; min-width: 2.2em; }
+  .md-unter { display: flex; align-items: center; gap: var(--abstand-l); border-top: 1px solid var(--farbe-rand); padding-top: var(--abstand-m); }
+  .md-unter div { flex: 1; min-width: 0; }
+  .md-unter small { display: block; color: #667; }
+  .md-hinweis { display: block; font-weight: normal; font-size: .82rem; color: #667; }
+  .md-knopf { flex: none; padding: 10px 14px; border-radius: var(--rund-klein); background: var(--farbe-haupt-hell);
+              color: var(--farbe-haupt); font-weight: bold; text-decoration: none; }
+</style>
+
+{% with hid="h_bereiche", titel="Module & Bereiche", punkte=[
+  "Jede Karte ist ein Modul. Mit dem Schalter AN/AUS schaltest du es für die ganze Familie ein oder aus – nur Eltern können das.",
+  "Ist ein Modul an, stehen darunter unter „Einstellungen dazu“ seine Einstellungsseiten – mit derselben Nummer wie im ⚙️-Menü (z. B. „3.8 Termin-Verlauf“). Ein Tipp darauf öffnet die Seite.",
+  "Ausgeschaltet heißt: Das Modul ist für alle unsichtbar – in der Leiste, im Kalender, in der Handy-Ansicht, in den Einstellungen, in der Suche und in Auswahlen. Auch ein direkter Link führt nicht mehr hin.",
+  "Countdowns aus: Countdown-, Geburtstags- und Ferien-Kacheln unter dem Kalender verschwinden (auch die „Erledigt“-Karte) – der Kalender wird entsprechend größer. Die Musik-Karte erscheint weiterhin, solange Musik läuft.",
+  "Was „Aus“ genau bewirkt, steht in jeder Karte hinter „Aus:“. Beispiele: 🗣 Stimme aus = der Wandbildschirm bleibt still (derselbe Schalter wie in „Sprache & Stimme“). 🎨 Bewegte Szenen aus = der Schoner zeigt nur Fotos und Uhr. 🎮 Spiele aus = kein 🎮-Knopf, keine Spiele im Schoner. 🎁 Belohnungen aus = Beloni, Podest und „Punkte & Belohnungen“ sind weg, Punkte zählen still weiter. ⭐ Punkte aus = es gibt gar keine Punkte mehr und nirgends ein ⭐; Belohnungen, Erfolge und Team-Ziel sind dann mit aus (die Belohnungs-Karte zeigt „aus, weil Punkte aus“). Die Stände bleiben gespeichert.",
+  "🔄 „Punkte zurücksetzen“ (in der Punkte-Karte) setzt den Kontostand auf 0 – für alle oder eine Person. Danach gibt es einen Knopf „↩ Rückgängig“. Geht auch, wenn Punkte aus sind.",
+  "Der Bildschirmschoner selbst, „Monitor aus“ und der Nachtmodus lassen sich hier nicht abschalten – sie laufen immer.",
+  "Es wird nichts gelöscht: Einschalten holt alles genau so zurück, wie es war."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h2 style="margin:0;">🧩 Module & Bereiche</h2>
+</div>
+
+<div class="md-gitter">
+  <div class="karte md-karte">
+    <div class="md-kopf">
+      <div class="md-symbol">📅</div>
+      <div class="md-titel">Kalender</div>
+      <div class="br-schalter"><button class="an" disabled style="opacity:.5;">AN</button></div>
+    </div>
+    <p class="md-text">🔒 immer an – das Herz des Familienkalenders.</p>
+  </div>
+  {% for b in bereiche %}
+  <div class="karte md-karte{% if not b.an or b.hinweis %} aus{% endif %}" id="bereich-{{ b.name }}">
+    <div class="md-kopf">
+      <div class="md-symbol">{{ b.symbol }}</div>
+      <div class="md-titel">{{ b.titel }}{% if b.hinweis %}<small class="md-hinweis">{{ b.hinweis }}</small>{% endif %}</div>
+      <form method="post" class="br-schalter" {% if b.an %}onsubmit="return confirm('{{ b.titel }} für alle ausschalten?');"{% endif %}>
+        <input type="hidden" name="{{ b.art if b.art in ('modul', 'einstellung') else 'bereich' }}" value="{{ b.name }}">
+        <input type="hidden" name="an" value="{{ '0' if b.an else '1' }}">
+        <button class="{{ 'an' if b.an else 'aus' }}" title="{{ 'Ausschalten' if b.an else 'Einschalten' }}">{{ "AN" if b.an else "AUS" }}</button>
+      </form>
+    </div>
+    <p class="md-text">{{ b.text }}</p>
+    {% if b.links %}
+    <div class="md-dazu">
+      <small>Einstellungen dazu:</small>
+      {% for l in b.links %}<a href="{{ l.pfad }}">› <span class="md-nr">{{ l.nr }}</span> {{ l.symbol }} {{ l.name }}</a>{% endfor %}
+    </div>
+    {% endif %}
+    {% if b.name == "punkte" %}{# 29.11.2026: Zurücksetzen – auch bei Punkte AUS erreichbar (bereich_punkte.py) #}
+    <div class="md-unter">
+      <div><b style="font-size:.95rem;">🔄 Punkte zurücksetzen</b>
+        <small>Kontostand für alle oder eine Person auf 0 – mit Rückgängig. Podest, Abzeichen und Team-Ziel bleiben.</small></div>
+      <a href="/punkte-zuruecksetzen" class="md-knopf">Öffnen ›</a>
+    </div>
+    {% endif %}
+    {% if b.name == "beloni" and b.an and not b.hinweis %}{# test003 (17.11.): Eltern auf dem Podest #}
+    <div class="md-unter">
+      <div><b style="font-size:.95rem;">👨‍👩 Eltern machen beim Podest mit</b>
+        <small>Auch Mama und Papa sammeln Punkte für erledigte Aufgaben und stehen mit auf dem Podest.</small></div>
+      <form method="post" action="/einstellungen/podest-eltern" class="br-schalter">
+        <input type="hidden" name="an" value="{{ '0' if podest_mit_eltern() else '1' }}">
+        <button class="{{ 'an' if podest_mit_eltern() else 'aus' }}">{{ "AN" if podest_mit_eltern() else "AUS" }}</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

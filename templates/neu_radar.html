@@ -1,0 +1,39 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 30.11.2026 (Papa: „das gehört für mich in System und Wartung“): 📡 Radar – Anleitung, Reichweite, Live-Bild #}
+{# 30.11.2026 (Papa: „mit einer Beschreibung und Anleitung“): 📡 Radar LD2410C am Wandbildschirm #}
+{% with hid="h_radar", titel="📡 Radar am Wandbildschirm – was es kann und wie man es anschließt", punkte=[
+  "Was ist das? Ein kleines 24-GHz-Radar (HLK-LD2410C). Anders als ein Infrarot-Melder merkt es auch, wenn jemand STILL davor steht oder am Tisch sitzt – der Bildschirm geht dann nicht mitten beim Lesen aus.",
+  "Was es misst: nur die ENTFERNUNG (bis etwa 6 m, in Zonen zu je 0,75 m) – nicht links oder rechts. Es sieht durch dünne Wände, Türen und Kunststoff.",
+  "Anschluss: Radar → USB-Adapter (CP2102): 5V an VCC, GND an GND, TX vom Radar an RX vom Adapter, RX vom Radar an TX vom Adapter (über Kreuz). Adapter in den USB-Anschluss des Wandbildschirm-Rechners.",
+  "Gehäuse: Kunststoff ohne Metall (kein Metall-/Carbon-Filament) – Metall schirmt das Radar ab. Die flache Seite mit der Antenne zeigt in den Raum.",
+  "Einmalig am Rechner (macht der Admin): Freigabe-Regel betrieb/udev/91-familie-radar.rules (Radar heißt dann /dev/radar) und der Dienst familie-radar.service. Danach steht beim Bewegungsmelder „📡 Radar“ zur Auswahl.",
+  "Ausrichten: Im Live-Bild unten siehst du, wie weit du weg bist. Langsam nach hinten gehen – der Punkt muss mitwandern. Zeigt es dauernd jemanden, obwohl keiner da ist (Vorhang, Ventilator, Nachbarzimmer), Radar etwas drehen oder die Reichweite kleiner stellen.",
+  "Als Bewegungsmelder benutzen (freiwillig): Wandbildschirm → 👀 Bewegungsmelder → „Bewegungsmelder benutzen“ anhaken, Melder „📡 Radar“ wählen, Reichweite (z. B. 3 m) und Minuten einstellen, speichern. Solange der Haken fehlt, zeigt das Radar nur das Live-Bild und steuert nichts.",
+  "Fällt das Radar aus oder wird abgezogen, macht der Bildschirm einfach gar nichts (geht nicht aus) – und der Dienst versucht es alle 10 Sekunden neu."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+{% set bw = bewegung_einst() %}{% set re = radar_einst() %}
+{# 30.11.2026 (Papa: „damit das nicht dauerhaft rechnen muss“): Schalter – aus = Radar wird gar nicht gelesen #}
+<div class="karte">
+  <h2>📡 Radar {{ "an" if re.laeuft else "aus" }}</h2>
+  <p>{% if re.als_melder %}Das Radar ist als <b>Bewegungsmelder</b> gewählt und läuft deshalb immer (sonst könnte es den
+     Bildschirm nicht wecken). Abschalten: Wandbildschirm → 👀 Bewegungsmelder → anderen Melder wählen.
+     {% elif re.an %}Das Radar misst gerade. Brauchst du das Live-Bild nicht mehr, schalte es aus – dann rechnet es nicht.
+     {% else %}Das Radar ist <b>aus</b> und rechnet nicht. Zum Ausrichten einschalten – danach wieder aus.{% endif %}</p>
+  {% if not re.als_melder %}<form method="post" action="/system/radar">
+    {% if re.an %}<button type="submit" name="schalter" value="aus" style="width:auto;">⏸ Radar ausschalten</button>
+    {% else %}<button type="submit" name="schalter" value="an" style="width:auto;">▶️ Radar einschalten</button>{% endif %}
+  </form>{% endif %}
+</div>
+<div class="karte">
+  <h2>📡 Reichweite</h2>
+  <p>Bis zu dieser Entfernung zählt jemand als „da“. Weiter weg (Flur, Nebenzimmer) zählt nicht. Die gestrichelte Linie im
+     Live-Bild zeigt die Grenze. {% if bw.an and bw.sensor == "radar" %}<b>Das Radar steuert gerade den Wandbildschirm.</b>{% else %}Das Radar
+     steuert gerade <b>nichts</b> – es zeigt nur das Live-Bild. Als Bewegungsmelder einschalten: Wandbildschirm → 👀 Bewegungsmelder.{% endif %}</p>
+  <form method="post" action="/system/radar" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <select name="radar_cm" style="width:auto;">{% for cm in RADAR_ABSTAENDE %}<option value="{{ cm }}" {% if cm == bw.radar_cm %}selected{% endif %}>{{ "%.1f"|format(cm / 100)|replace(".", ",") }} m Entfernung</option>{% endfor %}</select>
+    <button type="submit" style="width:auto;">💾 Speichern</button>
+  </form>
+</div>
+{% if re.laeuft %}{% include "neu_radar_live.html" %}{% endif %}
+{% endblock %}

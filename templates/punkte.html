@@ -1,0 +1,104 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_punkte", titel="Punkte & Belohnungen", punkte=["Oben siehst du die Punktestände.", "Unter „🎁 Belohnungen“ stehen Dinge, die man mit Punkten einlösen kann.", "Eltern können Punkte buchen und Anfragen bestätigen oder ablehnen."] %}{% include "neu_hilfe.html" %}{% endwith %}
+<style>
+  .kind-karte { display:flex; align-items:center; gap:14px; padding:12px; margin:8px 0; border-radius:12px; background:#f7f9ff; border-left:8px solid #999; }
+  .kind-karte .zahl { margin-left:auto; font-size:2rem; font-weight:bold; }
+  .zeile { padding:8px 0; border-bottom:1px solid #eee; display:flex; align-items:center; gap:10px; }
+  .zeile .text { flex:1; }
+  .mini { width:auto; padding:6px 12px; margin:0; }
+  .rot { background:#e55; }
+  .grau { background:#999; }
+  .gruen { background:#3cb371; }
+</style>
+
+<div class="karte">
+  <h2>⭐ {% if current_user.ist_eltern %}Punkte der Kinder{% else %}Mein Punktestand{% endif %}</h2>
+  {% for k in kinder %}
+    <div class="kind-karte" style="border-color:{{ k.farbe }}">
+      <span style="font-size:2rem">{{ k.emoji }}</span>
+      <strong>{{ k.name }}</strong>
+      <span class="zahl">⭐ {{ k.punkte }}</span>
+    </div>
+  {% endfor %}
+  {% if not kinder %}<p>Noch keine Kinder angelegt.</p>{% endif %}
+  {% if current_user.ist_eltern %}<p style="margin-bottom:0;"><a href="/punkte-zuruecksetzen">🔄 Punkte zurücksetzen</a> – für alle oder eine Person auf 0, mit Rückgängig.</p>{% endif %}
+</div>
+
+{% if offen %}
+<div class="karte">
+  <h2>🔔 Offene Anfragen</h2>
+  {% for e in offen %}
+    <div class="zeile">
+      <div class="text">{{ e.pemoji }} <strong>{{ e.pname }}</strong> möchte einlösen:<br>
+        <strong>{{ e.titel }}</strong> <small>({{ e.kosten }} ⭐)</small></div>
+      {% if current_user.ist_eltern %}
+        <form method="post" action="/punkte/einloesung/{{ e.id }}/bestaetigen"><button class="mini gruen">✔ Bestätigen</button></form>
+        <form method="post" action="/punkte/einloesung/{{ e.id }}/ablehnen"><button class="mini grau">✖ Ablehnen</button></form>
+      {% else %}
+        <small>⏳ wartet auf Mama/Papa</small>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="karte">
+  <h2>🎁 Belohnungen</h2>
+  {% if not belohnungen %}<p>Noch keine Belohnungen angelegt.</p>{% endif %}
+  {% for b in belohnungen %}
+    <div class="zeile">
+      <div class="text"><strong>{{ b.titel }}</strong> <small>· {{ b.kosten }} ⭐</small></div>
+      {% if not current_user.ist_eltern %}
+        {% if kontostand >= b.kosten %}
+          <form method="post" action="/punkte/einloesen/{{ b.id }}"><button class="mini gruen">Einlösen</button></form>
+        {% else %}
+          <small>noch {{ b.kosten - kontostand }} ⭐ fehlen</small>
+        {% endif %}
+      {% else %}
+        <form method="post" action="/punkte/belohnung/{{ b.id }}/loeschen" onsubmit="return confirm('Belohnung entfernen?');"><button class="mini rot" title="Belohnung entfernen" aria-label="Belohnung entfernen">🗑</button></form>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>
+
+{% if current_user.ist_eltern %}
+<div class="karte">
+  <h2>➕ Neue Belohnung</h2>
+  <form method="post" action="/punkte/belohnung/neu">
+    <input name="titel" placeholder="z. B. 30 Minuten Medienzeit" required>
+    <input name="kosten" type="number" min="1" placeholder="Preis in Punkten" required>
+    <button type="submit">Belohnung speichern</button>
+  </form>
+</div>
+
+<div class="karte">
+  <h2>✏️ Punkte buchen</h2>
+  <small>Bonus oder Abzug, z. B. für nicht erledigte Aufgaben.</small>
+  <form method="post" action="/punkte/buchen" onsubmit="return this.art.value != 'abzug' || confirm('Punkte wirklich abziehen?');">
+    <select name="person_id">
+      {% for k in kinder %}<option value="{{ k.id }}">{{ k.emoji }} {{ k.name }}</option>{% endfor %}
+    </select>
+    <select name="art">
+      <option value="abzug">➖ Punkte abziehen</option>
+      <option value="bonus">➕ Bonus geben</option>
+    </select>
+    <input name="punkte" type="number" min="1" placeholder="Anzahl Punkte" required>
+    <input name="grund" placeholder="Grund (z. B. Zimmer nicht aufgeräumt)">
+    <button type="submit">Buchen</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="karte">
+  <h2>📜 Verlauf</h2>
+  {% if not verlauf %}<p>Noch keine Buchungen.</p>{% endif %}
+  {% for v in verlauf %}
+    <div class="zeile">
+      <div class="text"><strong>{{ v.pname }}</strong>: {{ v.grund }}<br>
+        <small>{{ v.zeit[8:10] }}.{{ v.zeit[5:7] }}. {{ v.zeit[11:16] }} Uhr{% if v.von %} · {{ v.von }}{% endif %}{% if v.gewuenscht is not none and v.gewuenscht != v.punkte %} · <span style="color:#d9534f">nur {{ v.punkte|abs }} von {{ v.gewuenscht|abs }} abgezogen, mehr war nicht da</span>{% endif %}</small></div>
+      <strong style="color:{{ '#3cb371' if v.punkte > 0 else '#d9534f' }}">{{ "%+d"|format(v.punkte) }}</strong>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

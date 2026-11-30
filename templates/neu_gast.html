@@ -1,0 +1,109 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# test003 / Funktion 6: Gäste-Modus – Oma, Opa, Babysitter sehen nur Freigegebenes und schreiben den Eltern #}
+<script src="/static/neu.js"></script>
+<style>
+  .gs-kacheln { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
+  .gs-kachel { width: 150px; padding: 16px 8px; border-radius: 16px; background: #fff3e0; border: 3px solid #ffcc80; text-align: center;
+               cursor: pointer; font-weight: bold; font-size: 1.1rem; color: #4e342e; }
+  .gs-kachel span { display: block; font-size: 3rem; }
+  .gs-hinweis { background: #fffbe6; border-left: 6px solid #f0ad4e; border-radius: 10px; padding: 10px 14px; margin: 8px 0; white-space: pre-wrap; }
+  .gs-tag { margin-top: 12px; font-weight: bold; color: #555; }
+  .gs-termin { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid #eee; }
+  .gs-termin b { min-width: 90px; }
+</style>
+
+<div id="gsWahl">
+  <div class="karte" style="text-align:center;">
+    <h2>👴 Wer ist zu Besuch?</h2>
+    <div class="gs-kacheln" id="gsKacheln"><small style="color:#999;">lädt …</small></div>
+    <form id="gsPin" style="display:none; max-width:280px; margin:16px auto 0;">
+      <input name="pin" type="password" inputmode="numeric" maxlength="8" placeholder="Gäste-PIN" autocomplete="off">
+      <button type="submit">Öffnen</button>
+    </form>
+    <p><a href="/login">← zurück zur Anmeldung</a></p>
+  </div>
+</div>
+
+<div id="gsAnsicht" style="display:none;">
+  <div class="karte" style="display:flex; align-items:center; gap:12px;">
+    <h2 id="gsHallo" style="margin:0; flex:1;"></h2>
+    <button type="button" id="gsFertig" style="width:auto; background:#28a745;">✔ Fertig</button>
+  </div>
+  <div class="karte"><h3 style="margin-top:0;">📌 Das ist wichtig</h3><div id="gsHinweise"></div></div>
+  <div class="karte"><h3 style="margin-top:0;">📅 Die nächsten 7 Tage</h3><div id="gsTermine"></div></div>
+  <div class="karte">
+    <h3 style="margin-top:0;">✉️ Nachricht an die Eltern</h3>
+    <form id="gsNotiz">
+      <textarea name="text" rows="3" maxlength="1000" required placeholder="z. B. Alle schlafen, Lena hatte etwas Bauchweh." style="width:100%; box-sizing:border-box; border-radius:8px; border:1px solid #ccd; padding:8px; font-size:1rem;"></textarea>
+      <button type="submit">✉️ Senden</button>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  let gewaehlt = null;
+  const TAGE = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+
+  async function anmelden(pin) {
+    try {
+      await fos("POST", "/gast/anmelden", { gast_id: gewaehlt.id, pin: pin || "" });
+      zeigen();
+    } catch (e) { /* Meldung kommt (PIN falsch …) */ }
+  }
+
+  async function zeigen(leise) {
+    const a = await fos("GET", "/gast/ansicht", undefined, leise);
+    document.getElementById("gsWahl").style.display = "none";
+    document.getElementById("gsAnsicht").style.display = "";
+    document.getElementById("gsHallo").textContent = `${a.gast.emoji} Hallo ${a.gast.name}!`;
+    document.getElementById("gsHinweise").innerHTML = a.hinweise.length
+      ? a.hinweise.map(h => `<div class="gs-hinweis"><b>${esc(h.emoji)} ${esc(h.titel)}</b><br>${esc(h.text)}</div>`).join("")
+      : '<small style="color:#999;">Keine Hinweise.</small>';
+    const namen = Object.fromEntries(a.personen.map(p => [p.id, p.emoji + " " + p.name]));
+    let html = "", tag = "";
+    a.termine.forEach(t => {
+      const d = t.start.slice(0, 10);
+      if (d !== tag) {
+        tag = d;
+        const dt = new Date(d + "T12:00");
+        html += `<div class="gs-tag">${TAGE[dt.getDay()]}, ${d.slice(8, 10)}.${d.slice(5, 7)}.</div>`;
+      }
+      html += `<div class="gs-termin"><b>${t.ganztaegig ? "ganztags" : t.start.slice(11, 16) + " Uhr"}</b><span>${esc(t.titel)}
+        <small style="color:#777;">${t.personen ? esc(t.personen.map(i => namen[i] || "").join(", ")) : "👨‍👩‍👧 Familie"}</small></span></div>`;
+    });
+    document.getElementById("gsTermine").innerHTML = html || '<small style="color:#999;">Keine Termine.</small>';
+  }
+
+  document.getElementById("gsPin").onsubmit = (e) => { e.preventDefault(); anmelden(e.target.pin.value); e.target.pin.value = ""; };
+  document.getElementById("gsNotiz").onsubmit = async (e) => {
+    e.preventDefault();
+    try { await fos("POST", "/gast/notiz", { text: e.target.text.value }); e.target.text.value = ""; hinweis("Danke! Die Eltern bekommen die Nachricht."); }
+    catch (err) { /* Meldung kommt */ }
+  };
+  document.getElementById("gsFertig").onclick = async () => {
+    await fos("POST", "/gast/abmelden", { grund: "Fertig" }).catch(() => {});
+    location.href = "/";
+  };
+
+  (async function () {
+    try { await zeigen(true); return; } catch (e) { /* noch nicht angemeldet – Kacheln zeigen */ }
+    const liste = await fos("GET", "/gaeste");
+    const box = document.getElementById("gsKacheln");
+    box.innerHTML = liste.length ? "" : '<small style="color:#999;">Es sind keine Gäste eingerichtet.</small>';
+    liste.forEach(gst => {
+      const k = document.createElement("div");
+      k.className = "gs-kachel";
+      k.innerHTML = `<span>${esc(gst.emoji)}</span>${esc(gst.name)}`;
+      k.onclick = () => {
+        gewaehlt = gst;
+        if (gst.hat_pin) { const f = document.getElementById("gsPin"); f.style.display = ""; f.pin.focus(); }
+        else anmelden("");
+      };
+      box.appendChild(k);
+    });
+  })();
+})();
+</script>
+{% endblock %}

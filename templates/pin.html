@@ -1,0 +1,22 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 21.11.2026: PIN-Abfrage gibt es nur noch vor Neustart/Herunterfahren (Seite /system) – große Zahlentastatur #}
+<div class="karte" style="text-align:center; max-width:420px; margin:0 auto;">
+  <div style="font-size:3rem">🔒</div>
+  {% if gesperrt %}
+    <h2>Gesperrt</h2>
+    {% set rm = rest_minuten or 5 %}{# 29.11.2026: echte Restzeit aus app.anmelde_stand #}
+    <p>Zu viele falsche Eingaben. Bitte in {{ rm }} Minute{{ "n" if rm != 1 else "" }} noch einmal versuchen.</p>
+  {% else %}
+    <h2>{{ "PIN festlegen" if neu else "Neustart & Ausschalten" }}</h2>
+    <small>{% if neu %}Wähle eine PIN aus {{ PIN_MIN }} bis {{ PIN_MAX }} Ziffern – damit meldest du dich künftig an.{% else %}Zur Sicherheit bitte noch einmal deine PIN.{% endif %}</small>
+    <form method="post">
+      <input type="hidden" name="weiter" value="{{ weiter }}">
+      {% if neu %}{% with felder="pin,pin2", titel="Neue PIN|Zur Kontrolle noch einmal" %}{% include "ziffern_tasten.html" %}{% endwith %}
+      {% else %}{% with felder="pin", titel="PIN eingeben", max=8, laenge=pin_laenge(current_user.id) %}{% include "ziffern_tasten.html" %}{% endwith %}{% endif %}
+      <button type="submit" hidden>OK</button>
+    </form>
+  {% endif %}
+  <p><a href="/">Zurück zur Wochenübersicht</a></p>
+</div>
+{% endblock %}

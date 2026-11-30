@@ -1,0 +1,71 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_einkauf", titel="So geht die Einkaufsliste", punkte=["🍽 Gerichte: „diese Woche“ oder „nächste Woche“ wählen, Gerichte anhaken (vorab sind alle angehakt) und „In die Einkaufsliste übernehmen“ tippen – die Zutaten kommen auf die Liste. Was schon drauf ist, kommt nicht doppelt.", "Tage ohne Rezept (nur Text, z. B. Bestellen) stehen mit „keine Zutaten“ da.", "Unter 🛒 Einkaufsliste eintippen und mit ➕ hinzufügen.", "Gekauftes abhaken.", "„📲 Aufs Handy schicken“ schickt die Liste aufs Handy; „🗑 Ganze Liste leeren“ löscht alles.", "Ob Kinder Gerichte übernehmen und die Liste schicken dürfen, stellen Eltern unter ⚙️ → 🧭 Wer darf was? ein."] %}{% include "neu_hilfe.html" %}{% endwith %}
+{% include "einkauf_gerichte.html" %}
+{# Schritt 191: Einkaufsliste - sammeln, zusammenfassen, ergänzen, abhaken und erst auf Wunsch aufs Handy schicken #}
+<style>
+  .ek-neu { display: flex; gap: 8px; }
+  .ek-neu input { flex: 1; margin: 0; }
+  .ek-neu button { width: auto; margin: 0; }
+  .ek-zeile { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-top: 1px solid #eee; }
+  .ek-zeile form { margin: 0; }
+  .ek-haken { width: 40px !important; height: 40px !important; min-width: 40px; min-height: 40px !important; margin: 0; padding: 0; border-radius: 50%; border: 2px solid #4f8cff; background: #fff;
+              color: #fff; font-size: 1.1rem; line-height: 1; flex: 0 0 40px; }   /* Audit 26.11.: runder Kreis, 40 px (wurde zum Rechteck gezogen) */
+  .ek-zeile.erledigt .ek-haken { background: #43a047; border-color: #43a047; }
+  .ek-text { flex: 1; min-width: 0; }
+  .ek-text b { font-weight: 600; }
+  .ek-text small { display: block; color: #999; font-size: .75rem; }
+  .ek-zeile.erledigt .ek-text { text-decoration: line-through; opacity: .5; }
+  .ek-weg { width: auto; margin: 0; padding: 4px 9px; background: transparent; color: #c62828; font-size: 1.1rem; box-shadow: none; }
+  .ek-leiste { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .ek-leiste select, .ek-leiste button { width: auto; margin: 0; }
+</style>
+
+<div class="karte">
+  <h2>🛒 Einkaufsliste</h2>
+  <form method="post" class="ek-neu">
+    <input type="hidden" name="aktion" value="neu">
+    <input name="text" placeholder="Was fehlt? z. B. Milch, 2 Brot, Klopapier" maxlength="300" autocomplete="off" required>
+    <button type="submit" title="Auf die Liste setzen" aria-label="Auf die Liste setzen">➕</button>
+  </form>
+  <p><small>Mehreres auf einmal mit Komma trennen. Gleiche Dinge werden zusammengefasst (z. B. 200 g Mehl + 400 g Mehl = 600 g Mehl).
+    Zutaten kommen über 🍽 Essen → Rezept oder den Essensplan dazu.</small></p>
+
+  {% set ek_offen_l = offen %}{% set ek_erledigt_l = erledigt %}{% include "einkauf_liste.html" %}{# 24.11.2026: gemeinsam mit dem Handy #}
+</div>
+
+{% if darf_senden %}{# 29.11.2026: Eltern immer, Kinder per Schalter einkauf_kinder_duerfen #}
+<div class="karte">
+  <h3>📲 Aufs Handy schicken</h3>
+  <p><small>Schickt alle offenen Dinge als Nachricht – an alle Angehakten (jede Person auf ihr eigenes Handy).</small></p>
+  <style>
+    .ek-an { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+    .ek-an label { display: inline-flex !important; align-items: center; gap: 5px; border: 2px solid #ddd; border-radius: 18px; padding: 5px 12px; margin: 0 !important; cursor: pointer; }
+    .ek-an label:has(input:checked) { border-color: #4f8cff; background: #eef3ff; font-weight: bold; }
+    .ek-an input { width: auto; margin: 0 !important; }
+  </style>
+  <form method="post" id="ekSenden">  {# test003: Personen einzeln anwählbar #}
+    <input type="hidden" name="aktion" value="senden">
+    <div class="ek-an">
+      {% for k in kanaele %}<label><input type="checkbox" name="an" value="{{ k.id }}"{% if k.id == current_user.id %} checked{% endif %}> {{ k.emoji }} {{ k.name }}</label>{% endfor %}
+      <label><input type="checkbox" name="an" value="familie" id="ekFamilie"> 👨‍👩‍👧‍👦 ganze Familie (gemeinsamer Kanal)</label>
+    </div>
+    <button type="submit">📲 Schicken</button>
+  </form>
+  <script>
+    (function () {
+      var f = document.getElementById("ekFamilie");
+      f.addEventListener("change", function () {   // „ganze Familie“ schließt die Einzelnen aus
+        document.querySelectorAll('#ekSenden input[name=an]:not(#ekFamilie)').forEach(function (c) { c.disabled = f.checked; });
+      });
+    })();
+  </script>
+  {% if eltern %}
+  <form method="post" style="margin-top:12px;" onsubmit="return confirm('Wirklich die ganze Liste leeren?');">
+    <input type="hidden" name="aktion" value="leeren">
+    <button type="submit" style="width:auto; background:#d9534f;">🗑 Ganze Liste leeren</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

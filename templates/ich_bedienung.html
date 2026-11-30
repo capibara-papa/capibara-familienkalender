@@ -1,0 +1,88 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_ich_bedienung", titel="Deine Bedienung", punkte=["Hier stellst du nur für dich ein, wie der Kalender sich verhält.", "Zum Beispiel: wann du automatisch abgemeldet wirst und ob es beim Abhaken eine kleine Feier gibt.", "Mit „💾 Speichern“ übernehmen."] %}{% include "neu_hilfe.html" %}{% endwith %}
+{# 20.11.2026 (Wunsch „alles aufräumen“): persönliche Einstellungen zur BEDIENUNG – vorher unter „Gestaltung“ verstreut.
+   Die Formulare speichern weiter über /meine-ansicht (dieselbe Verarbeitung), springen danach aber hierher zurück. #}
+<div class="karte">{# 21.11.2026: Anmeldung nur mit PIN #}
+  <h3>🔢 Meine PIN</h3>
+  <p><small>Mit der PIN ({{ PIN_MIN }}–{{ PIN_MAX }} Ziffern) meldest du dich an – auf der großen Zahlentastatur.</small></p>
+  <a href="/ich/pin" style="display:inline-block; padding:10px 16px; min-height:44px; box-sizing:border-box; border-radius:10px; background:var(--farbe-haupt); color:#fff; font-weight:bold; text-decoration:none;">{{ "🔢 PIN ändern" if hat_pin(current_user.id) else "🔢 PIN festlegen" }}</a>
+</div>
+<div class="karte kopf-karte">
+  <h2>🕹 Bedienung <span style="display:inline-block; font-size:.8rem; padding:3px 10px; border-radius:12px; background:#fff3e0; color:#8a4b00; vertical-align:middle;">👤 nur für {{ current_user.name }}</span></h2>
+  <p><small>Wie lange du angemeldet bleibst, wann der Kalender von selbst zur Startseite zurückgeht und wie gefeiert wird,
+    wenn du etwas abhakst. Das Aussehen stellst du unter <a href="/meine-ansicht">🎨 Gestaltung</a> ein.</small></p>
+</div>
+<div class="karte">
+  <h3>⏱ Zeit bis zur Abmeldung</h3>
+  <p><small>So lange bleibst du ohne Bedienung angemeldet. Am Zahlrad drehen: wischen, Mausrad oder eine Zahl antippen.</small></p>
+  <form method="post" action="/meine-ansicht" style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;"><input type="hidden" name="zurueck" value="/ich/bedienung">
+    <input type="hidden" name="aktion" value="timeout">
+    <input type="hidden" name="wert" id="zrWert" value="{{ abmelde_zeit() }}">
+    <div class="zahlrad">
+      <div class="zr-band"></div>
+      <div class="zr-liste" id="zrListe">{% for s in range(30, 125, 5) %}<div class="zr-zahl" data-w="{{ s }}">{{ s }}</div>{% endfor %}</div>
+    </div>
+    <span>Sekunden</span>
+    <button type="submit" style="width:auto; margin:0;">💾 Speichern</button>
+  </form>
+  <style>
+    .zahlrad { position: relative; width: 90px; height: 150px; border-radius: 14px; background: var(--flaeche); border: 1px solid #ccd; overflow: hidden; }
+    .zr-liste { height: 100%; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; padding: 55px 0; box-sizing: border-box; }
+    .zr-liste::-webkit-scrollbar { display: none; }
+    .zr-zahl { height: 40px; line-height: 40px; text-align: center; font-size: 1.3rem; color: #aaa; scroll-snap-align: center; cursor: pointer;
+               transition: color .2s, font-size .2s; }
+    .zr-zahl.aktiv { color: #222; font-weight: bold; font-size: 1.8rem; }
+    .zr-band { position: absolute; left: 6px; right: 6px; top: 55px; height: 40px; border-top: 2px solid var(--farbe-haupt);
+               border-bottom: 2px solid var(--farbe-haupt); pointer-events: none; }
+  </style>
+  <script>
+    (function () {  // Zahlrad: die Zahl im blauen Band ist gewählt
+      var liste = document.getElementById("zrListe"), wert = document.getElementById("zrWert");
+      var zahlen = liste.querySelectorAll(".zr-zahl");
+      function markieren() {
+        var i = Math.max(0, Math.min(zahlen.length - 1, Math.round(liste.scrollTop / 40)));
+        zahlen.forEach(function (z, j) { z.classList.toggle("aktiv", j === i); });
+        wert.value = zahlen[i].dataset.w;
+      }
+      var start = Array.prototype.findIndex.call(zahlen, function (z) { return z.dataset.w === wert.value; });
+      liste.scrollTop = Math.max(0, start) * 40;  // gespeicherten Wert einstellen
+      markieren();
+      liste.addEventListener("scroll", markieren, { passive: true });
+      zahlen.forEach(function (z, j) { z.addEventListener("click", function () { liste.scrollTo({ top: j * 40, behavior: "smooth" }); }); });
+    })();
+  </script>
+</div>
+
+{# Schritt 97: nur noch persönlich - bewegte Emojis für mich an/aus #}
+
+<div class="karte">
+  <h3>🏠 Zurück zur Startseite</h3>
+  {# Schritt 159: Rückkehr zur Startseite #}
+  <p><small>Ohne Bedienung springt der Kalender nach dieser Zeit wieder auf die Wochenansicht.</small></p>
+  <form method="post" action="/meine-ansicht" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;"><input type="hidden" name="zurueck" value="/ich/bedienung">
+    <input type="hidden" name="aktion" value="zurueck_start">
+    {% for wert, text in [(30, "30 s"), (60, "1 Min."), (120, "2 Min."), (300, "5 Min."), (0, "aus")] %}
+    <button type="submit" name="wert" value="{{ wert }}" style="width:auto; margin:0; padding:10px 14px; {% if zurueck_start() != wert %}background:var(--farbe-rand); color:#333;{% endif %}">{{ text }}</button>
+    {% endfor %}
+  </form>
+</div>
+
+<div class="karte">
+  <h3>🎉 Feier beim Abhaken</h3>
+  {# Schritt 161: Feier beim Abhaken #}
+  <p><small>Was passiert, wenn du eine Aufgabe als erledigt abhakst.</small></p>
+  <form method="post" action="/meine-ansicht" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;"><input type="hidden" name="zurueck" value="/ich/bedienung">
+    <input type="hidden" name="aktion" value="feier">
+    {% for wert, text in feier_stufen.items() %}
+    <button type="submit" name="wert" value="{{ wert }}" style="width:auto; margin:0; padding:10px 14px; {% if feier().stufe != wert %}background:var(--farbe-rand); color:#333;{% endif %}">{{ text }}</button>
+    {% endfor %}
+  </form>
+  <form method="post" action="/meine-ansicht" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;"><input type="hidden" name="zurueck" value="/ich/bedienung">
+    <input type="hidden" name="aktion" value="feier_art">
+    {% for wert, text in feier_arten.items() %}
+    <button type="submit" name="wert" value="{{ wert }}" style="width:auto; margin:0; padding:10px 14px; {% if feier().art != wert %}background:var(--farbe-rand); color:#333;{% endif %}">{{ text }}</button>
+    {% endfor %}
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,288 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+<script src="/static/neu.js"></script>
+{# Schritt 192: Kalender einbinden – test003 (Wunsch 15.11.): die 10 bekanntesten Anbieter untereinander,
+   Antippen klappt die Anleitung direkt darunter auf; Link ODER Datei (WEB.DE/GMX bieten nur einen Export als Datei). #}
+<style>
+  .ka-liste { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; }
+  .ka-zeile { border-radius: 12px; background: #f6f8fc; border: 2px solid transparent; overflow: hidden; transition: border-color .15s, background .15s; }
+  .ka-zeile.an { border-color: var(--farbe-haupt); background: var(--farbe-haupt-hell); }
+  .ka-anbieter { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 10px 12px; background: none;
+                 color: #222; border: none; font-weight: bold; text-align: left; box-shadow: none; cursor: pointer; }
+  .ka-anbieter:hover { background: rgba(79,140,255,.08); }
+  .ka-anbieter small { font-weight: normal; color: #667; margin-left: auto; text-align: right; }
+  .ka-anbieter::after { content: "›"; font-size: 1.4rem; color: #99a; transition: transform .2s; }
+  .ka-zeile.an .ka-anbieter::after { transform: rotate(90deg); }
+  .ka-logo { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+             font-size: 1rem; font-weight: bold; color: #fff; }
+  .ka-hilfe { display: none; background: #fffbe6; padding: 10px 16px 12px 60px; border-top: 1px solid #f0e6b0; }
+  .ka-zeile.an .ka-hilfe { display: block; animation: kaRein .3s ease-out; }
+  @keyframes kaRein { from { opacity: 0; transform: translateY(-6px); } }
+  .ka-hilfe ol { margin: 6px 0 4px; padding-left: 22px; }
+  .ka-hilfe li { margin: 4px 0; }
+  .ka-hilfe .ka-weiter { display: inline-block; margin-top: 6px; color: var(--farbe-haupt); font-weight: bold; cursor: pointer; }
+  .ka-trenner { margin: 12px 0 2px; color: #889; font-size: .85rem; font-weight: bold; }
+  .ka-warn { color: #b26a00; font-size: .85rem; display: none; }
+  .ka-wahl { display: flex; gap: 8px; margin: 10px 0 4px; }
+  .ka-wahl label { flex: 1; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; background: #f6f8fc;
+                   cursor: pointer; font-weight: bold; border: 2px solid transparent; margin: 0; }
+  .ka-wahl label:has(input:checked) { border-color: var(--farbe-haupt); background: var(--farbe-haupt-hell); }
+  .ka-wahl input { width: auto; margin: 0; }
+  @media (max-width: 600px) { .ka-anbieter small { display: none; } .ka-hilfe { padding-left: 16px; } }
+  .ka-fahrt { margin-top: 8px; background: #f6f8fc; border-radius: 10px; padding: 6px 10px; }
+  .ka-fahrt summary { cursor: pointer; font-weight: bold; color: var(--farbe-haupt); }
+  .ka-fz-zeile { display: grid; grid-template-columns: 1fr 80px auto auto; gap: 8px; align-items: center; margin: 6px 0; }
+  .ka-fz-zeile input { margin: 0; }
+  .ka-fz-zeile small { color: #777; white-space: nowrap; }
+  @media (max-width: 600px) { .ka-fz-zeile { grid-template-columns: 1fr 70px auto; } .ka-fz-zeile small { display: none; } }
+
+  .datei-abo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; padding: 6px 10px; border-radius: 10px; font-size: .88rem; }
+  .datei-abo form { margin: 0 0 0 auto; }
+  .datei-gruen { background: #e8f7ee; color: #1b5e20; }
+  .datei-gelb { background: #fff3cd; color: #7a5600; font-weight: bold; }
+  .datei-rot { background: #fde8e8; color: #a61b1b; font-weight: bold; }
+  .datei-knopf { display: inline-block; cursor: pointer; background: var(--farbe-haupt); color: #fff; border-radius: 8px; padding: 5px 12px; font-weight: bold; margin: 0; }
+</style>
+
+{% with hid="h_kalender", titel="Kalender einbinden", punkte=[
+  "Tippe auf euren Anbieter – direkt darunter steht, wo du den Link findest.",
+  "Am besten ist ein Link (https:// oder webcal://): Dann holt sich der Kalender neue Termine von selbst.",
+  "WEB.DE und GMX bieten keinen Link, nur einen Export als Datei (.ics). Die Datei kannst du hochladen – sie wird aber nicht von selbst aktuell.",
+  "Nur lesend: Hier wird nie etwas im Original-Kalender geändert.",
+  "„🕑 Neu holen“ bei jedem Kalender: wie oft nachgeschaut wird – alle 30 Minuten, stündlich, einmal am Tag oder montags einmal. Selten reicht für Kalender, die sich kaum ändern. Mit „🔄 Jetzt aktualisieren“ geht es jederzeit sofort.",
+  "Müll-Abfuhr hat eine eigene Seite: 🗑️ Müll-Abfuhr & Tonnen. Der Müll-Kalender wird montags einmal neu eingelesen."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h2>📅 Kalender einbinden</h2>
+  <p><small>Wähle aus, woher der Kalender kommt – dann zeige ich dir, wo du den Link findest.</small></p>
+  <div class="ka-liste" id="kaListe">
+  {% set ANBIETER = [
+    ("google", "Google Kalender", "#4285f4", "G", "Link", "link", [
+       "Am Computer (oder im Handy-Browser mit „Desktop-Version“) <b>calendar.google.com</b> öffnen.",
+       "Oben rechts <b>⚙️ → Einstellungen</b>.",
+       "Links unter „Einstellungen für meine Kalender“ den gewünschten Kalender anklicken.",
+       "Nach unten zu <b>„Kalender integrieren“</b> scrollen.",
+       "<b>„Privatadresse im iCal-Format“</b> kopieren (endet auf <code>.ics</code>) und unten einfügen."],
+       "In der Google-Kalender-App gibt es diese Einstellung nicht – nur im Browser."),
+    ("icloud", "Apple iCloud (iPhone/Mac)", "#5ac8fa", "", "Link", "link", [
+       "Auf dem iPhone die <b>Kalender-App</b> öffnen → unten <b>„Kalender“</b>.",
+       "Beim gewünschten Kalender auf das <b>ⓘ</b> tippen.",
+       "Ganz unten <b>„Öffentlicher Kalender“</b> einschalten.",
+       "<b>„Link teilen…“ → Kopieren</b> (beginnt mit <code>webcal://</code>) und unten einfügen."],
+       "Am Mac: Kalender-App → Rechtsklick auf den Kalender → Teilen → „Öffentlicher Kalender“."),
+    ("outlook", "Outlook / Microsoft 365 / Hotmail", "#0078d4", "O", "Link", "link", [
+       "<b>outlook.live.com</b> (privat) bzw. <b>outlook.office.com</b> (Arbeit) im Browser öffnen.",
+       "<b>⚙️ Einstellungen → Kalender → Freigegebene Kalender</b>.",
+       "Unter <b>„Kalender veröffentlichen“</b> den Kalender und „Kann alle Details anzeigen“ wählen → <b>Veröffentlichen</b>.",
+       "Den <b>ICS-Link</b> kopieren und unten einfügen."],
+       "Bei Firmenkonten kann das Veröffentlichen von der IT gesperrt sein."),
+    ("webde", "WEB.DE Kalender", "#ffd800", "W", "nur Datei", "datei", [
+       "Bei <b>web.de</b> im Browser anmelden und den <b>Kalender</b> öffnen.",
+       "<b>„Kalender-Einstellungen“</b> anklicken.",
+       "<b>„Exportieren“</b> wählen, den gewünschten Kalender auswählen und auf <b>„Exportieren“</b> klicken.",
+       "Die Datei speichern und unten bei <b>„📄 Datei“</b> hochladen."],
+       "WEB.DE bietet keinen Abo-Link. Die Datei ist ein Schnappschuss – neue Termine erst nach erneutem Hochladen."),
+    ("gmx", "GMX Kalender", "#1c449b", "GMX", "nur Datei", "datei", [
+       "Bei <b>gmx.net</b> im Browser anmelden und den <b>Kalender</b> öffnen.",
+       "<b>„Kalender-Einstellungen“</b> anklicken.",
+       "<b>„Exportieren“</b> wählen, den Kalender auswählen und <b>„Exportieren“</b> klicken.",
+       "Die Datei speichern und unten bei <b>„📄 Datei“</b> hochladen."],
+       "GMX gehört zur selben Firma wie WEB.DE – die Menüs sind fast gleich. Auch hier gibt es keinen Abo-Link, nur die Datei."),
+    ("webuntis", "WebUntis (Stundenplan)", "#f39200", "U", "Link", "link", [
+       "Im Browser <b>webuntis.com</b> öffnen, die Schule suchen und anmelden (nicht in der Untis-App).",
+       "Unten links auf den eigenen <b>Namen (Profil)</b> klicken → Reiter <b>„Freigaben“</b>.",
+       "Bei <b>„Zugriff über iCal“</b> auf <b>„Anzeigen“</b> bzw. „Link erzeugen“ klicken.",
+       "Den Link kopieren und unten einfügen – am besten dem Kind zuordnen."],
+       "Die Schule muss diese Funktion freigeschaltet haben. Fehlt „Freigaben“: im Stundenplan oben nach einem Kalender-/Teilen-Symbol suchen oder die Schule fragen."),
+    ("nextcloud", "Nextcloud", "#0082c9", "N", "Link", "link", [
+       "Nextcloud im Browser öffnen → App <b>„Kalender“</b>.",
+       "Links neben dem Kalender auf <b>⋯</b> (oder das Teilen-Symbol) klicken.",
+       "<b>„Link teilen“</b> einschalten bzw. auf ➕ klicken.",
+       "Beim Link auf <b>⋯ → „Abonnement-Link kopieren“</b> und unten einfügen."],
+       "Je nach Version heißt es auch „Öffentlicher Link“."),
+    ("yahoo", "Yahoo Kalender", "#6001d2", "Y!", "Link", "link", [
+       "<b>calendar.yahoo.com</b> im Browser öffnen.",
+       "Links neben dem Kalender auf <b>⋮ (Aktionen) → „Teilen“</b>.",
+       "Unter <b>„Link zum Importieren in andere Apps (ICS)“</b> „Alle Infos anzeigen“ wählen.",
+       "Den Link kopieren und unten einfügen."], ""),
+    ("proton", "Proton Calendar", "#6d4aff", "P", "Link", "link", [
+       "<b>calendar.proton.me</b> öffnen → <b>⚙️ Einstellungen → Kalender</b>.",
+       "Unter „Meine Kalender“ den Kalender öffnen → <b>„Teilen“ → „Per Link teilen“</b>.",
+       "<b>„Vollständige Ansicht“</b> wählen und <b>„Link erstellen“</b>.",
+       "Den Link kopieren und unten einfügen."], ""),
+    ("cozi", "Cozi Familienplaner", "#00a8e1", "C", "Link", "link", [
+       "<b>my.cozi.com</b> im Browser öffnen und anmelden.",
+       "<b>Einstellungen (Settings) → „Shared Cozi Calendars“</b>.",
+       "Den Kalender der Familie oder einer Person auswählen.",
+       "Die angezeigte <b>Kalender-Adresse (ICS)</b> kopieren und unten einfügen."],
+       "Cozi bietet für jedes Familienmitglied einen eigenen Link – am besten pro Person einbinden."),
+  ] %}
+  {% set WEITERE = [
+    ("teamsnap", "TeamSnap / Vereins-Apps", "#ff6d00", "T", "Link", "link", [
+       "In der App oder auf <b>go.teamsnap.com</b> das Team öffnen → <b>Spielplan (Schedule)</b>.",
+       "<b>„Sync Calendar“ / „Kalender abonnieren“</b> wählen.",
+       "Den Abo-Link kopieren und unten einfügen."],
+       "Bei fussball.de, Spond & Co. heißt es meist „Kalender abonnieren“ oder „iCal“."),
+    ("abo", "Abonnierter Kalender (Stadt, Verein, Liga)", "#43a047", "📡", "Link", "link", [
+       "Auf der Seite nach <b>„Kalender abonnieren“, „iCal“ oder „ICS“</b> suchen und den Link kopieren.",
+       "Am besten der „👨‍👩‍👦 Ganzen Familie“ zuordnen."],
+       "Schulferien und Feiertage kommen bereits automatisch über 🏖 Ferien."),
+    ("url", "Eigener Link oder Datei", "#607d8b", "🔗", "Link / Datei", "link", [
+       "Jeder Kalender mit <b>iCal-/ICS-Link</b> funktioniert (z. B. Schulhomepage, T-Online, mailbox.org).",
+       "Der Link beginnt mit <code>https://</code> oder <code>webcal://</code> und endet meist auf <code>.ics</code>.",
+       "Nur eine Datei (.ics) vorhanden? Unten <b>„📄 Datei“</b> wählen und hochladen."], ""),
+  ] %}
+  {% macro zeile(a) %}{% set k, n, farbe, zeichen, art, modus, schritte, hinweis = a %}
+    <div class="ka-zeile" data-k="{{ k }}" data-n="{{ n }}" data-modus="{{ modus }}">
+      <button type="button" class="ka-anbieter"><span class="ka-logo" style="background:{{ farbe }};{% if k == 'webde' %}color:#333;{% endif %}">{{ zeichen }}</span>
+        <span>{{ n }}</span><small>{{ art }}</small></button>
+      <div class="ka-hilfe"><ol>{% for s in schritte %}<li>{{ s|safe }}</li>{% endfor %}</ol>
+        {% if hinweis %}<small>{{ hinweis }}</small><br>{% endif %}
+        <span class="ka-weiter" role="button" tabindex="0">⬇ Weiter zum Einfügen</span></div>
+    </div>{% endmacro %}
+  {% for a in ANBIETER %}{{ zeile(a) }}{% endfor %}
+    <div class="ka-trenner">Weitere</div>
+  {% for a in WEITERE %}{{ zeile(a) }}{% endfor %}
+    <a class="ka-zeile" href="/muell" style="text-decoration:none;">
+      <span class="ka-anbieter"><span class="ka-logo" style="background:#5f6b73">🗑️</span><span>Müll-Abfuhr</span><small>eigene Seite mit Tonnen</small></span></a>
+  </div>
+</div>
+
+<div class="karte" id="kaEinfuegen">
+  <h2>➕ Einfügen</h2>
+  <div class="ka-wahl" id="kaWahl">
+    <label><input type="radio" name="ka_modus" value="link" checked> 🔗 Link</label>
+    <label><input type="radio" name="ka_modus" value="datei"> 📄 Datei (.ics)</label>
+  </div>
+  <form method="post" id="kaForm">
+    <input type="hidden" name="anbieter" id="kaAnbieter">
+    <label>Name</label>
+    <input name="name" id="kaName" placeholder="z. B. Lena Schule" required>
+    <div id="kaLinkFeld">
+      <label>Link</label>
+      <input name="url" id="kaUrl" placeholder="iCal-Link (https://... oder webcal://...)" required autocomplete="off">
+      <div class="ka-warn" id="kaWarn"></div>
+    </div>
+    <div id="kaDateiFeld" style="display:none;">
+      <label>Datei</label>
+      <input type="file" name="datei" id="kaDatei" accept=".ics,text/calendar">
+      <small style="color:#777;">Eine Datei wird nicht von selbst aktuell – bei neuen Terminen einfach noch einmal hochladen.</small>
+    </div>
+    <label>Welcher Person gehört der Kalender?</label>
+    <select name="person_id" id="kaPerson">
+      <option value="">👨‍👩‍👦 Ganze Familie</option>
+      {% for p in leute %}<option value="{{ p.id }}">{{ p.emoji }} {{ p.name }}</option>{% endfor %}
+    </select>
+    <button type="submit" id="kaKnopf">🔗 Verbinden und laden</button>
+  </form>
+</div>
+
+<div class="karte">
+  <h2>🔗 Verbundene Kalender</h2>
+  <small>Nur lesend: Änderungen hier verändern niemals den ursprünglichen Kalender.</small>
+  {% if not quellen %}<p>Noch kein Kalender verbunden.</p>{% endif %}
+  {% for q in quellen %}
+    <div style="border-bottom:1px solid #eee; padding:10px 0;">
+      <strong>{{ q.name }}</strong>
+      <small>· {% if q.pname %}{{ q.pemoji }} {{ q.pname }}{% else %}👨‍👩‍👦 Ganze Familie{% endif %} · {% if q.datei_token %}📄 Datei{% else %}🔗 Link{% endif %}</small><br>
+      <small>
+        {% if q.letzte_aktualisierung %}Zuletzt: {{ q.letzte_aktualisierung[8:10] }}.{{ q.letzte_aktualisierung[5:7] }}. {{ q.letzte_aktualisierung[11:16] }} Uhr · {{ q.anzahl }} Termine{% else %}Noch nicht geladen{% endif %}
+      </small>
+      {% if q.fehler %}<br><small style="color:var(--farbe-gefahr);">⚠ Fehler: {{ q.fehler }}</small>{% endif %}
+      {# 21.11.2026: Abruf-Takt je Kalender #}
+      <form method="post" action="/kalender/{{ q.id }}/takt" style="margin-top:6px; display:flex; gap:6px; align-items:center;">
+        <input type="hidden" name="zurueck" value="/kalender">
+        <label for="takt{{ q.id }}"><small>🕑 Neu holen:</small></label>
+        <select id="takt{{ q.id }}" name="takt" onchange="this.form.submit()" style="width:auto;">
+          {% set tk = abruf_takt(q.id) %}{% for k, v in abruf_takte.items() %}<option value="{{ k }}" {% if k == tk %}selected{% endif %}>{{ v }}</option>{% endfor %}
+        </select>
+      </form>
+      {% set di = datei_info(q) %}{% if di %}
+      <div class="datei-abo datei-{{ di.stufe }}">📄 Datei · {{ di.text }}
+        <form method="post" action="/kalender/{{ q.id }}/neue-datei" enctype="multipart/form-data" class="datei-neu">
+          <label class="datei-knopf">📄 Neue Datei<input type="file" name="datei" accept=".ics,text/calendar" onchange="this.form.submit()" hidden></label>
+        </form>
+      </div>{% endif %}
+      <div style="display:flex; gap:8px; margin-top:6px;">
+        <form method="post" action="/kalender/{{ q.id }}/aktualisieren"><input type="hidden" name="zurueck" value="/kalender"><button style="width:auto; padding:6px 12px;">🔄 Jetzt aktualisieren</button></form>
+        <form method="post" action="/kalender/{{ q.id }}/loeschen" onsubmit="return confirm('Kalender wirklich entfernen?');"><input type="hidden" name="zurueck" value="/kalender"><button style="width:auto; padding:6px 12px; background:#e55;">🗑 Entfernen</button></form>
+      </div>
+      {% set fz = fahrzeit_regeln(q.id) %}
+      <details class="ka-fahrt" id="q{{ q.id }}" {% if fz %}open{% endif %}>
+        <summary>🚗 Fahrzeiten{% if fz %} ({{ fz|length }}){% endif %} – Abfahrtszeit im Kalender zeigen</summary>
+        <p><small>Steht das Wort im Titel eines Termins, zeigt der Kalender „🚗 Abfahrt …“ – so viele Minuten vor Beginn.
+          Beispiel Dienstplan: <b>Briefing FRA</b> → 75 Min. (Briefings in anderen Städten bekommen dann keine Fahrzeit).</small></p>
+        <form method="post" action="/kalender/{{ q.id }}/fahrzeiten">
+          {% for r in fz %}
+          <div class="ka-fz-zeile"><input name="wort" value="{{ r.wort }}" maxlength="40" aria-label="Wort im Titel">
+            <input name="min" type="number" min="1" max="600" value="{{ r.min }}" aria-label="Minuten"><span>Min.</span>
+            <small>{{ r.treffer }} kommende Termine</small></div>
+          {% endfor %}
+          <div class="ka-fz-zeile"><input name="wort" maxlength="40" placeholder="➕ Wort im Titel, z. B. Briefing FRA" aria-label="Neues Wort im Titel">
+            <input name="min" type="number" min="1" max="600" placeholder="75" aria-label="Minuten"><span>Min.</span><small></small></div>
+          <small style="color:#777;">Zum Entfernen einer Regel das Wort leeren.</small>
+          <button type="submit" style="width:auto; padding:6px 14px; margin-top:6px;">💾 Fahrzeiten speichern</button>
+        </form>
+      </details>
+    </div>
+  {% endfor %}
+</div>
+
+<script>
+  // Anbieter antippen -> Anleitung direkt darunter, Name vorschlagen, Link oder Datei passend vorwählen
+  (function () {
+    var liste = document.getElementById("kaListe"), name = document.getElementById("kaName"), url = document.getElementById("kaUrl");
+    var warn = document.getElementById("kaWarn"), feld = document.getElementById("kaAnbieter"), person = document.getElementById("kaPerson");
+    var form = document.getElementById("kaForm"), datei = document.getElementById("kaDatei"), knopf = document.getElementById("kaKnopf");
+    var vorschlag = "";
+    var MERKMAL = { google: /calendar\.google\.com\/calendar\/ical/i, outlook: /outlook\.(live|office|office365)\.com|\.ics/i,
+                    icloud: /icloud\.com/i, cozi: /cozi\.com/i, yahoo: /yahoo\.com/i, teamsnap: /teamsnap\.com/i, webuntis: /untis/i,
+                    nextcloud: /remote\.php\/dav|\/dav\/|calendar/i, proton: /proton\.me/i };
+    function modus(m) {
+      document.querySelector('#kaWahl input[value="' + m + '"]').checked = true;
+      var d = m === "datei";
+      document.getElementById("kaLinkFeld").style.display = d ? "none" : "";
+      document.getElementById("kaDateiFeld").style.display = d ? "" : "none";
+      url.required = !d; datei.required = d;
+      form.action = d ? "/kalender/datei" : "";
+      form.enctype = d ? "multipart/form-data" : "application/x-www-form-urlencoded";
+      knopf.textContent = d ? "📄 Hochladen und laden" : "🔗 Verbinden und laden";
+    }
+    document.getElementById("kaWahl").addEventListener("change", function (e) { modus(e.target.value); });
+    function namenVorschlagen() {
+      var a = liste.querySelector(".ka-zeile.an");
+      if (!a) { return; }
+      var p = person.options[person.selectedIndex].text.replace(/^\S+\s/, "");
+      var neu = a.dataset.n.split(" (")[0].split(" / ")[0] + (person.value ? " – " + p : "");
+      if (!name.value || name.value === vorschlag) { name.value = neu; vorschlag = neu; }
+    }
+    liste.addEventListener("click", function (e) {
+      if (e.target.closest(".ka-weiter")) {
+        document.getElementById("kaEinfuegen").scrollIntoView({ behavior: "smooth", block: "start" });
+        (url.offsetParent ? url : datei).focus({ preventScroll: true });
+        return;
+      }
+      var b = e.target.closest("button.ka-anbieter");
+      if (!b) { return; }
+      var z = b.closest(".ka-zeile"), war = z.classList.contains("an");
+      liste.querySelectorAll(".ka-zeile").forEach(function (x) { x.classList.remove("an"); });
+      if (war) { return; }                 // nochmal antippen klappt wieder zu
+      z.classList.add("an");
+      feld.value = z.dataset.k;
+      modus(z.dataset.modus);
+      namenVorschlagen();
+      pruefen();
+      z.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+    person.addEventListener("change", namenVorschlagen);
+    function pruefen() {
+      var v = url.value.trim(), k = feld.value, t = "";
+      if (v && !/^(https?|webcal):\/\//i.test(v)) { t = "⚠ Der Link muss mit https:// oder webcal:// beginnen."; }
+      else if (v && MERKMAL[k] && !MERKMAL[k].test(v)) { t = "Hinweis: Das sieht nicht nach einem typischen Link von diesem Anbieter aus – prüfe ihn bitte noch einmal."; }
+      warn.textContent = t; warn.style.display = t ? "block" : "none";
+    }
+    url.addEventListener("input", pruefen);
+  })();
+</script>
+{% endblock %}

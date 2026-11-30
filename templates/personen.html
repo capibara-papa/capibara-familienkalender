@@ -1,0 +1,233 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 30.11.2026 (Team-Durchsicht): Hilfe überall #}{% with hid="h_personen", titel="Personen verwalten", punkte=["Bei jeder Person kannst du das Profil, das Bild, die PIN, das Passwort und das Muster für die Anmeldung ändern.", "„📱 Handy verbinden“ zeigt einen QR-Code – mit der App ntfy scannen, dann kommen die Erinnerungen der Person auf ihr Handy.", "„🗑 Entfernen“ legt die Person ins Archiv (vorher wird gesichert) – wurde sie nie benutzt, wird sie ganz gelöscht. Archivierte lassen sich unten bei „Archiviert“ zurückholen.", "Unten: Zuhause-Adresse für die Fahrzeit zu Terminen und eine neue Person anlegen."] %}{% include "neu_hilfe.html" %}{% endwith %}
+<div class="karte">
+  <h2>👤 Personen, Passwörter &amp; PIN</h2>
+  {% for p in alle if not p.archiviert %}
+    <div style="border-bottom:1px solid #eee; padding:8px 0;">
+      <div class="person">
+        <span class="punkt" style="background:{{ p.farbe }}"></span>
+        <span style="font-size:1.6rem">{{ p.emoji }}</span>
+        <span>{{ p.name }} <small>({{ p.benutzername }}, {{ "Eltern" if p.rolle == "eltern" else "Kind" }}{% if p.geburtstag %}, 🎂 {{ p.geburtstag[8:10] }}.{{ p.geburtstag[5:7] }}.{{ p.geburtstag[0:4] }}{% endif %})</small></span>
+      </div>
+      <details>
+        <summary style="cursor:pointer; color:var(--farbe-haupt);">✏️ Profil bearbeiten</summary>
+        <form method="post" action="/personen/{{ p.id }}/profil">
+          <input name="name" value="{{ p.name }}" placeholder="Name" required>
+          <input name="emoji" value="{{ p.emoji or '' }}" placeholder="Emoji">
+          <input name="farbe" type="color" value="{{ p.farbe }}">
+          <label>Geburtstag</label>
+          <input name="geburtstag" type="date" value="{{ p.geburtstag or '' }}">
+          <button type="submit">Profil speichern</button>
+        </form>
+      </details>
+      <details>
+        <summary style="cursor:pointer; color:var(--farbe-haupt);">📷 Profilbild</summary>
+        <label>Foto auswählen, danach Ausschnitt festlegen</label>
+        <input type="file" accept="image/*" onchange="oeffneZuschnitt(this, {{ p.id }}, '{{ p.name }}')">
+        {% if p.bild %}
+        <form method="post" action="/personen/{{ p.id }}/bild/entfernen">
+          <button type="submit" style="background:#999;">Bild entfernen</button>
+        </form>
+        {% endif %}
+      </details>
+      <details>{# 21.11.2026: Anmeldung nur mit PIN – Eltern können sie hier neu setzen #}
+        <summary style="cursor:pointer; color:var(--farbe-haupt);">🔢 PIN für die Anmeldung {% if hat_pin(p.id) %}<small style="color:var(--farbe-gut);">(eingerichtet)</small>{% else %}<small style="color:#b45309;">(noch keine – meldet sich einmal mit Passwort an und legt sie dann fest)</small>{% endif %}</summary>
+        <form method="post" action="/personen/{{ p.id }}/pin">
+          <input name="neue_pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="Neue PIN ({{ PIN_MIN }}–{{ PIN_MAX }} Ziffern)" required autocomplete="new-password">
+          <button type="submit">PIN speichern</button>
+        </form>
+      </details>
+      <details>
+        <summary style="cursor:pointer; color:var(--farbe-haupt);">🔑 Passwort zurücksetzen</summary>
+        <form method="post" action="/personen/{{ p.id }}/passwort">
+          <input name="neues_passwort" type="text" placeholder="Neues Passwort (mind. 4 Zeichen)" required>
+          <button type="submit">Passwort speichern</button>
+        </form>
+      </details>
+      <details>{# 19.11.2026: Muster für die Anmeldung #}
+        <summary style="cursor:pointer; color:var(--farbe-haupt);">🔢 Muster für die Anmeldung {% if hat_muster(p.id) %}<small style="color:var(--farbe-gut);">(eingerichtet)</small>{% endif %}</summary>
+        <p style="margin:6px 0;"><small>Muster zweimal gleich ziehen (mindestens 4 Punkte). Danach meldet sich {{ p.name }} am Kalender
+          einfach mit dem Muster an – das Passwort geht weiterhin.</small></p>
+        {% with einrichten_pid=p.id %}{% include "muster_feld.html" %}{% endwith %}
+        {% if hat_muster(p.id) %}<button type="button" style="background:#999;" onclick="musterLoeschen({{ p.id }}, this)">Muster löschen</button>{% endif %}
+      </details>
+      <details>{# test003: Handy-Benachrichtigungen per QR-Code #}
+        <summary style="cursor:pointer; color:var(--farbe-haupt);">📱 Handy verbinden (QR-Code)</summary>
+        {% with qr_pid=p.id %}{% include "neu_ntfy_qr.html" %}{% endwith %}
+      </details>
+      {% if p.id != current_user.id and not p.ist_papa %}{# test003: Mitglied entfernen (aus FamilyOS) #}
+      <details>
+        <summary style="cursor:pointer; color:var(--farbe-gefahr);">🗑 Entfernen</summary>
+        <p style="margin:6px 0;"><small>Vorher wird automatisch eine Sicherung der Datenbank angelegt.
+          Wurde {{ p.name }} noch nie benutzt (keine vergangenen Termine, keine erledigten Aufgaben, keine Punkte), wird {{ p.name }} ganz gelöscht.
+          Sonst wird archiviert: verschwindet aus Kalender, Listen und Anmeldung, künftige Termine werden gelöscht, die Vergangenheit bleibt.
+          Archivierte lassen sich unten wieder zurückholen.</small></p>
+        <button type="button" style="background:var(--farbe-gefahr);" onclick="mitgliedEntfernen({{ p.id }}, {{ p.name|tojson }})">🗑 {{ p.name }} entfernen</button>
+      </details>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>
+{# test003 (Wunsch 16.11.): Zuhause-Adresse für die automatische Wegzeit #}
+{% set wz = weg_einstellungen() %}
+<div class="karte" id="zuhause">
+  <h2>🏠 Zuhause <small style="font-weight:normal; color:#777;">(für die Wegzeit zu Terminen)</small></h2>
+  <form method="post" action="/zuhause">
+    <label>Adresse</label>
+    <input name="adresse" value="{{ wz.adresse }}" maxlength="200" placeholder="Straße Hausnummer, PLZ Ort" autocomplete="street-address">
+    {% if wz.gefunden %}<small style="color:#1b5e20;">✓ gefunden: {{ wz.gefunden }}</small>{% elif wz.adresse %}<small style="color:#b26a00;">⚠️ noch nicht gefunden</small>{% endif %}
+    <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+      <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="an" value="1" style="width:auto; margin:0;" {% if wz.an %}checked{% endif %}> 🚗 Wegzeit automatisch berechnen</label>
+      <label style="display:flex; align-items:center; gap:6px; margin:0;">+ Puffer <input name="puffer" type="number" min="0" max="60" value="{{ wz.puffer }}" style="width:70px; margin:0;"> Min.</label>
+    </div>
+    {# 29.11.2026: 🚗 „Jetzt losfahren!“ aufs Handy (bereich_losfahren.py) #}
+    {% set lo = los_einstellungen() %}
+    <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+      <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" name="losfahren_an" value="1" style="width:auto; margin:0;" {% if lo.an %}checked{% endif %}> 📲 „Jetzt losfahren!“ aufs Handy</label>
+      <label style="display:flex; align-items:center; gap:6px; margin:0;">
+        <select name="losfahren_vorlauf" style="width:auto; margin:0;">{% for m in LOS_VORLAUF %}<option value="{{ m }}" {% if m == lo.vorlauf %}selected{% endif %}>{{ "genau zur Abfahrt" if m == 0 else m ~ " Min. vor der Abfahrt" }}</option>{% endfor %}</select></label>
+    </div>
+    <small style="color:#777;">Für Termine mit Fahrzeit kommt einmal eine Nachricht an die Person des Termins (Familien-Termin: an alle) – z. B.
+      „🚗 Jetzt losfahren: Training · Beginn 17:00 · 25 Min. Fahrt“. Braucht eingeschaltete Handy-Erinnerungen.</small>
+    <small style="color:#777;">Hat ein Termin eine Adresse, rechnet der Kalender-Rechner im Hintergrund die Fahrzeit mit dem Auto aus (OpenStreetMap) und zeigt
+      „🚗 Abfahrt …“. Selbst eingetragene Fahrzeiten und Fahrzeit-Regeln haben Vorrang. Die Zuhause-Adresse geht nur einmal zum Finden hinaus.</small>
+    <button type="submit" style="margin-top:8px;">💾 Speichern</button>
+  </form>
+</div>
+{% set archiv = alle|selectattr("archiviert")|list %}
+{% if archiv %}
+
+<div class="karte">
+  <h2>🗄 Archiviert</h2>
+  <p><small>Nicht im Kalender, keine Anmeldung möglich. Die Vergangenheit (Termine, Aufgaben, Punkte) bleibt erhalten.</small></p>
+  {% for p in archiv %}
+  <div class="person" style="border-top:1px solid #eee; padding:8px 0; flex-wrap:wrap;">
+    <span style="font-size:1.6rem; filter:grayscale(1);">{{ p.emoji }}</span><span style="flex:1;">{{ p.name }} <small>({{ p.benutzername }})</small></span>
+    <input id="zurueckPw{{ p.id }}" type="text" placeholder="neues Passwort (mind. 4 Zeichen)" style="width:auto; flex:1; min-width:180px;">
+    <button type="button" style="width:auto;" onclick="mitgliedZurueck({{ p.id }}, {{ p.name|tojson }})">↩️ Zurückholen</button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+<script src="/static/neu.js"></script>
+<script>
+  async function mitgliedEntfernen(id, name) {
+    if (!confirm(name + " wirklich entfernen?")) return;
+    try {
+      const r = await fos("DELETE", "/mitglieder/" + id);
+      alert(r.art === "geloescht" ? name + " wurde gelöscht." : name + " wurde archiviert – die Vergangenheit bleibt erhalten.");
+      location.reload();
+    } catch (e) { /* Meldung kommt */ }
+  }
+  async function mitgliedZurueck(id, name) {
+    const pw = document.getElementById("zurueckPw" + id).value;
+    try { await fos("POST", "/mitglieder/" + id + "/zurueckholen", { passwort: pw }); alert(name + " ist wieder da."); location.reload(); }
+    catch (e) { /* Meldung kommt */ }
+  }
+</script>
+<div class="karte">
+  <h2>Neue Person anlegen</h2>
+  <form method="post">
+    <input name="name" placeholder="Name (z. B. Max)" required>
+    <input name="benutzername" placeholder="Benutzername" required>
+    <input name="passwort" type="password" placeholder="Passwort (mind. 4 Zeichen)" required>
+    <select name="rolle"><option value="kind">Kind</option><option value="eltern">Eltern</option></select>
+    <input name="emoji" placeholder="Emoji, z. B. 🦊">
+    <input name="farbe" type="color" value="#ff8c42">
+    <button type="submit">Anlegen</button>
+  </form>
+</div>
+<style>
+  dialog#zuschnitt { border: none; border-radius: 16px; padding: 18px; width: min(340px, 94vw); box-shadow: 0 8px 30px rgba(0,0,0,.3); text-align: center; }
+  dialog#zuschnitt::backdrop { background: rgba(0,0,0,.45); }
+  #zCanvas { width: 300px; height: 300px; border-radius: 50%; border: 4px solid var(--farbe-haupt); touch-action: none; cursor: grab; background: #fff; margin: 12px 0; }
+</style>
+<dialog id="zuschnitt">
+  <h3 id="zTitel">Ausschnitt wählen</h3>
+  <small>Bild verschieben und mit dem Regler zoomen.</small>
+  <canvas id="zCanvas" width="300" height="300"></canvas>
+  <input type="range" id="zZoom" min="1" max="4" step="0.01" value="1">
+  <button type="button" id="zSpeichern">💾 Speichern</button>
+  <button type="button" id="zAbbrechen" style="background:#999;">Abbrechen</button>
+</dialog>
+<script>
+  (function () {
+    var dlg = document.getElementById("zuschnitt");
+    var cv = document.getElementById("zCanvas");
+    var ctx = cv.getContext("2d");
+    var zoom = document.getElementById("zZoom");
+    var bild = null, s = 1, minS = 1, ox = 0, oy = 0, personId = 0, zieht = false, lx = 0, ly = 0;
+
+    function begrenzen() {
+      var w = bild.naturalWidth * s, h = bild.naturalHeight * s;
+      ox = Math.min(0, Math.max(300 - w, ox));
+      oy = Math.min(0, Math.max(300 - h, oy));
+    }
+    function zeichnen() {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, 300, 300);
+      ctx.drawImage(bild, ox, oy, bild.naturalWidth * s, bild.naturalHeight * s);
+    }
+    window.oeffneZuschnitt = function (eingabe, id, name) {
+      var datei = eingabe.files && eingabe.files[0];
+      if (!datei) { return; }
+      var url = URL.createObjectURL(datei);
+      var b = new Image();
+      b.onload = function () {
+        bild = b;
+        personId = id;
+        minS = Math.max(300 / b.naturalWidth, 300 / b.naturalHeight);
+        s = minS;
+        ox = (300 - b.naturalWidth * s) / 2;
+        oy = (300 - b.naturalHeight * s) / 2;
+        zoom.value = 1;
+        document.getElementById("zTitel").textContent = "Ausschnitt für " + name;
+        zeichnen();
+        dlg.showModal();
+        eingabe.value = "";
+      };
+      b.onerror = function () { alert("Das Bild konnte nicht gelesen werden. Bitte JPG oder PNG verwenden."); eingabe.value = ""; };
+      b.src = url;
+    };
+    function zoomen(wert) {
+      var cx = (150 - ox) / s, cy = (150 - oy) / s;
+      s = minS * wert;
+      ox = 150 - cx * s;
+      oy = 150 - cy * s;
+      begrenzen();
+      zeichnen();
+    }
+    zoom.addEventListener("input", function () { zoomen(parseFloat(zoom.value)); });
+    cv.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      var neu = Math.min(4, Math.max(1, parseFloat(zoom.value) - e.deltaY * 0.002));
+      zoom.value = neu;
+      zoomen(neu);
+    }, {passive: false});
+    cv.addEventListener("pointerdown", function (e) { zieht = true; lx = e.clientX; ly = e.clientY; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; });
+    cv.addEventListener("pointermove", function (e) {
+      if (!zieht) { return; }
+      ox += e.clientX - lx;
+      oy += e.clientY - ly;
+      lx = e.clientX;
+      ly = e.clientY;
+      begrenzen();
+      zeichnen();
+    });
+    function loslassen() { zieht = false; cv.style.cursor = "grab"; }
+    cv.addEventListener("pointerup", loslassen);
+    cv.addEventListener("pointercancel", loslassen);
+    document.getElementById("zAbbrechen").addEventListener("click", function () { dlg.close(); });
+    document.getElementById("zSpeichern").addEventListener("click", function () {
+      cv.toBlob(function (blob) {
+        var f = new FormData();
+        f.append("bild", blob, "profil.jpg");
+        fetch("/personen/" + personId + "/bild", {method: "POST", body: f, redirect: "manual"})
+          .then(function () { window.location.href = "/personen"; })
+          .catch(function () { alert("Hochladen fehlgeschlagen."); });
+      }, "image/jpeg", 0.9);
+    });
+  })();
+</script>
+{% endblock %}

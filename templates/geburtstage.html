@@ -1,0 +1,162 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_geburtstage", titel="Geburtstage", punkte=["„➕ Neuer Geburtstag“: Name und Geburtsdatum, gern mit Foto.", "Zwei Erinnerungen sind möglich, z. B. eine Woche vorher und am Tag selbst.", "Mit ✏️ bearbeiten oder löschen."] %}{% include "neu_hilfe.html" %}{% endwith %}
+<div class="karte">
+  <h2>🎂 Geburtstage</h2>
+  {% if not liste %}<p>Noch keine Geburtstage eingetragen.</p>{% endif %}
+  {% for g in liste %}
+  <div style="padding:10px; margin:10px 0; background:#fff5f8; border-radius:10px; border-left:8px solid #e91e63;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      {% if g.bild %}<img src="{{ g.bild }}" alt="" style="width:56px; height:56px; border-radius:50%; object-fit:cover;">{% else %}<div style="font-size:2.2rem;">{{ g.emoji }}</div>{% endif %}
+      <div style="flex:1;">
+        <strong style="font-size:1.1rem;">{{ g.name }}</strong><br>
+        <small>{{ g.datum_text }} ·
+          {% if g.tage == 0 %}<strong>🎉 heute{% if g.alter %} {{ g.alter }} Jahre{% endif %}!</strong>
+          {% elif g.tage == 1 %}morgen{% if g.alter %} wird {{ g.alter }}{% endif %}
+          {% else %}in {{ g.tage }} Tagen{% if g.alter %} wird {{ g.alter }}{% endif %}{% endif %}
+        </small><br>
+        <small style="color:#777;">🔔 {{ g.e_text }}{% if g.quelle == "p" %} · aus „Personen“{% endif %}{% if not g.im_counter %} · nicht im Countdown{% endif %}</small>
+      </div>
+      <div style="text-align:center; min-width:64px;">
+        <div style="font-size:1.8rem; font-weight:bold; color:#e91e63;">{{ g.tage }}</div>
+        <small>{{ "Tag" if g.tage == 1 else "Tage" }}</small>
+        {% if g.quelle == "e" %}
+        {# Schritt 199: kleiner runder Bearbeiten-Knopf #}
+        <a href="/geburtstage?b={{ g.id }}#formular" title="Bearbeiten" aria-label="Bearbeiten"
+           style="display:flex; align-items:center; justify-content:center; width:34px; height:34px; margin:6px auto 0;
+                  border-radius:50%; background:#f0a020; color:#fff; text-decoration:none; font-size:1rem;
+                  box-shadow:0 2px 5px rgba(0,0,0,.2);">✏️</a>
+        {% endif %}
+      </div>
+    </div>
+    {# Schritt 199: Bearbeiten jetzt als runder Stift rechts; Löschen gibt es im Formular unten (Schritt 63) #}
+  </div>
+  {% endfor %}
+</div>
+
+<div class="karte" id="formular">
+  <h2>{% if b %}✏️ Geburtstag bearbeiten{% else %}➕ Neuer Geburtstag{% endif %}</h2>
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="aktion" value="{{ 'speichern' if b else 'neu' }}">
+    {% if b %}<input type="hidden" name="gid" value="{{ b.id }}">{% endif %}
+    <input name="name" placeholder="Name (z. B. Oma Inge)" value="{{ b.name if b else '' }}" required maxlength="60">
+    <input name="emoji" placeholder="Emoji (z. B. 👵), leer lassen für 🎂" value="{{ b.emoji if b else '' }}" maxlength="8">
+    <label>Geburtsdatum</label>
+    <input name="datum" type="date" value="{{ b.datum if b else '' }}" required>
+    <label><input type="checkbox" name="ohne_jahr" value="1" style="width:auto" {% if b and not b.jahr %}checked{% endif %}> Geburtsjahr unbekannt (dann ohne Altersangabe)</label>
+    <label>Erste Erinnerung</label>
+    <select name="e1">{% for v, t in opts %}<option value="{{ v }}" {% if v == w1 %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    <label>Zweite Erinnerung</label>
+    <select name="e2">{% for v, t in opts %}<option value="{{ v }}" {% if v == w2 %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    <label>Foto (freiwillig)</label>
+    {# Schritt 197: Foto wählen -> Ausschnitt festlegen; das Ergebnis landet im Feld "bild" und wird mit gespeichert #}
+    <input type="file" name="bild" id="gbBild" accept="image/*" style="display:none;">
+    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:6px 0;">
+      <img id="gbVorschau" alt="" style="width:64px; height:64px; border-radius:50%; object-fit:cover; border:3px solid #e91e63;{% if not (b and b.bild) %} display:none;{% endif %}"
+           {% if b and b.bild %}src="/geburtstag-bild/{{ b.id }}?v={{ b.bild }}"{% endif %}>
+      <label style="width:auto; margin:0;"><span class="knopf-klein" style="display:inline-block; background:#4f8cff; color:#fff; padding:8px 12px; border-radius:10px; cursor:pointer;">📷 Foto wählen</span>
+        <input type="file" accept="image/*" style="display:none;" onchange="gbZuschnitt(this)"></label>
+      {% if b and b.bild %}<button type="button" style="width:auto; margin:0; background:#888;" onclick="gbAusschnittAlt('/geburtstag-bild/{{ b.id }}?v={{ b.bild }}')">✂️ Ausschnitt ändern</button>{% endif %}
+    </div>
+    <small id="gbHinweis" style="display:none; color:#2a7;">✔ Neuer Ausschnitt – wird mit „Speichern“ übernommen.</small>
+    {% if b and b.bild %}<label><input type="checkbox" name="bild_weg" value="1" style="width:auto"> Foto entfernen</label>{% endif %}
+    <label><input type="checkbox" name="im_counter" value="1" style="width:auto" {% if not b or b.im_counter %}checked{% endif %}> ⏳ Im Countdown zeigen</label>
+    <button type="submit">💾 Speichern</button>
+  </form>
+  {% if b %}
+  <p><a href="/geburtstage">Abbrechen</a></p>
+  <!-- Löschen als letzter Punkt, mit Rückfrage (Schritt 63) -->
+  <form method="post" onsubmit="return confirm('Diesen Geburtstag wirklich löschen?');" style="border-top:1px solid #eee; padding-top:12px; margin-top:12px;">
+    <input type="hidden" name="aktion" value="loeschen">
+    <input type="hidden" name="gid" value="{{ b.id }}">
+    <button type="submit" style="background:#e55;">🗑 Geburtstag löschen</button>
+  </form>
+  {% endif %}
+  <small>Die Erinnerungen erscheinen als Banner auf allen Bildschirmen und gehen an alle Handys. Geburtstage der Familienmitglieder trägst du wie bisher unter 👥 Personen ein.</small>
+</div>
+<style>
+  dialog#gbDialog { border: none; border-radius: 16px; padding: 18px; width: min(340px, 94vw); box-shadow: 0 8px 30px rgba(0,0,0,.3); text-align: center; }
+  dialog#gbDialog::backdrop { background: rgba(0,0,0,.45); }
+  #gbCanvas { width: 280px; height: 280px; border-radius: 50%; border: 4px solid #e91e63; touch-action: none; cursor: grab; margin: 12px 0; background: #eee; }
+</style>
+<dialog id="gbDialog">
+  <h3>Ausschnitt für das Geburtstags-Foto</h3>
+  <small>Foto verschieben und mit dem Regler (oder Mausrad) zoomen.</small>
+  <canvas id="gbCanvas" width="300" height="300"></canvas>
+  <input type="range" id="gbZoom" min="1" max="5" step="0.01" value="1">
+  <button type="button" id="gbUebernehmen">✔ Übernehmen</button>
+  <button type="button" id="gbAbbrechen" style="background:#999;">Abbrechen</button>
+</dialog>
+<script>
+  // Schritt 197: Ausschnitt für Geburtstags-Fotos (wie beim Kalender-Bild)
+  (function () {
+    var G = 300;  // Kantenlänge des fertigen Fotos (so speichert es auch der Pi)
+    var dlg = document.getElementById("gbDialog"), cv = document.getElementById("gbCanvas");
+    var ctx = cv.getContext("2d"), zoom = document.getElementById("gbZoom");
+    var bild = null, s = 1, minS = 1, ox = 0, oy = 0, zieht = false, lx = 0, ly = 0;
+    function begrenzen() {  // das Foto muss das Quadrat immer ganz füllen
+      ox = Math.min(0, Math.max(G - bild.naturalWidth * s, ox));
+      oy = Math.min(0, Math.max(G - bild.naturalHeight * s, oy));
+    }
+    function zeichnen() {
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, G, G);
+      ctx.drawImage(bild, ox, oy, bild.naturalWidth * s, bild.naturalHeight * s);
+    }
+    function oeffnen(url) {  // Foto laden, mittig einpassen, Dialog zeigen
+      var b = new Image();
+      b.onload = function () {
+        bild = b;
+        minS = Math.max(G / b.naturalWidth, G / b.naturalHeight);
+        s = minS; zoom.value = 1;
+        ox = (G - b.naturalWidth * s) / 2; oy = (G - b.naturalHeight * s) / 2;
+        zeichnen(); dlg.showModal();
+      };
+      b.onerror = function () { alert("Das Foto konnte nicht gelesen werden. Bitte JPG oder PNG verwenden."); };
+      b.src = url;
+    }
+    window.gbZuschnitt = function (eingabe) {  // neues Foto vom Gerät
+      var datei = eingabe.files && eingabe.files[0];
+      if (datei) { oeffnen(URL.createObjectURL(datei)); }
+      eingabe.value = "";
+    };
+    window.gbAusschnittAlt = function (url) { oeffnen(url); };  // vorhandenes Foto neu zuschneiden
+    function zoomen(wert) {  // um die Mitte zoomen
+      var cx = (G / 2 - ox) / s, cy = (G / 2 - oy) / s;
+      s = minS * wert; ox = G / 2 - cx * s; oy = G / 2 - cy * s;
+      begrenzen(); zeichnen();
+    }
+    zoom.addEventListener("input", function () { zoomen(parseFloat(zoom.value)); });
+    cv.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      var neu = Math.min(5, Math.max(1, parseFloat(zoom.value) - e.deltaY * 0.002));
+      zoom.value = neu; zoomen(neu);
+    }, { passive: false });
+    // Verschieben mit Maus oder Finger (Anzeige 280 px, Foto 300 px -> umrechnen)
+    cv.addEventListener("pointerdown", function (e) { zieht = true; lx = e.clientX; ly = e.clientY; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; });
+    cv.addEventListener("pointermove", function (e) {
+      if (!zieht) { return; }
+      var f = G / cv.clientWidth;
+      ox += (e.clientX - lx) * f; oy += (e.clientY - ly) * f;
+      lx = e.clientX; ly = e.clientY;
+      begrenzen(); zeichnen();
+    });
+    function loslassen() { zieht = false; cv.style.cursor = "grab"; }
+    cv.addEventListener("pointerup", loslassen);
+    cv.addEventListener("pointercancel", loslassen);
+    document.getElementById("gbAbbrechen").addEventListener("click", function () { dlg.close(); });
+    document.getElementById("gbUebernehmen").addEventListener("click", function () {
+      cv.toBlob(function (blob) {  // Ausschnitt ins Feld "bild" legen -> wird mit dem Formular gespeichert
+        var dt = new DataTransfer();
+        dt.items.add(new File([blob], "geburtstag.jpg", { type: "image/jpeg" }));
+        document.getElementById("gbBild").files = dt.files;
+        var v = document.getElementById("gbVorschau");
+        v.src = URL.createObjectURL(blob); v.style.display = "block";
+        document.getElementById("gbHinweis").style.display = "block";
+        var weg = document.querySelector('input[name="bild_weg"]');
+        if (weg) { weg.checked = false; }  // neues Foto -> nicht gleichzeitig entfernen
+        dlg.close();
+      }, "image/jpeg", 0.9);
+    });
+  })();
+</script>
+{% endblock %}

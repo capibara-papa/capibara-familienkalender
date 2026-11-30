@@ -1,0 +1,31 @@
+{# test003: QR-Code für den ntfy-Kanal einer Person – Scannen öffnet die ntfy-App und abonniert den Kanal.
+   Aufruf: {% with qr_pid=<person_id> %}{% include "neu_ntfy_qr.html" %}{% endwith %} #}
+{% set kq = ntfy_kanal_info(qr_pid) %}{% if kq %}
+<div class="ntfy-qr" style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin:8px 0;">
+  <div class="ntfy-qr-bild" data-link="{{ ntfy_qr_ziel(kq.kanal) }}" style="background:#fff; padding:8px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,.15); line-height:0;"></div>
+  <div style="flex:1; min-width:200px; font-size:.92rem; line-height:1.45;">
+    <b>📱 Handy von {{ kq.name }} verbinden</b><br>
+    1. App <b>ntfy</b> installieren (kostenlos, Play Store / App Store).<br>
+    2. Im WLAN zu Hause diesen Code mit der Handy-Kamera scannen → es öffnet sich eine kleine Seite:
+       Android „In ntfy öffnen“, iPhone „📋 Kanal kopieren“ und in ntfy bei ＋ einfügen.<br>
+    <small style="color:#777;">Oder von Hand: in ntfy auf ＋ tippen und <code style="background:#eef3ff; padding:1px 5px; border-radius:4px; user-select:all;">{{ kq.kanal }}</code> eintragen.
+      Auf diesem Handy direkt: <a href="/ntfy/{{ kq.kanal }}">verbinden</a></small>
+  </div>
+</div>
+{% endif %}
+<script>
+  (function () {
+    function zeichnen() {
+      if (!window.QRCode) { return; }
+      document.querySelectorAll(".ntfy-qr-bild:not([data-fertig])").forEach(function (el) {
+        el.setAttribute("data-fertig", "1");
+        new QRCode(el, { text: el.dataset.link, width: 132, height: 132, correctLevel: QRCode.CorrectLevel.M });
+      });
+    }
+    if (window.QRCode) { zeichnen(); return; }
+    if (!document.getElementById("qrBibliothek")) {
+      var s = document.createElement("script"); s.id = "qrBibliothek"; s.src = "/static/qrcode.min.js";
+      s.onload = zeichnen; document.head.appendChild(s);
+    } else { document.getElementById("qrBibliothek").addEventListener("load", zeichnen); }
+  })();
+</script>

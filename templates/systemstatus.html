@@ -1,0 +1,206 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Schritt 230: Systemstatus für die Eltern - Ergebnis des Wächters, Updates, Protokoll #}
+{# 30.11.2026 (Team-Durchsicht): Hilfe überall #}{% with hid="h_systemstatus", titel="Was zeigt der Systemstatus?", punkte=["Oben: wie warm und wie ausgelastet der Kalender-Rechner gerade ist, mit dem Verlauf der letzten 24 Stunden.", "Die Ampel zeigt das Ergebnis des Wächters: grün = alles gut, grau = Hinweis, orange = bitte nachsehen, rot = Störung.", "Bei „Updates & Wartung“ zuerst sichern, dann aktualisieren – der Kalender läuft dabei weiter.", "Im Protokoll steht, wann etwas aufgefallen ist und ob es wieder in Ordnung kam."] %}{% include "neu_hilfe.html" %}{% endwith %}
+{# 30.11.2026: Datum am Zeilenanfang (JJJJ-MM-TT) im Protokoll als TT.MM.JJJJ anzeigen – nur die Anzeige, die Datei bleibt gleich #}
+{% macro datum_de(z) %}{% if z|length >= 10 and z[4] == '-' and z[7] == '-' and z[:4]|int > 0 %}{{ z[8:10] }}.{{ z[5:7] }}.{{ z[:4] }}{{ z[10:] }}{% else %}{{ z }}{% endif %}{% endmacro %}
+<style>
+  .st-kopf { display: flex; align-items: center; gap: 14px; }
+  .st-ampel { width: 54px; height: 54px; border-radius: 50%; flex: 0 0 54px; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; color: #fff; }
+  .st-ok { background: #2e7d32; } .st-hinweis { background: #607d8b; } .st-warnung { background: #ef8c00; } .st-fehler { background: #c62828; }
+  .st-zeile { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid #eceff1; }
+  .st-zeile:last-child { border-bottom: none; }
+  .st-punkt { width: 14px; height: 14px; border-radius: 50%; flex: 0 0 14px; }
+  .st-name { flex: 1; font-weight: 600; color: #263238; }
+  .st-text { color: #546e7a; text-align: right; }
+  .st-knopf { width: auto; padding: 12px 18px; margin: 6px 8px 0 0; background: #37474f; }
+  .st-log { font-family: monospace; font-size: .82rem; color: #455a64; white-space: pre-wrap; background: #f5f7f8; border-radius: 8px; padding: 10px; max-height: 260px; overflow: auto; }
+  .st-hinweisbox { background: #fff8e1; border-left: 5px solid #ef8c00; border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+  @media (max-width: 560px) { .st-zeile { flex-wrap: wrap; } .st-text { text-align: left; flex-basis: 100%; padding-left: 26px; } }
+</style>
+
+{# test003 (Wunsch): der Raspberry Pi selbst – Temperatur, Auslastung, Speicher … live, mit Verlauf der letzten 24 Stunden #}
+<style>
+  .pi-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-top: 12px; }
+  .pi-wert { background: #f5f7f8; border-radius: 12px; padding: 12px 14px; border-left: 6px solid #90a4ae; }
+  .pi-wert small { display: block; color: #607d8b; font-size: .85rem; }
+  .pi-wert b { display: block; font-size: 1.7rem; color: #263238; margin: 2px 0; white-space: nowrap; }
+  .pi-wert b.lang { font-size: 1.25rem; line-height: 2.1rem; }
+  .pi-wert span { color: #546e7a; font-size: .88rem; }
+  .pi-wert.ok { border-left-color: #2e7d32; } .pi-wert.warnung { border-left-color: #ef8c00; } .pi-wert.fehler { border-left-color: #c62828; }
+  .pi-balken { height: 7px; border-radius: 4px; background: #e0e6e9; margin-top: 6px; overflow: hidden; }
+  .pi-balken i { display: block; height: 100%; border-radius: 4px; background: #2e7d32; transition: width .6s; }
+  .pi-wert.warnung .pi-balken i { background: #ef8c00; } .pi-wert.fehler .pi-balken i { background: #c62828; }
+  .pi-verlauf { margin-top: 14px; }
+  .pi-verlauf svg { width: 100%; height: 120px; background: #f5f7f8; border-radius: 10px; }
+  .pi-legende { display: flex; gap: 16px; font-size: .85rem; color: #546e7a; margin-top: 4px; flex-wrap: wrap; }
+  .pi-legende i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+</style>
+<div class="karte" id="piKarte">
+  <h2 style="margin:0;"><span id="piSymbol">🖥</span> Kalender-Rechner <small id="piModell" style="font-weight:normal; color:#607d8b;"></small> – jetzt</h2>
+  <small style="color:#607d8b;" id="piStand">⏳ wird gemessen …</small>
+  <div class="pi-gitter" id="piWerte"></div>
+  <div class="pi-verlauf">
+    <b>Verlauf der letzten 24 Stunden</b>
+    <svg id="piKurve" viewBox="0 0 600 120" preserveAspectRatio="none" aria-label="Verlauf von Temperatur und Auslastung"></svg>
+    <div class="pi-legende"><span><i style="background:#e53935"></i>Temperatur (°C)</span><span><i style="background:#1e88e5"></i>Auslastung (%)</span>
+      <span id="piSpanne"></span></div>
+  </div>
+</div>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const stufe = (wert, gelb, rot, umgekehrt) => wert == null ? "" :
+    (umgekehrt ? (wert <= rot ? "fehler" : wert <= gelb ? "warnung" : "ok") : (wert >= rot ? "fehler" : wert >= gelb ? "warnung" : "ok"));
+  function laufzeit(s) {
+    if (s == null) return "–";
+    const t = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    return (t ? t + " Tg. " : "") + h + " Std. " + (t ? "" : m + " Min.");
+  }
+  function kachel(titel, gross, klein, klasse, balken) {
+    return '<div class="pi-wert ' + klasse + '"><small>' + titel + '</small><b' + (gross.length > 9 ? ' class="lang"' : '') + '>' + gross + '</b><span>' + klein + '</span>' +
+      (balken == null ? "" : '<div class="pi-balken"><i style="width:' + Math.max(2, Math.min(100, balken)) + '%"></i></div>') + '</div>';
+  }
+  function kurve(verlauf) {
+    const svg = $("piKurve");
+    if (!verlauf.length) { svg.innerHTML = '<text x="300" y="64" text-anchor="middle" fill="#90a4ae" font-size="14">Noch keine Messwerte</text>'; return; }
+    const t0 = Date.now() - 864e5, x = (z) => Math.max(0, Math.min(600, (new Date(z).getTime() - t0) / 864e5 * 600));
+    const yT = (v) => 115 - (Math.max(20, Math.min(90, v)) - 20) / 70 * 110;        // 20–90 °C
+    // Lücken (Rechner war aus, über 20 Minuten ohne Messwert) bleiben leer statt mit einer geraden Linie überbrückt
+    const pfad = (feld, y) => { let vor = null; return verlauf.filter(p => p[feld] != null).map(p => {
+      const t = new Date(p.zeit).getTime(), neu = vor === null || t - vor > 20 * 60000; vor = t;
+      return (neu ? "M" : "L") + x(p.zeit).toFixed(1) + " " + y(p[feld]).toFixed(1); }).join(" "); };
+    const kerne = (window._piKerne || 4);
+    const yL = (v) => 115 - Math.min(100, v / kerne * 100) / 100 * 110;
+    const linie70 = yT(70);
+    svg.innerHTML = '<line x1="0" x2="600" y1="' + linie70 + '" y2="' + linie70 + '" stroke="#ef8c00" stroke-dasharray="4 4" stroke-width="1"/>' +
+      '<text x="4" y="' + (linie70 - 3) + '" fill="#ef8c00" font-size="10">70 °C</text>' +
+      '<path d="' + pfad("last", yL) + '" fill="none" stroke="#1e88e5" stroke-width="2" vector-effect="non-scaling-stroke"/>' +
+      '<path d="' + pfad("temperatur", yT) + '" fill="none" stroke="#e53935" stroke-width="2.4" vector-effect="non-scaling-stroke"/>';
+    const temps = verlauf.map(p => p.temperatur).filter(v => v != null);
+    $("piSpanne").textContent = temps.length ? "24 h: " + Math.min(...temps).toFixed(1) + "–" + Math.max(...temps).toFixed(1) + " °C" : "";
+  }
+  // test003 (16.11.): Seitenwechsel während der Messung (iPhone) bricht den Abruf ab – dann still aufhören
+  let weg = false;
+  window.addEventListener("pagehide", () => { weg = true; });
+  async function laden() {
+    if (weg || !$("piStand")) return;
+    try {
+      const r = await fetch("/systemstatus/pi.json", { credentials: "same-origin", cache: "no-store" });
+      if (weg || !$("piWerte")) return;
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json(), w = d.live;
+      window._piKerne = w.kerne || 4;
+      if (w.modell) { $("piModell").textContent = "(" + w.modell + ")"; $("piSymbol").textContent = /Raspberry/.test(w.modell) ? "🍓" : "🖥"; }
+      const lastProz = w.last == null ? null : Math.round(w.last / (w.kerne || 4) * 100);
+      $("piWerte").innerHTML =
+        kachel("🌡 Temperatur", w.temperatur == null ? "–" : w.temperatur.toFixed(1) + " °C",
+               w.temperatur == null ? "" : w.temperatur >= 80 ? "zu heiß – Kühlung prüfen" : w.temperatur >= 70 ? "warm" : "gut",
+               stufe(w.temperatur, {{ 70 if kiosk_sparsam() else 85 }}, {{ 80 if kiosk_sparsam() else 95 }}), w.temperatur == null ? null : (w.temperatur - 20) / {{ 65 if kiosk_sparsam() else 80 }} * 100) +
+        kachel("⚙️ Auslastung", lastProz == null ? "–" : lastProz + " %", w.last == null ? "" : "Last " + w.last + " bei " + w.kerne + " Kernen",
+               stufe(lastProz, 70, 95), lastProz) +
+        kachel("🧠 Arbeitsspeicher", w.ram_frei == null ? "–" : (100 - w.ram_frei) + " %", w.ram_frei == null ? "" : w.ram_frei + " % frei",
+               stufe(w.ram_frei, 20, 10, true), w.ram_frei == null ? null : 100 - w.ram_frei) +
+        kachel("💾 Speicherplatz", w.platz_frei == null ? "–" : (100 - w.platz_frei) + " %", w.platz_frei_gb == null ? "" : w.platz_frei_gb + " GB frei",
+               stufe(w.platz_frei, 15, 5, true), w.platz_frei == null ? null : 100 - w.platz_frei) +
+        (w.strom == null ? "" : kachel("🔌 Stromversorgung", w.strom === "stabil" ? "stabil" : "⚠", w.strom !== "stabil" ? w.strom : "Netzteil in Ordnung",
+               w.strom === "stabil" ? "ok" : /Netzteil/.test(w.strom) ? "fehler" : "warnung", null)) +
+        kachel("⏱ Läuft seit", laufzeit(w.laufzeit_s), "seit dem letzten Neustart", "", null);
+      if (!$("piStand")) return;
+      $("piStand").textContent = "Gemessen um " + new Date().toLocaleTimeString("de-DE") + " · wird alle 10 Sekunden aktualisiert";
+      kurve(d.verlauf || []);
+    } catch (e) { const st = $("piStand"); if (st && !weg) st.textContent = "Messwerte gerade nicht verfügbar."; }
+  }
+  laden();
+  setInterval(() => { if (!document.hidden) laden(); }, 10000);
+})();
+</script>
+
+<div class="karte">
+  {% if not st %}
+    <div class="st-kopf"><div class="st-ampel st-hinweis">?</div>
+      <div><h2 style="margin:0">Systemstatus</h2><small>Der Wächter hat noch nicht geprüft.</small></div></div>
+  {% else %}
+    {% set titel = {"ok": "Alles in Ordnung", "hinweis": "Läuft – mit Hinweisen", "warnung": "Bitte nachsehen", "fehler": "Störung"} %}
+    {% set zeichen = {"ok": "✓", "hinweis": "i", "warnung": "!", "fehler": "✕"} %}
+    <div class="st-kopf"><div class="st-ampel st-{{ st.gesamt }}">{{ zeichen[st.gesamt] }}</div>
+      <div><h2 style="margin:0">{{ titel[st.gesamt] }}</h2>
+        <small>Zuletzt geprüft: {{ st.zeit_text }}{% if alt_min is not none and alt_min >= 1 %} (vor {{ alt_min }} Min.){% endif %} · Prüfung alle 5 Minuten</small></div></div>
+    {% if alt_min is not none and alt_min > 20 %}
+      <div class="st-hinweisbox">⚠ Der Wächter hat seit über 20 Minuten nicht geprüft. Vermutlich läuft sein Zeitgeber nicht.</div>
+    {% endif %}
+    {% if st.neustart_noetig %}
+      <div class="st-hinweisbox">🔄 Nach den letzten Updates wird ein Neustart empfohlen. <a href="/system">Zum Neustart</a></div>
+    {% endif %}
+  {% endif %}
+  <form method="post" action="/systemstatus/pruefen" onsubmit="var b=this.querySelector('button'); b.textContent='⏳ Prüfe …'; b.disabled=true;">
+    <button class="st-knopf" type="submit">🔍 Jetzt prüfen</button>
+  </form>
+</div>
+
+{% if st %}
+<div class="karte">
+  <h2>Prüfungen</h2>
+  {% for p in st.pruefungen %}
+    <div class="st-zeile">
+      <span class="st-punkt st-{{ p.stufe }}"></span>
+      <span class="st-name">{{ p.name }}</span>
+      <span class="st-text">{{ p.text }}</span>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="karte">
+  <h2>Updates &amp; Wartung</h2>
+  {% set pakete = (st.updates.pakete if st.updates else []) or [] %}
+  {% if laeuft %}
+    <p>⏳ <strong>Updates werden gerade installiert.</strong> Bitte den Kalender-Rechner nicht ausschalten. Diese Seite lädt von selbst neu.</p>
+    <script>setTimeout(function () { window.location.reload(); }, 6000);</script>
+  {% elif pakete %}
+    {# Schritt 242: normale Updates und Systemkern getrennt #}
+    {% if normal %}
+      <p><strong>{{ normal|length }} Updates</strong> stehen bereit. Es wird nur auf deinen Knopfdruck installiert.</p>
+      <details><summary>Welche Pakete?</summary><small>{{ normal|join(", ") }}</small></details>
+      {% if update_ok %}
+        <form method="post" action="/systemstatus/update"
+              onsubmit="if (!confirm('Updates jetzt installieren?\n\nZuerst wird eine Sicherung erstellt. Das Installieren dauert einige Minuten. Der Kalender läuft dabei weiter. Bitte den Kalender-Rechner so lange nicht ausschalten.')) { return false; } var b=this.querySelector('button'); b.textContent='⏳ Sicherung läuft …'; b.disabled=true;">
+          <button class="st-knopf" type="submit">⬇ Erst sichern, dann Updates installieren</button>
+        </form>
+      {% endif %}
+    {% else %}
+      <p>✓ Keine normalen Updates offen.</p>
+    {% endif %}
+    {% if kern %}
+      <p style="margin-top:1em"><strong>🧩 Neuer Systemkern</strong> ({{ kern|length }} Pakete)</p>
+      <p><small>Diese Pakete werden bei normalen Updates absichtlich zurückgehalten, weil sie neue Pakete mitbringen.
+        Der neue Kern wird erst nach einem Neustart benutzt. Der bisherige bleibt als Rückweg installiert.</small></p>
+      <details><summary>Welche Pakete?</summary><small>{{ kern|join(", ") }}</small></details>
+      {% if update_ok %}
+        <form method="post" action="/systemstatus/update"
+              onsubmit="if (!confirm('Systemkern jetzt aktualisieren?\n\nZuerst wird eine Sicherung erstellt. Das Installieren dauert einige Minuten. Danach ist ein Neustart des Kalender-Rechners nötig. Bitte den Kalender-Rechner so lange nicht ausschalten.')) { return false; } var b=this.querySelector('button'); b.textContent='⏳ Sicherung läuft …'; b.disabled=true;">
+          <input type="hidden" name="modus" value="voll">
+          <button class="st-knopf" type="submit">🧩 Erst sichern, dann Systemkern aktualisieren</button>
+        </form>
+      {% endif %}
+    {% endif %}
+    {% if not update_ok %}
+      <div class="st-hinweisbox">Der Update-Knopf ist auf diesem Kalender-Rechner noch nicht freigeschaltet (einmalige Einrichtung mit sudo nötig).</div>
+    {% endif %}
+  {% else %}
+    <p>✓ Keine Updates offen.{% if st.updates and st.updates.geprueft %} <small>(wird einmal täglich nachgesehen)</small>{% endif %}</p>
+  {% endif %}
+  {% if update_log %}
+    <details{% if laeuft %} open{% endif %}><summary>Protokoll der letzten Updates</summary><div class="st-log">{% for z in update_log.splitlines() %}{{ datum_de(z) }}
+{% endfor %}</div></details>
+  {% endif %}
+  <p style="margin-bottom:0"><a href="/sicherung">💾 Sicherung</a> · <a href="/system">🔌 Kalender-Rechner neu starten / ausschalten</a></p>
+</div>
+{% endif %}
+
+<div class="karte">
+  <h2>Protokoll des Wächters</h2>
+  {% if log %}<div class="st-log">{% for z in log %}{{ datum_de(z) }}
+{% endfor %}</div>
+  {% else %}<p><small>Noch keine Einträge. Hier steht, wenn etwas auffällt, repariert wurde oder wieder in Ordnung ist.</small></p>{% endif %}
+</div>
+{% endblock %}

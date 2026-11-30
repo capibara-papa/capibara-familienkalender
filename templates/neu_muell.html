@@ -1,0 +1,270 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+<script src="/static/neu.js"></script>
+{# test003 (Wunsch 15.11.): Müll-Abfuhr – Abfuhrkalender einbinden, Tonnen erkennen und einer Person zuweisen,
+   am Vorabend Aufgabe „… rausstellen“ für die zuständige Person. Nur Eltern. #}
+<style>
+  .mu-tonne { display: grid; grid-template-columns: 54px 1fr 54px; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+  .mu-tonne input, .mu-tonne select { margin: 0; }
+  .mu-tonne .mu-emoji { text-align: center; font-size: 1.3rem; padding: 6px 2px; }
+  .mu-tonne input[type=color] { height: 42px; padding: 2px; }
+  .mu-unter { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 64px auto; gap: 8px; align-items: center; }
+  .mu-symbol { display: flex; justify-content: center; align-items: center; }
+  .mu-unter small { color: #777; }
+  .mu-weg { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; color: #c33; white-space: nowrap; }
+  .mu-weg input { width: auto; }
+  @media (max-width: 600px) { .mu-unter { grid-template-columns: 1fr; } }
+  .mu-tag { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; margin: 6px 0;
+            background: #f6f8fc; border-left: 6px solid var(--f, #78909c); }
+  .mu-tag b { min-width: 92px; }
+  .mu-wahl { display: flex; gap: 8px; margin: 6px 0 4px; }
+  .mu-wahl label { flex: 1; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; background: #f6f8fc;
+                   cursor: pointer; font-weight: bold; border: 2px solid transparent; }
+  .mu-wahl label:has(input:checked) { border-color: var(--farbe-haupt); background: var(--farbe-haupt-hell); }
+  .mu-wahl input { width: auto; margin: 0; }
+  details.mu-hilfe summary { cursor: pointer; font-weight: bold; color: var(--farbe-haupt); margin: 6px 0; }
+  details.mu-hilfe ol { margin: 6px 0; padding-left: 22px; line-height: 1.55; }
+
+  .datei-abo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; padding: 6px 10px; border-radius: 10px; font-size: .88rem; }
+  .datei-abo form { margin: 0 0 0 auto; }
+  .datei-gruen { background: #e8f7ee; color: #1b5e20; }
+  .datei-gelb { background: #fff3cd; color: #7a5600; font-weight: bold; }
+  .datei-rot { background: #fde8e8; color: #a61b1b; font-weight: bold; }
+  .datei-knopf { display: inline-block; cursor: pointer; background: var(--farbe-haupt); color: #fff; border-radius: 8px; padding: 5px 12px; font-weight: bold; margin: 0; }
+</style>
+
+{% with hid="h_muell", titel="Müll-Abfuhr & Tonnen", punkte=[
+  "Bindet den Abfuhrkalender eurer Stadt ein – dann stehen die Abfuhrtage mit Tonnen-Farbe im Kalender.",
+  "Die Tonne wird am Namen des Termins erkannt (z. B. „Gelber Sack“ → 🟡 Gelbe Tonne). Welche Wörter zu welcher Tonne gehören, stellst du unten ein.",
+  "Jede Tonne kann einer Person zugewiesen werden. Diese Person bekommt die Abfuhr als Aufgabe „… rausstellen“ am Vorabend – zum Abhaken" ~ (", mit Punkten" if punkte_an() else "") ~ ".",
+  "In test003 gibt es keine Zeitpläne: Die Vorabend-Aufgabe entsteht, sobald nach der eingestellten Uhrzeit jemand die Übersicht öffnet."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte" id="muDienst">
+  <h2>🏢 Direkt vom Entsorger holen</h2>
+  <p><small>Wie bei Chefkoch: Du wählst hier aus, der Kalender holt die Abfuhrtermine selbst und hält sie <b>jeden Tag von selbst aktuell</b>.
+     Gesendet wird nur Gemeinde, Straße und Hausnummer.</small></p>
+  <label>Entsorger</label>
+  <select id="mdDienst">{% for k, d in abfall_dienste.items() %}<option value="{{ k }}">{{ d.name }}</option>{% endfor %}</select>
+  <div id="mdSchritte"></div>
+  <div id="mdArten" style="display:none;">
+    <label>Welche Abfuhren?</label>
+    <div id="mdArtenListe" style="display:flex; flex-wrap:wrap; gap:6px 14px; margin:4px 0 8px;"></div>
+    <label>Name</label><input id="mdName" value="Müllabfuhr" maxlength="60">
+    <button type="button" id="mdLos">🏢 Termine holen und übernehmen</button>
+  </div>
+  <div id="mdMeldung" style="margin-top:6px; color:#666;"></div>
+</div>
+
+<div class="karte">
+  <h2>🗑️ Abfuhrkalender einbinden</h2>
+  <details class="mu-hilfe" {% if not quellen %}open{% endif %}><summary>Wo bekomme ich den Abfuhrkalender?</summary>
+    <ol>
+      <li>Im Internet nach <b>„Abfallkalender“ + eure Stadt</b> (oder euren Landkreis / Abfallbetrieb) suchen.</li>
+      <li>Dort <b>Straße und Hausnummer</b> eingeben.</li>
+      <li>Nach <b>„Kalender abonnieren“, „iCal“ oder „ICS“</b> suchen:
+        <ul>
+          <li>Gibt es einen <b>Link</b> (beginnt mit <code>https://</code> oder <code>webcal://</code>) → „Link“ wählen und einfügen. Der Kalender bleibt dann von selbst aktuell. <b>Am besten!</b></li>
+          <li>Gibt es nur einen <b>Download</b> (Datei endet auf <code>.ics</code>) → „Datei“ wählen und hochladen. Einmal im Jahr neu hochladen.</li>
+        </ul></li>
+      <li>Apps wie <b>MüllALARM</b> oder <b>Abfall+</b> bieten oft auch „Exportieren / In Kalender übernehmen“ als .ics-Datei.</li>
+    </ol>
+  </details>
+  <div class="mu-wahl" id="muWahl">
+    <label><input type="radio" name="mu_art" value="link" checked> 🔗 Link</label>
+    <label><input type="radio" name="mu_art" value="datei"> 📄 Datei (.ics)</label>
+  </div>
+  <form method="post" id="muLink">
+    <input type="hidden" name="aktion" value="link">
+    <label>Name</label><input name="name" value="Müllabfuhr" maxlength="60">
+    <label>Link</label><input name="url" placeholder="https://… oder webcal://…" autocomplete="off" required>
+    <button type="submit">🔗 Verbinden und laden</button>
+  </form>
+  <form method="post" action="/kalender/datei" enctype="multipart/form-data" id="muDatei" style="display:none;">
+    <input type="hidden" name="art" value="muell">
+    <label>Name</label><input name="name" value="Müllabfuhr" maxlength="60">
+    <label>Datei</label><input type="file" name="datei" accept=".ics,text/calendar" required>
+    <button type="submit">📄 Hochladen und laden</button>
+  </form>
+
+  {% for q in quellen %}
+    <div style="border-top:1px solid #eee; padding:10px 0; margin-top:8px;">
+      <strong>{{ q.name }}</strong> <small>{% if q.abruf %}· 🏢 vom Entsorger · aktualisiert sich selbst{% elif q.datei_token %}· 📄 Datei{% else %}· 🔗 Link · aktualisiert sich selbst{% endif %}</small><br>
+      <small>{% if q.letzte_aktualisierung %}Zuletzt: {{ q.letzte_aktualisierung[8:10] }}.{{ q.letzte_aktualisierung[5:7] }}. {{ q.letzte_aktualisierung[11:16] }} Uhr · {{ q.anzahl }} Termine{% else %}Noch nicht geladen{% endif %}</small>
+      {% if q.fehler %}<br><small style="color:var(--farbe-gefahr);">⚠ Fehler: {{ q.fehler }}</small>{% endif %}
+      {% set di = datei_info(q) %}{% if di %}
+      <div class="datei-abo datei-{{ di.stufe }}">📄 Datei · {{ di.text }}
+        <form method="post" action="/kalender/{{ q.id }}/neue-datei" enctype="multipart/form-data" class="datei-neu">
+          <label class="datei-knopf">📄 Neue Datei<input type="file" name="datei" accept=".ics,text/calendar" onchange="this.form.submit()" hidden></label>
+        </form>
+      </div>{% endif %}
+      <div style="display:flex; gap:8px; margin-top:6px;">
+        <form method="post" action="/kalender/{{ q.id }}/aktualisieren"><input type="hidden" name="zurueck" value="/muell"><button style="width:auto; padding:6px 12px;">🔄 Aktualisieren</button></form>
+        <form method="post" action="/kalender/{{ q.id }}/loeschen" onsubmit="return confirm('Müll-Kalender wirklich entfernen?');"><input type="hidden" name="zurueck" value="/muell"><button style="width:auto; padding:6px 12px; background:#e55;">🗑 Entfernen</button></form>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="karte">
+  <h2>📆 Die nächsten 14 Tage</h2>
+  {% if not naechste %}<p><small>Keine Abfuhr in den nächsten 14 Tagen{% if not quellen %} – zuerst oben den Abfuhrkalender einbinden{% endif %}.</small></p>{% endif %}
+  {% for a in naechste %}
+    {% set d = a.datum %}
+    <div class="mu-tag" style="--f:{{ a.farbe }};">
+      <b>{{ d[8:10] }}.{{ d[5:7] }}.</b><span style="font-size:1.2rem; display:inline-flex;">{{ tonne_symbol(a.emoji, a.farbe, "1.4em") }}</span><span>{{ a.tonne }}</span>
+      <small style="margin-left:auto; color:#666;">{% if a.pname %}{{ a.pemoji }} {{ a.pname }}{% else %}niemand zugewiesen{% endif %}</small>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="karte">
+  <h2>🚮 Tonnen – erkennen und zuweisen</h2>
+  <p><small><b>Erkennungswörter</b>: Steht eins davon im Namen des Abfuhrtermins, ist diese Tonne gemeint (mit Komma trennen).
+     <b>Zuständig</b>: Wer die Tonne rausstellt.</small></p>
+  <form method="post">
+    <input type="hidden" name="aktion" value="tonnen">
+    {% for t in tonnen %}
+    <div class="mu-tonne">
+      <input type="hidden" name="tid" value="{{ t.id }}">
+      <span class="mu-symbol">{{ tonne_symbol(t.emoji, t.farbe, "2em") }}</span>
+      <input name="tonne_{{ t.id }}" value="{{ t.tonne }}" maxlength="30" aria-label="Name der Tonne">
+      <input type="color" name="farbe_{{ t.id }}" value="{{ t.farbe }}" aria-label="Farbe">
+      <div class="mu-unter">
+        <input name="muster_{{ t.id }}" value="{{ t.muster|replace('|', ', ') }}" aria-label="Erkennungswörter" placeholder="Erkennungswörter">
+        <input class="mu-emoji" name="emoji_{{ t.id }}" value="{{ '' if t.emoji in tonnen_punkte else t.emoji }}" maxlength="4"
+               placeholder="🗑" title="Eigenes Emoji statt der Tonne (leer lassen = Tonne)" aria-label="Eigenes Emoji">
+        <select name="person_{{ t.id }}" aria-label="Zuständig">
+          <option value="">– niemand –</option>
+          {% for p in leute %}<option value="{{ p.id }}" {% if t.person_id == p.id %}selected{% endif %}>{{ p.emoji }} {{ p.name }}</option>{% endfor %}
+        </select>
+        <label class="mu-weg"><input type="checkbox" name="weg_{{ t.id }}" value="1"> entfernen</label>
+      </div>
+    </div>
+    {% endfor %}
+    <div class="mu-tonne" style="background:#f9fbff;">
+      <input type="hidden" name="tid" value="neu">
+      <span class="mu-symbol">{{ tonne_bild("#7cb342", "2em") }}</span>
+      <input name="tonne_neu" maxlength="30" placeholder="➕ neue Tonne, z. B. Grünschnitt" aria-label="Name der neuen Tonne">
+      <input type="color" name="farbe_neu" value="#7cb342" aria-label="Farbe der neuen Tonne">
+      <div class="mu-unter">
+        <input name="muster_neu" placeholder="Erkennungswörter, z. B. grünschnitt, baum" aria-label="Erkennungswörter der neuen Tonne">
+        <input class="mu-emoji" name="emoji_neu" value="" maxlength="4" placeholder="🗑" title="Eigenes Emoji statt der Tonne (leer lassen = Tonne)" aria-label="Eigenes Emoji der neuen Tonne">
+        <select name="person_neu" aria-label="Zuständig für die neue Tonne">
+          <option value="">– niemand –</option>
+          {% for p in leute %}<option value="{{ p.id }}">{{ p.emoji }} {{ p.name }}</option>{% endfor %}
+        </select>
+        <span></span>
+      </div>
+    </div>
+    <button type="submit" style="margin-top:10px;">💾 Tonnen speichern</button>
+  </form>
+</div>
+
+<div class="karte">
+  <h2>⏰ Erinnerung am Vorabend</h2>
+  <form method="post">
+    <input type="hidden" name="aktion" value="erinnerung">
+    <label style="display:flex; align-items:center; gap:8px; font-weight:bold;">
+      <input type="checkbox" name="erinnerung" value="1" style="width:auto;" {% if erinnerung %}checked{% endif %}>
+      🔔 Am Abend vorher erinnern
+    </label>
+    <label>Um wie viel Uhr?</label>
+    <input type="time" name="uhrzeit" value="{{ uhrzeit }}" style="max-width:160px;">
+    <label style="display:flex; align-items:center; gap:8px; margin-top:10px;">
+      <input type="checkbox" name="aufgabe" value="1" style="width:auto;" {% if aufgabe %}checked{% endif %}>
+      📋 Als Aufgabe für die zuständige Person – am Vorabend, zum Abhaken
+    </label>
+    <small style="color:#777;">Mit Haken steht die Abfuhr bei der zuständigen Person als Aufgabe „… rausstellen“ (Uhrzeit wie oben, {% if punkte_an() %}mit Punkten
+      und {% endif %}Konfetti beim Abhaken). Tonnen ohne Zuständige bleiben ein ganztägiger Eintrag im Kalender.<br>
+      Die Erinnerung kommt als Nachricht an die zuständige Person – ist niemand zugewiesen, an die Eltern. Voreingestellt: 18:00 Uhr.</small>
+    <button type="submit" style="margin-top:10px;">💾 Speichern</button>
+  </form>
+</div>
+
+{% if arten %}
+<div class="karte">
+  <h2>🧾 Was steht in eurem Abfuhrkalender?</h2>
+  <p><small>Haken weg = wird im Kalender und bei der Erinnerung nicht gezeigt (z. B. „Gelber Sack“, wenn ihr eine Gelbe Tonne habt).
+     Bleibt auch nach jeder Aktualisierung so. Gleiche Tonne am selben Tag wird ohnehin nur einmal gezeigt.</small></p>
+  <form method="post">
+    <input type="hidden" name="aktion" value="arten">
+    {% for a in arten %}
+    <label class="mu-tag" style="--f:{{ a.tonne.farbe if a.tonne else '#78909c' }}; cursor:pointer; font-weight:normal;">
+      <input type="hidden" name="titel" value="{{ a.titel }}">
+      <input type="checkbox" name="zeigen" value="{{ a.titel }}" style="width:auto; margin:0;" {% if a.an %}checked{% endif %}>
+      <b style="min-width:0;">{{ a.titel }}</b>
+      <small style="margin-left:auto; color:#666;">{% if a.tonne %}{{ tonne_symbol(a.tonne.emoji, a.tonne.farbe) }} {{ a.tonne.tonne }}{% else %}nicht erkannt{% endif %} · {{ a.anzahl }}×</small>
+    </label>
+    {% endfor %}
+    <button type="submit" style="margin-top:10px;">💾 Speichern</button>
+  </form>
+</div>
+{% endif %}
+
+<script>
+  // Direkt vom Entsorger: Schritt für Schritt auswählen (Gemeinde → Ortsteil → Straße → Hausnummer → Abfallarten)
+  (function () {
+    var dienst = document.getElementById("mdDienst"), schritte = document.getElementById("mdSchritte");
+    var artenBox = document.getElementById("mdArten"), artenListe = document.getElementById("mdArtenListe"), meldung = document.getElementById("mdMeldung");
+    var auswahl = {}, reihe = [];   // reihe: gewählte Felder in Reihenfolge
+    function senden(pfad, daten) {
+      return fetch(pfad, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                           body: JSON.stringify(daten) }).then(function (r) { return r.json(); });
+    }
+    function weiter() {
+      meldung.textContent = "⏳ Frage beim Entsorger nach …"; artenBox.style.display = "none";
+      senden("/muell/dienst/schritt", { dienst: dienst.value, auswahl: auswahl }).then(function (d) {
+        meldung.textContent = d.fehler || "";
+        if (d.fehler) { return; }
+        if (d.arten && d.arten.length) {
+          artenListe.textContent = "";
+          d.arten.forEach(function (a) {
+            var l = document.createElement("label"); l.style.cssText = "display:inline-flex; align-items:center; gap:6px; font-weight:normal; margin:0;";
+            l.innerHTML = '<input type="checkbox" checked style="width:auto; margin:0;">'; l.querySelector("input").value = a[0];
+            l.appendChild(document.createTextNode(a[1])); artenListe.appendChild(l);
+          });
+          artenBox.style.display = ""; return;
+        }
+        if (!d.feld) { meldung.textContent = "Für diese Auswahl gibt es keine Termine."; return; }
+        var w = document.createElement("div"); w.dataset.feld = d.feld;
+        w.innerHTML = "<label></label><select><option value=''>Bitte auswählen …</option></select>";
+        w.querySelector("label").textContent = d.name;
+        var sel = w.querySelector("select");
+        d.optionen.forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
+        sel.addEventListener("change", function () {
+          var i = reihe.indexOf(d.feld);       // spätere Schritte verwerfen, wenn ein früherer geändert wird
+          reihe.slice(i + 1).forEach(function (f) { delete auswahl[f]; var x = schritte.querySelector('[data-feld="' + f + '"]'); if (x) { x.remove(); } });
+          reihe = reihe.slice(0, i + 1);
+          if (sel.value) { auswahl[d.feld] = sel.value; weiter(); } else { delete auswahl[d.feld]; artenBox.style.display = "none"; }
+        });
+        schritte.appendChild(w); reihe.push(d.feld); sel.focus();
+      }).catch(function () { meldung.textContent = "Der Entsorger ist gerade nicht erreichbar."; });
+    }
+    function neu() { auswahl = {}; reihe = []; schritte.textContent = ""; weiter(); }
+    dienst.addEventListener("change", neu);
+    document.getElementById("mdLos").addEventListener("click", function () {
+      var arten = [].map.call(artenListe.querySelectorAll("input:checked"), function (x) { return x.value; });
+      if (!arten.length) { meldung.textContent = "Bitte mindestens eine Abfuhr anhaken."; return; }
+      this.disabled = true; meldung.textContent = "⏳ Hole die Termine …";
+      senden("/muell/dienst/uebernehmen", { dienst: dienst.value, auswahl: auswahl, arten: arten, name: document.getElementById("mdName").value })
+        .then(function (d) { if (d.ok) { location.reload(); } else { meldung.textContent = d.fehler; document.getElementById("mdLos").disabled = false; } });
+    });
+    neu();
+  })();
+
+  // Farbe ändern -> Tonnen-Bild färbt sich gleich mit
+  document.querySelectorAll('.mu-tonne input[type=color]').forEach(function (c) {
+    c.addEventListener("input", function () {
+      c.closest(".mu-tonne").querySelectorAll(".mu-symbol [data-f]").forEach(function (x) { x.setAttribute("fill", c.value); });
+    });
+  });
+
+  // Link oder Datei: passendes Formular zeigen
+  document.getElementById("muWahl").addEventListener("change", function (e) {
+    var datei = e.target.value === "datei";
+    document.getElementById("muLink").style.display = datei ? "none" : "";
+    document.getElementById("muDatei").style.display = datei ? "" : "none";
+  });
+</script>
+{% endblock %}

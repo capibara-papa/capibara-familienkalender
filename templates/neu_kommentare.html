@@ -1,0 +1,53 @@
+{# test003 / Funktion 4: Kommentare an Terminen – erscheinen im Termin-Fenster des Wochenkalenders #}
+<script src="/static/neu.js"></script>
+<style>
+  .km-bereich { margin-top: 12px; border-top: 1px solid #eee; padding-top: 10px; }
+  .km-bereich h4 { margin: 0 0 6px; }
+  .km-eintrag { display: flex; gap: 8px; align-items: flex-start; padding: 5px 0; }
+  .km-eintrag .km-text { flex: 1; background: #f4f6fb; border-radius: 10px; padding: 6px 10px; white-space: pre-wrap; }
+  .km-eintrag small { color: #888; }
+  .km-eintrag button { width: auto; margin: 0; padding: 2px 8px; background: none; color: #d9534f; }
+  .km-neu { display: flex; gap: 6px; margin-top: 6px; }
+  .km-neu input { margin: 0; }
+  .km-neu button { width: auto; margin: 0; }
+</style>
+<script>
+(function () {
+  if (typeof zeigeTermin !== "function" || !ANGEMELDET) return;
+  const alt = zeigeTermin;
+
+  async function laden(tid, box) {
+    let l;
+    try { l = await fos("GET", `/termine/${tid}/kommentare`); } catch (e) { box.remove(); return; }
+    const liste = box.querySelector(".km-liste");
+    liste.innerHTML = l.length ? l.map(k => `<div class="km-eintrag"><span>${esc(k.emoji)}</span>
+        <div class="km-text"><b>${esc(k.name)}</b> <small>${esc(k.zeit.slice(8, 10) + "." + k.zeit.slice(5, 7) + ". " + k.zeit.slice(11, 16))}</small><br>${esc(k.text)}</div>
+        ${k.eigen || IST_ELTERN ? `<button type="button" data-k="${k.id}" title="Kommentar löschen">✕</button>` : ""}</div>`).join("")
+      : '<small style="color:#999;">Noch keine Kommentare.</small>';
+    liste.querySelectorAll("button[data-k]").forEach(b => b.onclick = async () => {
+      if (!confirm("Kommentar löschen?")) return;
+      await fos("DELETE", "/kommentare/" + b.dataset.k).catch(() => {});
+      laden(tid, box);
+    });
+  }
+
+  window.zeigeTermin = function (el) {
+    alt(el);
+    const d = el.dataset;
+    if (d.bearbeitbar !== "1" || !/^\d+$/.test(d.id || "")) return;  // nur eigene Termine (nicht Schule/Verein/Feiertage)
+    const box = document.createElement("div");
+    box.className = "km-bereich";
+    box.innerHTML = `<h4>💬 Kommentare</h4><div class="km-liste"><small style="color:#999;">lädt …</small></div>
+      <form class="km-neu"><input maxlength="500" placeholder="z. B. Ich bringe Kuchen mit" required>
+      <button type="submit">Senden</button></form>`;
+    document.getElementById("popListe").appendChild(box);
+    box.querySelector("form").onsubmit = async (e) => {
+      e.preventDefault();
+      const inp = box.querySelector("input");
+      try { await fos("POST", `/termine/${d.id}/kommentare`, { text: inp.value }); inp.value = ""; laden(d.id, box); }
+      catch (err) { /* Meldung kommt (z. B. vergangene Termine sind schreibgeschützt) */ }
+    };
+    laden(d.id, box);
+  };
+})();
+</script>

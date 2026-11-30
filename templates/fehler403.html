@@ -1,0 +1,11 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+<div class="karte" style="text-align:center; max-width:460px; margin:0 auto;">
+  <div style="font-size:3.4rem">🚫</div>
+  <h2>Hier darfst du nicht rein</h2>
+  <p>Diese Seite ist nur für Mama und Papa. Der Versuch wurde im Logbuch notiert.</p>
+  <button type="button" onclick="history.length > 1 ? history.back() : (window.location.href = '/')">⬅ Zurück</button>
+  <a href="/" style="display:block; margin-top:10px;">🏠 Zur Wochenübersicht</a>
+</div>
+<script>setTimeout(function () { window.SPRACHE && SPRACHE.anlass("petzen"); }, 400);   // 26.11.: „Soll ich petzen gehen?“</script>
+{% endblock %}

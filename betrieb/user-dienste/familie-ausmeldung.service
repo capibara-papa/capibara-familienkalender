@@ -1,0 +1,15 @@
+# 23.11.2026: Beim Ausschalten/Neustart Handy-Nachricht an die Eltern (melde_aus.py läuft beim Stoppen dieses Dienstes)
+[Unit]
+Description=Familienkalender: Abschalt-Nachricht an die Eltern
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+WorkingDirectory=/home/BENUTZER/familie/app
+ExecStop=/home/BENUTZER/familie/venv/bin/python /home/BENUTZER/familie/app/melde_aus.py
+TimeoutStopSec=25
+
+[Install]
+WantedBy=default.target

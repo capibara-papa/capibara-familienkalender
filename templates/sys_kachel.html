@@ -1,0 +1,48 @@
+{# 24.11.2026 (Wunsch): System-Kachel unten bei den Countdowns – Temperatur des Kalender-Rechners groß und farbig,
+   dazu Prozessor-Last und Arbeitsspeicher als Balken. Ein/aus: Einstellungen → 🖥 Wandbildschirm.
+   Kiosk-Regel: keine Dauer-Animation – alle 15 s neue Zahlen, dann neu zeichnen; unter dem Schoner ruht sie. #}
+<div id="sysKarte" title="Kalender-Rechner: Temperatur und Auslastung">
+  <script type="application/json" id="sysDaten">{{ sys_werte()|tojson }}</script>
+</div>
+<style>
+  .unten-reihe > #sysKarte { flex: 0 0 240px; max-width: 240px; box-sizing: border-box; border-radius: 16px; position: relative;
+    overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,.15); background: linear-gradient(160deg, #1f2937 0%, #111827 100%); }
+  #sysKarte svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #sysKarte text { font-family: system-ui, "Segoe UI", sans-serif; fill: #fff; }
+</style>
+<script>
+  (function () {
+    function farbe(t) { return t == null ? "#adb5bd" : t < 60 ? "#51cf66" : t < 75 ? "#fcc419" : t < 85 ? "#ff922b" : "#ff6b6b"; }
+    function balken(y, name, wert, f) {
+      var v = wert == null ? 0 : Math.max(0, Math.min(100, wert));
+      return '<text x="20" y="' + (y - 7) + '" font-size="16" font-weight="700">' + name + '</text>' +
+             '<text x="280" y="' + (y - 7) + '" font-size="16" font-weight="700" text-anchor="end">' + (wert == null ? "–" : v + " %") + '</text>' +
+             '<rect x="20" y="' + y + '" width="260" height="12" rx="6" fill="rgba(255,255,255,.15)"/>' +
+             '<rect x="20" y="' + y + '" width="' + (2.6 * v).toFixed(1) + '" height="12" rx="6" fill="' + f + '"/>';
+    }
+    function zeichnen(k, d) {
+      var t = d.temp, f = farbe(t), s = [];
+      s.push('<svg viewBox="0 0 300 210" preserveAspectRatio="xMidYMid meet" aria-hidden="true">');
+      s.push('<text x="20" y="28" font-size="14" font-weight="700" opacity=".75" letter-spacing="1">🖥 RECHNER</text>');
+      s.push('<text x="20" y="92" font-size="58" font-weight="800" fill="' + f + '">' + (t == null ? "–" : t) + '<tspan font-size="30">°C</tspan></text>');
+      var hoehe = t == null ? 0 : Math.max(0, Math.min(1, (t - 30) / 70));   // Thermometer 30–100 °C
+      s.push('<rect x="262" y="22" width="16" height="70" rx="8" fill="rgba(255,255,255,.15)"/>');
+      s.push('<rect x="262" y="' + (22 + 70 * (1 - hoehe)).toFixed(1) + '" width="16" height="' + (70 * hoehe).toFixed(1) + '" rx="8" fill="' + f + '"/>');
+      s.push(balken(130, "CPU", d.cpu, d.cpu != null && d.cpu > 80 ? "#ff922b" : "#4dabf7"));
+      s.push(balken(172, "RAM", d.ram, "#b197fc"));
+      var unten = (d.last != null ? "Last " + String(d.last).replace(".", ",") : "") + (d.laeuft_h != null ? " · läuft " + (d.laeuft_h < 48 ? String(d.laeuft_h).replace(".", ",") + " h" : Math.round(d.laeuft_h / 24) + " Tage") : "");
+      s.push('<text x="150" y="203" font-size="12.5" text-anchor="middle" opacity=".75">' + unten + '</text></svg>');
+      var alt = k.querySelector("svg"); if (alt) { alt.remove(); }
+      k.insertAdjacentHTML("beforeend", s.join(""));
+    }
+    var k = document.getElementById("sysKarte"), q = document.getElementById("sysDaten");
+    if (!k || !q) { return; }
+    try { zeichnen(k, JSON.parse(q.textContent)); } catch (e) { /* nächster Versuch gleich */ }
+    function holen() {
+      if (document.documentElement.classList.contains("schoner-an") || document.hidden) { return; }   // unter dem Schoner ruht alles
+      fetch("/rechner-werte.json", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { zeichnen(k, d); }).catch(function () {});
+    }
+    setTimeout(holen, 2000);   // erste Abfrage liefert die CPU-Last erst ab der zweiten Messung
+    setInterval(holen, 15000);
+  })();
+</script>

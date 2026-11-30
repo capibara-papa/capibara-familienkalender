@@ -1,0 +1,124 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+<script src="/static/neu.js"></script>
+{# 21.11.2026 (Wunsch): Stundenplan aus WebUntis als Termine im Kalender – je Kind an/aus. Logik: webuntis.py #}
+<style>
+  .wu-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 0; border-bottom: 1px solid #eee; }
+  .wu-kind:last-child { border-bottom: 0; }
+  .wu-name { font-size: 1.15rem; font-weight: bold; flex: 1 1 180px; }
+  .wu-name small { display: block; font-weight: normal; color: #555; font-size: .85rem; }
+  .wu-schalter { width: auto; min-width: 150px; padding: 10px 16px; font-size: 1rem; border-radius: 10px; }
+  .wu-an { background: #2e7d32; } .wu-aus { background: #9e9e9e; }
+  .wu-fehler { color: #b3261e; flex-basis: 100%; }
+  .wu-person { display: flex; gap: 6px; align-items: center; }
+  .wu-person select { width: auto; }
+  .wu-form label { display: block; margin-top: 8px; font-weight: bold; }
+  .wu-form input { width: 100%; max-width: 420px; }
+  .wu-reihe, .wu-leute { display: flex; flex-wrap: wrap; gap: 8px 12px; flex-basis: 100%; }
+  .wu-leute label { display: flex; align-items: center; gap: 6px; font-size: 1.05rem; }
+  .wu-leute input { width: 22px; height: 22px; }
+  .wu-erinnern { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; background: #f6f8fc; border-radius: 10px; padding: 10px; }
+  .wu-zeichen { display: grid; grid-template-columns: 2.2em 1fr; gap: 4px 6px; max-width: 520px; }
+</style>
+
+{% with hid="h_webuntis", titel="WebUntis – Stundenplan im Kalender", punkte=[
+  "Hier holt sich der Kalender den Stundenplan von Lena und Max aus WebUntis. Jede Schulstunde steht dann als Termin in der Spalte des Kindes: Uhrzeit, Fach, Raum und Lehrer (z. B. „Mathematik · A208 · Derks“).",
+  "Zeichen vorn im Titel: ❌ Stunde fällt aus · 🔄 Vertretung oder anderer Raum · 📝 Klassenarbeit/Test · 🏠 Hausaufgabe ist an diesem Tag fällig. Die Einzelheiten stehen beim Antippen des Termins.",
+  "Für jedes Kind gibt es drei Schalter: 📚 Stundenplan (die Schulstunden), 🏠 Hausaufgaben (eigener, ganztägiger Eintrag am Tag, an dem sie fällig sind – z. B. „🏠 Mathematik: Mini-Test …“) und 🔔 Erinnerung. Aus = die Einträge verschwinden sofort, wieder an = sie werden neu geholt.",
+  "🔔 Erinnerung: Wer angehakt ist, bekommt ab der eingestellten Uhrzeit eine Nachricht in der ntfy-App aufs Handy – bei Hausaufgaben an jedem Tag ab dem gewählten Vorlauf (1 bis 5 Tage vorher, z. B. bei 2: übermorgen und morgen), bei Tests und Klassenarbeiten jeden Tag ab 5 Tage vorher, mit den Themen, wenn die Lehrkraft welche eingetragen hat. Je Sache und Tag nur eine Nachricht. Dafür müssen die Handy-Erinnerungen eingeschaltet sein (Einstellungen → Handy-Erinnerungen).",
+  "Der Kalender schaut alle 30 Minuten bei WebUntis nach – Änderungen der Schule kommen also von selbst. Geholt werden die letzte Woche und die nächsten 4 Wochen. Bei WebUntis wird nie etwas verändert.",
+  "Einrichten oder neuer Schlüssel: In WebUntis (Browser) oben rechts auf dein Profil → „Freigaben“ → bei „Zugriff über Untis Mobile“ auf „Anzeigen“. Unter dem QR-Code stehen „Benutzer“ und „Schlüssel“ – beides unten eintragen und speichern. Dein Passwort brauchst du dafür nicht.",
+  "Hilfe, wenn etwas nicht klappt: Steht „Anmeldung klappt nicht“, wurde der Schlüssel in WebUntis neu erzeugt oder gesperrt – dann den neuen Schlüssel unten eintragen. Steht „nicht erreichbar“, ist WebUntis oder das Internet gerade weg; die bisherigen Stunden bleiben stehen und es geht beim nächsten Abruf weiter. Den Kalender ganz entfernen geht unter Einstellungen → Kalender einbinden."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h2>🏫 WebUntis – Stundenplan</h2>
+  {% if not zugang %}
+    <p>Noch nicht eingerichtet. Bitte unten Benutzer und Schlüssel eintragen.</p>
+  {% else %}
+    <p><small>Angemeldet als <b>{{ zugang.benutzer }}</b> bei {{ zugang.server }}</small></p>
+    {% if not quellen %}<p>Noch keine Kinder gefunden – bitte unten den Zugang noch einmal speichern.</p>{% endif %}
+    {% for q in quellen %}
+    <div class="wu-kind">
+      <div class="wu-name">{{ q.pemoji or "🎒" }} {{ q.pname or q.name }}
+        <small>{% if q.letzte_aktualisierung %}{{ q.anzahl }} Einträge · zuletzt {{ q.letzte_aktualisierung[8:10] }}.{{ q.letzte_aktualisierung[5:7] }}. {{ q.letzte_aktualisierung[11:16] }} Uhr
+          {% else %}noch nicht geladen{% endif %} · Schüler-Nr. {{ q.kind }}</small>
+      </div>
+      <form method="post" action="/webuntis/{{ q.id }}/person" class="wu-person">
+        <label for="wuP{{ q.id }}"><small>Spalte:</small></label>
+        <select id="wuP{{ q.id }}" name="person_id" onchange="this.form.submit()">
+          <option value="">👨‍👩‍👦 Ganze Familie</option>
+          {% for p in leute %}<option value="{{ p.id }}" {% if p.id == q.person_id %}selected{% endif %}>{{ p.emoji or "" }} {{ p.name }}</option>{% endfor %}
+        </select>
+      </form>
+      {# 21.11.2026 (Wunsch): drei getrennte Schalter je Kind #}
+      <div class="wu-reihe">
+        <form method="post" action="/webuntis/{{ q.id }}/schalten">
+          <input type="hidden" name="an" value="{{ '1' if q.aus else '0' }}">
+          <button class="wu-schalter {{ 'wu-aus' if q.aus else 'wu-an' }}" aria-pressed="{{ 'false' if q.aus else 'true' }}">
+            📚 Stundenplan: {% if q.aus %}aus{% else %}an{% endif %}</button>
+        </form>
+        <form method="post" action="/webuntis/{{ q.id }}/hausaufgaben">
+          <input type="hidden" name="an" value="{{ '0' if q.ha else '1' }}">
+          <button class="wu-schalter {{ 'wu-an' if q.ha else 'wu-aus' }}" aria-pressed="{{ 'true' if q.ha else 'false' }}">
+            🏠 Hausaufgaben: {% if q.ha %}an{% else %}aus{% endif %}</button>
+        </form>
+      </div>
+      <form method="post" action="/webuntis/{{ q.id }}/erinnerung" class="wu-erinnern">
+        <b>🔔 Hausaufgaben-Erinnerung aufs Handy an:</b>
+        <div class="wu-leute">
+          {% for p in leute %}<label><input type="checkbox" name="pid" value="{{ p.id }}" {% if p.id in q.ntfy %}checked{% endif %}> {{ p.emoji or "" }} {{ p.name.split()[0] }}</label>{% endfor %}
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0;">🏠 Hausaufgaben erinnern ab
+          <select name="vorlauf" style="width:auto; margin:0; min-height:40px;">
+            {% for n in range(1, 6) %}<option value="{{ n }}" {% if q.vorlauf == n %}selected{% endif %}>{{ n }} {{ "Tag" if n == 1 else "Tagen" }} vorher</option>{% endfor %}
+          </select> <small>(jeden Tag bis zum Vortag)</small></label>
+        <small>📝 Tests und Klassenarbeiten: jeden Tag ab 5 Tage vorher, mit Themen.</small>
+        <button class="wu-schalter {{ 'wu-an' if q.ntfy else 'wu-aus' }}">{% if q.ntfy %}💾 Speichern (Erinnerung an){% else %}💾 Speichern (Erinnerung aus){% endif %}</button>
+        <small>Niemand angehakt = keine Erinnerung.</small>
+      </form>
+      {% if q.fehler %}<small class="wu-fehler">⚠ {{ q.fehler }}</small>{% endif %}
+    </div>
+    {% endfor %}
+    {% if quellen %}
+    {# 22.11.2026 (Wunsch): Uhrzeit der Erinnerung einstellbar – gilt für beide Kinder #}
+    <form method="post" action="/webuntis/erinnern-um" class="wu-erinnern" style="margin-top:10px; flex-direction:row; align-items:center; flex-wrap:wrap;">
+      <b>🕓 Erinnerung täglich ab</b>
+      <input type="time" name="um" value="{{ erinnern_um }}" required style="width:auto; margin:0; min-height:40px;">
+      <span>Uhr</span>
+      <button class="wu-schalter wu-an" style="width:auto;">💾 Speichern</button>
+    </form>
+    <form method="post" action="/webuntis/aktualisieren" style="margin-top:10px;">
+      <button style="width:auto; padding:8px 14px;">🔄 Jetzt aktualisieren</button>
+    </form>
+    {% endif %}
+  {% endif %}
+</div>
+
+<div class="karte">
+  <h3>Was die Zeichen bedeuten</h3>
+  <div class="wu-zeichen">
+    <span>❌</span><span>Die Stunde fällt aus</span>
+    <span>🔄</span><span>Vertretung (anderer Lehrer) oder anderer Raum</span>
+    <span>📝</span><span>Klassenarbeit oder Test</span>
+    <span>🏠</span><span>Hausaufgabe ist an diesem Tag fällig – eigener Eintrag (oder in der Stunde, wenn „Hausaufgaben“ aus ist)</span>
+  </div>
+</div>
+
+<div class="karte">
+  <h3>🔑 {% if zugang %}Neuen Schlüssel eintragen{% else %}Zugang einrichten{% endif %}</h3>
+  <p><small>WebUntis im Browser → Profil (oben rechts) → „Freigaben“ → „Zugriff über Untis Mobile“ → „Anzeigen“.
+    Der Schlüssel wird nur auf dem Kalender-Rechner gespeichert und hier nie wieder angezeigt.</small></p>
+  <form method="post" action="/webuntis/zugang" class="wu-form" autocomplete="off">
+    <label for="wuB">Benutzer</label>
+    <input id="wuB" name="benutzer" required placeholder="steht unter dem QR-Code" autocomplete="off" spellcheck="false">
+    <label for="wuS">Schlüssel</label>
+    <input id="wuS" name="schluessel" required placeholder="16 Zeichen, z. B. ABCD EFGH …" autocomplete="off" spellcheck="false" autocapitalize="characters">
+    <details style="margin-top:8px;"><summary><small>Andere Schule (nur wenn nötig)</small></summary>
+      <label for="wuU">Url</label><input id="wuU" name="server" placeholder="{{ standard.server }}">
+      <label for="wuSch">Schule</label><input id="wuSch" name="schule" placeholder="{{ standard.schule }}">
+    </details>
+    <button style="width:auto; margin-top:12px; padding:10px 16px;">💾 Prüfen und speichern</button>
+  </form>
+</div>
+{% endblock %}

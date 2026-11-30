@@ -1,0 +1,81 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 29.11.2026: 🔄 Punkte zurücksetzen mit Rückgängig (bereich_punkte.py) – nur Eltern, auch bei Punkte AUS erreichbar #}
+<style>
+  .pz-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--abstand-s); }
+  .pz-liste li { display: flex; justify-content: space-between; gap: var(--abstand-l); padding: var(--abstand-m);
+                 background: var(--flaeche); border-radius: var(--rund-klein); }
+  .pz-zeile { display: flex; flex-wrap: wrap; gap: var(--abstand-m); align-items: center; }
+  .pz-zeile select { width: auto; min-width: 220px; margin: 0; }
+  .pz-zeile button, .pz-zeile .pz-knopf { width: auto; margin: 0; }
+  .pz-knopf { display: inline-block; padding: 10px 16px; border-radius: var(--rund-klein); background: var(--farbe-haupt-hell);
+              color: var(--farbe-haupt); font-weight: bold; text-decoration: none; }
+  .pz-gefahr { background: var(--farbe-gefahr); }
+  .pz-warn { border-left: 6px solid var(--farbe-gefahr); }
+  .pz-gut { border-left: 6px solid var(--farbe-gut); }
+</style>
+
+{% with hid="h_punkte_zuruecksetzen", titel="So funktioniert „Punkte zurücksetzen“", punkte=[
+  "Hier setzt du den Punktestand auf 0 – für alle oder für eine Person. Zuerst auswählen und „Weiter“ tippen, dann siehst du genau, was passiert („Lena: 120 → 0“), und bestätigst.",
+  "Es wird nichts gelöscht: Das Zurücksetzen ist eine eigene Buchung im Verlauf. Podest des Monats, Abzeichen, Team-Ziel und der Verlauf bleiben, wie sie sind.",
+  "Danach erscheint „↩ Rückgängig“. Es gibt die abgezogenen Punkte zurück. Was seitdem neu verdient wurde, bleibt dazu erhalten. Rückgängig geht nur für das letzte Zurücksetzen und nur einmal – ein neues Zurücksetzen ersetzt das Rückgängig des vorherigen.",
+  "Warten noch Beloni-Wünsche (Belohnung angefragt), musst du die erst entscheiden – sonst fehlen später die Punkte dafür.",
+  "Das geht auch, wenn Punkte oder Belohnungen ausgeschaltet sind (Einstellungen → Module & Bereiche)."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h2>🔄 Punkte zurücksetzen</h2>
+  {% if not punkte_an() %}<p>⭐ Punkte sind gerade <b>aus</b> – Zurücksetzen geht trotzdem. Die Stände bleiben gespeichert.</p>{% endif %}
+  <ul class="pz-liste">
+    {% for p in leute %}<li><span>{{ p.emoji }} {{ p.name }}</span><b>{{ p.stand }} Punkte</b></li>{% endfor %}
+  </ul>
+  <form method="get" class="pz-zeile" style="margin-top: var(--abstand-l);">
+    <select name="wer" aria-label="Wessen Punkte?">
+      <option value="alle" {% if wer == "alle" %}selected{% endif %}>👨‍👩‍👧‍👦 Alle</option>
+      {% for p in leute %}<option value="{{ p.id }}" {% if wer == p.id|string %}selected{% endif %}>{{ p.emoji }} {{ p.name }}</option>{% endfor %}
+    </select>
+    <button type="submit">Weiter ›</button>
+  </form>
+</div>
+
+{% if gewaehlt %}
+<div class="karte {{ 'pz-warn' if wuensche or vorschau else '' }}" id="pz-abfrage">
+  <h2>Sicher?</h2>
+  {% if wuensche %}
+    <p>⏳ <b>Erst {{ wuensche }} offene Beloni-Wünsche entscheiden</b> – dann geht das Zurücksetzen.</p>
+    {% if beloni_an %}<a class="pz-knopf" href="/beloni">🎁 Zu den Beloni-Wünschen ›</a>
+    {% else %}<p>Belohnungen sind gerade aus. Schalte sie kurz ein (<a href="/einstellungen/bereiche">Module &amp; Bereiche</a>) und entscheide die Wünsche.</p>{% endif %}
+  {% elif not vorschau %}
+    <p>Nichts zurückzusetzen – die Punkte stehen schon auf 0.</p>
+  {% else %}
+    <ul class="pz-liste">
+      {% for p in vorschau %}<li><span>{{ p.emoji }} {{ p.name }}</span><b>{{ p.stand }} → 0</b></li>{% endfor %}
+    </ul>
+    <p>Podest, Abzeichen und Team-Ziel bleiben. Danach kannst du es mit „↩ Rückgängig“ zurückholen.
+      {% if letzt and not letzt.zurueck %}<br><b>Achtung:</b> Das Rückgängig vom {{ letzt.zeit }} Uhr geht danach nicht mehr – es gilt nur das neue.{% endif %}</p>
+    <form method="post" class="pz-zeile" onsubmit="this.querySelector('button').disabled = true;">
+      <input type="hidden" name="aktion" value="zuruecksetzen">
+      <input type="hidden" name="wer" value="{{ wer }}">
+      <button type="submit" class="pz-gefahr">🔄 Jetzt auf 0 setzen</button>
+      <a class="pz-knopf" href="/punkte-zuruecksetzen">Abbrechen</a>
+    </form>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if letzt %}
+<div class="karte pz-gut" id="pz-letzt">
+  <h2>↩ Letztes Zurücksetzen</h2>
+  <p>{{ letzt.zeit }} Uhr{% if letzt.von %} von {{ letzt.von }}{% endif %}: {{ letzt.text }}</p>
+  {% if letzt.zurueck %}
+    <p>Wurde am {{ letzt.zurueck }} Uhr rückgängig gemacht.</p>
+  {% else %}
+    <form method="post" class="pz-zeile" onsubmit="this.querySelector('button').disabled = true;">
+      <input type="hidden" name="aktion" value="rueckgaengig">
+      <input type="hidden" name="reset_id" value="{{ letzt.id }}">
+      <button type="submit">↩ Rückgängig (Stand vom {{ letzt.zeit }})</button>
+    </form>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

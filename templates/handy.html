@@ -1,0 +1,673 @@
+<!doctype html>
+{# Schritt 220: Handy-/Tablet-Ansicht - schnell, schlicht, ohne Animationen, direkt bearbeitbar #}
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Familie</title>
+  <link rel="manifest" href="/manifest.json">
+  {% set hgf = hg_farben() %}{# 18.11.: oben die obere Farbe des gewählten Hintergrunds – sonst wie bisher #}
+  <meta name="theme-color" content="{{ hgf[0] if hgf else farbe }}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Familie">
+  <link rel="apple-touch-icon" href="/handy-icon.png?g=180">
+  <link rel="icon" href="/handy-icon.png?g=192">
+  <style>
+    :root { --farbe: {{ farbe }}; --rand: 12px; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; animation: none !important; transition: none !important; }
+    html { scroll-behavior: auto; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #eef1f7; color: #222;
+           padding-bottom: calc(70px + env(safe-area-inset-bottom)); font-size: 16px; }
+    /* Kopf */
+    .kopf { position: sticky; top: 0; z-index: 10; background: var(--farbe); color: #fff; display: flex; align-items: center; gap: 10px;
+            padding: calc(8px + env(safe-area-inset-top)) var(--rand) 8px; }
+    .ich { width: 38px; height: 38px; border-radius: 50%; background: #fff; border: 2px solid #fff; overflow: hidden; display: flex;
+           align-items: center; justify-content: center; font-size: 1.2rem; flex: 0 0 38px; }
+    .ich img { width: 100%; height: 100%; object-fit: cover; }
+    .kopf .titel { flex: 1; line-height: 1.2; } .kopf .titel small { opacity: .9; }
+    .kopf a { color: #fff; text-decoration: none; font-size: 1.2rem; width: 38px; height: 38px; display: flex; align-items: center;
+              justify-content: center; border-radius: 50%; background: rgba(255,255,255,.18); }
+    /* Bereiche: auf dem Handy immer nur einer, auf dem Tablet alle nebeneinander */
+    .bereich { display: none; }
+    .bereich.an { display: block; }
+    .karte { background: #fff; margin: 10px var(--rand); border-radius: 12px; padding: 12px 14px; }
+    h2 { margin: 0 0 8px; font-size: 1.02rem; display: flex; align-items: center; gap: 6px; }
+    h2 small { margin-left: auto; color: #888; font-weight: normal; font-size: .85rem; }
+    .leer { color: #999; font-size: .92rem; margin: 4px 0; }
+    .zeile { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #f0f0f0; }
+    .zeile:first-of-type { border-top: none; }
+    .zeile.klick { cursor: pointer; }
+    .zeit { flex: 0 0 66px; font-weight: bold; font-size: .9rem; color: #444; } .zeit small { display: block; font-weight: normal; color: #999; }
+    .punkt img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+    .punkt { width: 28px; height: 28px; overflow: hidden; border-radius: 50%; flex: 0 0 28px; display: flex; align-items: center; justify-content: center;
+             font-size: .95rem; background: #f4f6fb; border: 3px solid #ccc; }
+    .was { flex: 1; min-width: 0; } .was small { color: #888; }
+    .hinweis { background: #fff6d6; border-radius: 8px; padding: 5px 9px; margin: 3px 0 6px; font-size: .9rem; }
+    .hinweis.geb { background: #fde7ef; }
+    .tagkopf { font-weight: bold; margin: 12px 0 2px; color: #555; font-size: .9rem; display: flex; gap: 8px; }
+    .tagkopf:first-child { margin-top: 0; }
+    .tagkopf.heute { color: var(--farbe); }
+    /* Aufgaben */
+    .haken { width: 32px; height: 32px; border-radius: 50%; border: 3px solid #bbb; background: #fff; flex: 0 0 32px; font-size: 1rem;
+             display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; color: #fff; }
+    /* 30.11.2026 (Team-Durchsicht): Kreis bleibt 32 px, unsichtbarer Rand macht die Tippfläche 46 × 46 px */
+    .haken { position: relative; }
+    .haken:not(:disabled)::before { content: ""; position: absolute; inset: -10px; }   /* erledigt (disabled): kein Rand, sonst schluckt er Tipps auf den Text */
+    .fertig .haken { background: #3cb371; border-color: #3cb371; } .fertig .was b { text-decoration: line-through; color: #999; }
+    .spaet .was b { color: #d9534f; }
+    .sterne { color: #e0a800; font-size: .85rem; white-space: nowrap; }
+    /* Einkauf */
+    .ek-neu { display: flex; gap: 8px; margin-bottom: 6px; }
+    input, select, textarea { font: inherit; font-size: 16px; padding: 9px 10px; border: 2px solid #dde; border-radius: 10px; width: 100%; background: #fff; }
+    .ek-neu input { flex: 1; min-width: 0; }
+    button { font: inherit; border: none; background: var(--farbe); color: #fff; font-weight: bold; border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+    button.grau { background: #e6e9f0; color: #444; } button.rot { background: #e55; }
+    .box { width: 24px; height: 24px; border-radius: 6px; border: 3px solid #bbb; flex: 0 0 24px; color: #fff; display: flex; align-items: center; justify-content: center; font-size: .8rem; }
+    .fertig .box { background: #3cb371; border-color: #3cb371; } .fertig .name { text-decoration: line-through; color: #999; }
+    /* Essen */
+    .essen-bild { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; flex: 0 0 36px; }
+    .essen-emo { width: 36px; text-align: center; font-size: 1.3rem; flex: 0 0 36px; }
+    .zahl { margin-left: auto; text-align: center; min-width: 48px; } .zahl b { display: block; font-size: 1.25rem; line-height: 1; } .zahl small { color: #888; font-size: .72rem; }
+    /* Leiste unten */
+    .unten { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: #fff; display: flex; border-top: 1px solid #ddd;
+             padding: 4px 2px calc(4px + env(safe-area-inset-bottom)); }
+    .unten button { flex: 1; background: none; color: #555; font-size: .68rem; font-weight: normal; padding: 4px 0; border-radius: 10px; }
+    .unten button span { display: block; font-size: 1.3rem; }
+    .unten button.an { color: var(--farbe); font-weight: bold; background: #eef2fb; }
+    .plus { position: fixed; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 11; width: 56px; height: 56px; border-radius: 50%;
+            font-size: 1.8rem; padding: 0; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+    /* 23.11.2026 (Wunsch): ＋ im Kreis leicht durchsichtig, für alle sichtbar (eintragen nur Eltern) */
+    .plus { opacity: .78; backdrop-filter: blur(2px); transition: opacity .15s; }
+    .plus:active, .plus:hover { opacity: 1; }
+    .plus.gesperrt { background: #9aa0aa; }
+    /* Fenster */
+    dialog { border: none; border-radius: 14px; padding: 0; width: min(460px, 94vw); margin: 60px auto auto; max-height: calc(100vh - 80px); overflow-y: auto; }
+    /* 24.11.2026 (iPhone: „kann nicht hochschieben“): sichtbare Höhe (dvh, ohne Safari-Leisten), Wischen bleibt im Fenster */
+    dialog { max-height: calc(100dvh - 76px); margin-top: 52px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    dialog#popup, dialog#essenPlan { padding: 16px; }
+    input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; box-sizing: border-box; display: block; min-height: 44px; text-align: left; }
+    dialog::backdrop { background: rgba(0,0,0,.4); }
+    .fe-inhalt { padding: 14px 16px 16px; }
+    .fe-inhalt label { display: block; font-size: .85rem; color: #555; margin: 8px 0 2px; }
+    .reiter { display: flex; background: #f2f4f8; }
+    .reiter button { flex: 1; border-radius: 0; background: transparent; color: #555; padding: 13px 4px; border-bottom: 3px solid transparent; }
+    .reiter button.an { background: #fff; color: #222; border-bottom-color: #f0a020; }
+    input[type=file] { width: 100%; font-size: 15px; }
+    .zwei { display: flex; gap: 10px; } .zwei > div { flex: 1; }
+    .haken-zeile { display: flex !important; align-items: center; gap: 8px; color: #222 !important; font-size: .95rem !important; }
+    .haken-zeile input { width: auto; }
+    .fehler { color: #d9534f; font-weight: bold; min-height: 1em; margin-top: 6px; }
+    .knoepfe { display: flex; gap: 8px; margin-top: 12px; } .knoepfe > * { flex: 1; }
+    [data-nur]:not(.sicht) { display: none; }
+    .meldung { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: none;
+               background: #333; color: #fff; padding: 9px 16px; border-radius: 20px; font-size: .92rem; z-index: 30; }
+    /* Tablet: alles auf einen Blick, zwei Spalten, keine Leiste unten */
+    @media (min-width: 820px) {
+      #inhalt { display: grid; grid-template-columns: 1fr 1fr; align-items: start; padding: 4px 6px; }
+      .bereich { display: block; }
+      .unten { display: none; }
+      body { padding-bottom: 20px; }
+      .plus { bottom: 24px; }
+      .meldung { bottom: 24px; }
+    }
+  </style>
+</head>
+<body class="{% if current_user.is_authenticated %}rolle-{{ "eltern" if current_user.ist_eltern else "kind" }}{% endif %}">
+{# 18.11.2026 (Wunsch): gewählter Hintergrund auch auf dem Handy – als EIN stehendes Bild (window.RUHIG), ohne Bewegung #}
+<script>window.RUHIG = true; window.PUNKTE_AN = {{ 'true' if punkte_an() else 'false' }};</script>{# 29.11.2026: Modul „⭐ Punkte“ #}
+<script src="/static/erinnerung_wahl.js?v=1"></script>
+<style>
+  /* Grundfarbe schon beim ersten Bild = gewählter Verlauf; unten (Überscrollen, Leiste) die untere Farbe */
+  html { background: {% if hgf %}{{ hgf[1] }} linear-gradient({{ hgf[0] }}, {{ hgf[1] }}) fixed{% else %}#000{% endif %}; }
+  {% if hgf %}body { background: transparent !important; }{% endif %}
+  body.mit-hg { background: transparent !important; }
+</style>
+{% include "neu_hg_einbinden.html" %}
+<script>
+  (function () {   // nur wenn wirklich ein Hintergrund gewählt ist, die hellgraue Fläche durchsichtig machen
+    try {
+      var d = JSON.parse(document.getElementById("hgDaten").textContent), e = d.display || {};
+      var paket = d.persoenlich || (e.an ? e.paket : null);
+      if (paket && !(e.pakete_aus || []).includes(paket)) { document.body.classList.add("mit-hg"); }
+      else if (!{{ 'true' if hgf else 'false' }}) { document.documentElement.style.background = "#eef1f7"; }
+    } catch (x) {}
+  })();
+</script>
+{% include "rollen_stil.html" %}{# Schritt 233: Aussehen nach Rolle #}
+<header class="kopf">
+  <div class="ich">{% if ich_bild %}<img src="{{ ich_bild }}" alt="">{% else %}{{ current_user.emoji or '🙂' }}{% endif %}</div>
+  <div class="titel"><b>{{ current_user.name }}</b><br><small>{{ heute_text }}</small></div>
+  <a href="/handy/gross" onclick="try{sessionStorage.setItem('grossGewaehlt','1')}catch(e){}" title="Große Ansicht" aria-label="Große Ansicht">🖥</a>
+  <button type="button" id="wmKnopf" onclick="wmOeffnen()" title="Schnellmenü" aria-label="Schnellmenü">⌄</button>{# Schritt 231 #}
+  <a href="/logout" title="Abmelden" aria-label="Abmelden">🚪</a>
+</header>
+{% include "wischmenue.html" %}{# Schritt 231: herunterziehbares Menü #}
+
+{# Termin-Zeile (antippen = Fenster mit Bearbeiten/Löschen für Eltern) #}
+{% macro termin_zeile(z, tg) %}
+{# 24.11.2026 (Punkt 6, Schritt 2): dieselben Angaben wie in der Wochenansicht – gemeinsames Fenster „Termin ansehen“ #}
+<div class="zeile klick" onclick="zeigeTermin(this)" data-id="{{ z.id }}" data-titel="{{ z.titel }}"
+     data-bearbeitbar="{{ '1' if z.erstellt_von is defined else '0' }}" data-ersteller="{{ z.erstellt_von if z.erstellt_von is defined and z.erstellt_von else '' }}"
+     data-tag="{{ tg.name }}, {{ tg.datum.strftime('%d.%m.%Y') }}"
+     data-zeit="{% if z.ganztaegig %}ganztägig{% else %}{{ z.start[11:16] }}–{{ z.ende[11:16] }} Uhr{% endif %}"
+     data-person="{% if z.pbeschr %}{{ z.pbeschr }}{% elif z.pname %}{{ z.pemoji }} {{ z.pname }}{% else %}👨‍👩‍👧‍👦 Ganze Familie{% endif %}"
+     data-text="{{ z.beschreibung or '' }}" data-fahrzeit="{{ z.fahrzeit or '' }}" data-start="{{ z.start }}" data-ende="{{ z.ende }}"
+     data-zl-von="{% if not z.ganztaegig and z.start|length >= 16 %}{{ (z.start[11:13]|int) * 60 + (z.start[14:16]|int) }}{% endif %}"
+     data-ort="{{ z.ort or '' }}" data-link="{{ z.url or '' }}" data-quelle="{{ z.qname or '' }}" data-serie="{{ '1' if z.wiederholung else '' }}">
+  <div class="zeit">{% if z.ganztaegig %}ganztägig{% else %}{{ z.start[11:16] }}<small>bis {{ z.ende[11:16] }}</small>{% endif %}</div>
+  {% set pbi = personen_bilder() %}{% set pb = pbi.get(z.person_id) or pbi.get(z.pname) %}{# 20.11.: Foto statt Emoji #}
+  <div class="punkt" style="border-color:{{ z.pfarbe or '#ccc' }};">{% if pb %}<img src="{{ pb }}" alt="">{% else %}{{ z.pemoji or '👨‍👩‍👧' }}{% endif %}</div>
+  <div class="was"><b>{{ z.titel }}</b>{% if z.pname %}<br><small>{{ z.pname }}</small>{% endif %}</div>
+</div>
+{% endmacro %}
+
+<div id="inhalt">
+  {# ---------- Heute ---------- #}
+  <section class="bereich" data-bereich="heute">
+    {% for tg in [heute, morgen] if tg %}
+    <div class="karte">
+      <h2>{{ '📅 Heute' if loop.first else '🌙 Morgen' }} <small>{{ tg.name }}, {{ tg.datum.strftime('%d.%m.') }}</small></h2>
+      {% for f in tg.frei %}<div class="hinweis">🏖 {{ f.name }}</div>{% endfor %}
+      {% for gb in tg.geburtstage %}<div class="hinweis geb">🎂 {{ gb.name }}{% if gb.alter %} wird {{ gb.alter }} Jahre jung{% else %} hat Geburtstag{% endif %}</div>{% endfor %}
+      {% for z in tg.termine %}{{ termin_zeile(z, tg) }}{% else %}<p class="leer">Keine Termine.</p>{% endfor %}
+    </div>
+    {% endfor %}
+    {% if bereich_an('countdowns') and not ist_handy() %}<div class="karte">{# 17.11.: auf dem Handy keine Countdowns #}
+      <h2>⏳ Bald</h2>
+      {% for c in countdowns %}
+      <div class="zeile"><div class="essen-emo">{{ c.emoji }}</div>
+        <div class="was"><b>{{ c.titel }}</b><br><small>{{ c.unter }}</small></div>
+        <div class="zahl" style="color:{{ c.farbe }};">{% if c.richtung == 'heute' %}<b>🎉</b><small>heute</small>{% else %}<b>{{ c.zahl }}</b><small>{{ c.einheit }}</small>{% endif %}</div></div>
+      {% else %}<p class="leer">Keine Countdowns.</p>{% endfor %}
+    </div>{% endif %}
+    {# 29.11.2026 (C3): „🌟 Mitmachen“ – dieselben Seiten wie im ⚙️-Menü (menue.mitmachen_knoepfe: Kinder-Sicht, ausgeschaltete Bereiche) #}
+    {% set mk = mitmachen_knoepfe() %}{% if mk %}<div class="karte" id="mitmachenKarte">
+      <h2>🌟 Mitmachen</h2>
+      <div class="mm-gitter">{% for m in mk %}<a class="mm-knopf" href="{{ m.pfad }}"><span>{{ m.symbol }}</span>{{ m.name }}</a>{% endfor %}</div>
+    </div>
+    <style>
+      .mm-gitter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .mm-knopf { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 10px; border-radius: 12px;
+                  background: #f3f5fb; color: #1d2433; text-decoration: none; font-weight: 600; font-size: .92rem; line-height: 1.2; }
+      .mm-knopf span { font-size: 1.5rem; flex: none; }
+      .mm-knopf:active { background: #e3e8f5; }
+    </style>{% endif %}
+    {# 30.11.2026 (Team-Durchsicht): Hilfe überall – unten im Bereich „Heute“, damit oben die Termine Platz haben #}
+    <div class="handy-hilfe">{% with hid="h_handy", titel="So geht die Handy-Ansicht", punkte=["Unten wählst du: Heute, Woche, Aufgaben" ~ (", Einkauf, Essen" if bereich_an('essen') else "") ~ ".", "Einen Termin antippen zeigt alle Angaben.", "Bei Aufgaben den Kreis antippen = erledigt.", "＋ trägt Termine und Aufgaben ein (nur Mama und Papa), 📷 scannt einen QR-Code vom Wandbildschirm.", "🖥 oben öffnet die große Ansicht, 🚪 meldet dich ab."] %}{% include "neu_hilfe.html" %}{% endwith %}</div>
+    <style>.handy-hilfe > button { margin: 0 var(--rand) 12px !important; }</style>
+  </section>
+
+  {# ---------- Woche (7 Tage) ---------- #}
+  <section class="bereich" data-bereich="woche">
+    <div class="karte">
+      <h2>🗓 Nächste 7 Tage</h2>
+      {% for tg in woche7 %}
+      <div class="tagkopf{% if loop.first %} heute{% endif %}">{{ tg.name }}, {{ tg.datum.strftime('%d.%m.') }}</div>
+      {% for f in tg.frei %}<div class="hinweis">🏖 {{ f.name }}</div>{% endfor %}
+      {% for gb in tg.geburtstage %}<div class="hinweis geb">🎂 {{ gb.name }}{% if gb.alter %} wird {{ gb.alter }}{% endif %}</div>{% endfor %}
+      {% for z in tg.termine %}{{ termin_zeile(z, tg) }}{% endfor %}
+      {% if not tg.termine and not tg.geburtstage and not tg.frei %}<p class="leer">frei</p>{% endif %}
+      {% endfor %}
+    </div>
+  </section>
+
+  {# ---------- Aufgaben ---------- #}
+  <section class="bereich" data-bereich="aufgaben">
+    {% set fa = freie_aufgaben() %}{% set pa = punkte_an() %}{# Schritt 229: freie Aufgaben #}
+    <script type="application/json" id="handyAufgaben">{{ aufgaben|tojson }}</script>{# 24.11.2026: Daten für das gemeinsame Aufgaben-Fenster #}
+    <div class="karte">
+      <h2>✅ Aufgaben heute <small>{{ offen }} offen</small></h2>
+      {% for gr in aufgaben %}{% for a in gr.aufgaben if not a.virtuell %}
+      <div class="zeile{% if a.erledigt %} fertig{% elif a.ueberfaellig %} spaet{% endif %}">
+        <button class="haken" type="button" {% if not a.erledigt %}onclick="abhaken({{ a.id }}, this)"{% else %}disabled{% endif %} aria-label="Erledigt">{{ '✓' if a.erledigt else '' }}</button>
+        <div class="was klick" onclick="aufgabeZeigen('{{ gr.key }}', {{ a.id }})" title="Antippen: alle Angaben und Möglichkeiten"><b>{{ a.titel }}</b>{% if a.beschreibung %} <small>📝</small>{% endif %}<br><small>{% if current_user.ist_eltern %}{{ gr.emoji }} {{ gr.name }} · {% endif %}{% if a.erledigt %}erledigt {{ a.erledigt_am }}{% elif a.ueberfaellig %}überfällig seit {{ a.faellig }}{% elif a.uhrzeit %}bis {{ a.uhrzeit }} Uhr{% else %}heute{% endif %}</small></div>
+        {% if a.punkte and pa %}<span class="sterne">⭐ {{ a.punkte }}</span>{% endif %}
+        {% if not a.erledigt and a.id in fa.meine %}<button type="button" class="grau" onclick="aufgabeFreigeben({{ a.id }})" aria-label="Wieder freigeben" title="Wieder freigeben">↩</button>{% endif %}
+      </div>
+      {% endfor %}{% else %}<p class="leer">Heute keine Aufgaben 🎉</p>{% endfor %}
+    </div>
+    {% if fa.offen %}
+    <div class="karte">
+      <h2>🆓 Freie Aufgaben <small>wer zuerst kommt</small></h2>
+      {% for a in fa.offen %}
+      <div class="zeile">
+        <div class="was"><b>{{ a.titel }}</b>{% if a.beschreibung %}<br><small>{{ a.beschreibung }}</small>{% endif %}</div>
+        {% if a.punkte and pa %}<span class="sterne">⭐ {{ a.punkte }}</span>{% endif %}
+        <button type="button" onclick="aufgabeNehmen({{ a.id }}, this)">🙋 Ich</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+
+  {# ---------- Einkauf ---------- #}
+  <section class="bereich" data-bereich="einkauf">
+    <div class="karte">
+      <h2>🛒 Einkauf <small>{{ ek_offen|length }} offen</small></h2>
+      <form class="ek-neu" onsubmit="einkaufNeu(event)">
+        <input name="text" id="ekText" placeholder="z. B. Milch, 500 g Mehl" autocomplete="off" enterkeyhint="send">
+        <button type="submit" aria-label="Hinzufügen">＋</button>
+      </form>
+      {% set ek_offen_l = ek_offen %}{% set ek_erledigt_l = ek_erledigt %}{% include "einkauf_liste.html" %}{# 24.11.2026: gemeinsam mit der Wand (✕ löschen, „für …“) #}
+    </div>
+  </section>
+
+  {# ---------- Essen ---------- #}
+  <section class="bereich" data-bereich="essen">
+    <div class="karte">
+      <h2>🍽 Mittagessen{% if current_user.ist_eltern %} <small>antippen zum Planen</small>{% endif %}</h2>
+      {% for e in essen7 %}
+      <div class="zeile{% if current_user.ist_eltern %} klick{% endif %}"{% if current_user.ist_eltern %} onclick="essenPlanen('{{ e.iso }}', '{{ e.tag }}', '{{ e.rezept_id or '' }}', {{ (e.text or '')|tojson|forceescape }})"{% endif %}>
+        <div class="zeit">{{ e.tag }}</div>
+        {% if e.bild %}<img class="essen-bild" src="{{ e.bild }}" alt="">{% elif e.titel %}<div class="essen-emo">{{ e.emoji }}</div>{% endif %}
+        <div class="was">{% if e.titel %}<b>{{ e.titel }}</b>{% else %}<span class="leer">noch nichts geplant</span>{% endif %}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+
+{# Leiste unten (nur Handy) #}
+<nav class="unten" id="unten">
+  <button type="button" data-ziel="heute" class="an"><span>📅</span>Heute</button>
+  <button type="button" data-ziel="woche"><span>🗓</span>Woche</button>
+  <button type="button" data-ziel="aufgaben"><span>✅</span>Aufgaben</button>
+  {% if bereich_an('essen') %}<button type="button" data-ziel="einkauf"><span>🛒</span>Einkauf</button>
+  <button type="button" data-ziel="essen"><span>🍽</span>Essen</button>{% endif %}
+</nav>
+{% if current_user.ist_eltern %}<button type="button" class="plus" onclick="neuOeffnen()" aria-label="Termin oder Aufgabe eintragen" title="Termin oder Aufgabe eintragen">＋</button>
+{% else %}<button type="button" class="plus gesperrt" onclick="melden('🔒 Termine und Aufgaben tragen Mama und Papa ein.')" aria-label="Eintragen nur für Eltern" title="Eintragen nur für Eltern">＋</button>{% endif %}{# 23.11.2026: alle sehen ＋, nur Eltern können eintragen #}
+<button type="button" class="qr-knopf" id="qrScanKnopf" aria-label="QR-Code scannen" title="QR-Code scannen (z. B. vom Wandbildschirm)">📷</button>
+<input type="file" id="qrScanFoto" accept="image/*" capture="environment" hidden>
+<div class="meldung" id="meldung"></div>
+<style>
+  /* 24.11.2026 (Wunsch „Scanner wie in einer anderen App“): QR-Code scannen – über dem ＋ */
+  .qr-knopf { position: fixed; right: 22px; bottom: calc(148px + env(safe-area-inset-bottom)); z-index: 11; width: 44px; height: 44px;
+              border-radius: 50%; font-size: 1.3rem; padding: 0; box-shadow: 0 3px 10px rgba(0,0,0,.25); opacity: .78; background: #fff; }
+  .qr-knopf:active { opacity: 1; }
+  /* 24.11.2026: unten genug Platz, damit keine Zeile dauerhaft unter 📷 und ＋ liegt (man kann sie darüber schieben) */
+  #inhalt { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+</style>
+<script>
+  (function () {
+    var knopf = document.getElementById("qrScanKnopf"), foto = document.getElementById("qrScanFoto");
+    if (!knopf || !foto) { return; }
+    function zxing() {   // erst beim ersten Scannen laden (336 KB)
+      if (window.ZXing) { return Promise.resolve(window.ZXing); }
+      return new Promise(function (ok, nein) { var s = document.createElement("script"); s.src = "/static/zxing.min.js?v=1"; s.onload = function () { ok(window.ZXing); }; s.onerror = nein; document.head.appendChild(s); });
+    }
+    function verkleinern(datei) {   // große Handyfotos auf 1400 px – schneller und zuverlässiger
+      return new Promise(function (ok, nein) {
+        var url = URL.createObjectURL(datei), bild = new Image();
+        bild.onload = function () {
+          var f = Math.min(1, 1400 / Math.max(bild.width, bild.height)), c = document.createElement("canvas");
+          c.width = Math.round(bild.width * f); c.height = Math.round(bild.height * f);
+          c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL("image/png"));
+        };
+        bild.onerror = nein; bild.src = url;
+      });
+    }
+    function weiter(text) {
+      var u = null; try { u = new URL(text); } catch (e) {}
+      if (u && /^https?:$/.test(u.protocol) && (u.port === location.port || u.host === location.host)) {   // Code vom eigenen Kalender
+        if (window.melden) { melden("➡️ " + u.pathname); }
+        location.href = u.pathname + u.search; return;
+      }
+      if (u && /^https?:$/.test(u.protocol)) { if (confirm("Diese Seite öffnen?\n" + text)) { location.href = text; } return; }
+      alert("Gescannt:\n" + text);
+    }
+    knopf.addEventListener("click", function () { foto.value = ""; foto.click(); });
+    foto.addEventListener("change", function () {
+      var d = foto.files && foto.files[0]; if (!d) { return; }
+      if (window.melden) { melden("⏳ Code wird gesucht …"); }
+      Promise.all([zxing(), verkleinern(d)]).then(function (x) {
+        return new x[0].BrowserMultiFormatReader().decodeFromImageUrl(x[1]);
+      }).then(function (erg) { weiter(erg.getText()); })
+        .catch(function () { if (window.melden) { melden("⚠️ Kein Code erkannt – bitte näher ran und gerade halten."); } else { alert("Kein Code erkannt."); } });
+    });
+  })();
+</script>
+
+{# 24.11.2026 (Punkt 6, Schritt 2): gemeinsames Fenster „Termin ansehen“ – templates/termin_fenster.html #}
+{% include "termin_fenster.html" %}
+
+{% if current_user.ist_eltern %}
+{# ---------- Fenster: neu eintragen (Termin / Aufgabe / Geburtstag) ---------- #}
+{# 24.11.2026 (Durchsicht Punkt 6, Schritt 1): gemeinsames Fenster für Handy und Wand – templates/eintragen_fenster.html #}
+{% if current_user.ist_eltern %}{% set et_modus = "handy" %}{% set et_nur_ich = false %}{% include "eintragen_fenster.html" %}{% endif %}
+
+{# ---------- 23.11.2026: Fenster „Termine scannen“ (Terminkarte fotografieren) ---------- #}
+<dialog id="scanFenster">
+  {# 23.11.2026 (Meldung „unten kann ich nicht auf Annehmen klicken“): Fenster mit fester Höhe – Kopf und Knöpfe bleiben
+     stehen, nur die Mitte (Einstellungen + erkannte Termine) scrollt #}
+  <form class="fe-inhalt" id="scanForm" autocomplete="off">
+    <h2 style="margin:0 0 6px;">🔎 Termine scannen</h2>
+    <div class="sc-mitte" id="scMitte">
+    <p id="scInfo" style="margin:0 0 8px; font-size:.9rem; color:#555;">Terminkarte (z. B. Krankengymnastik, Arzt) fotografieren – Datum und Uhrzeit
+      werden erkannt. Danach prüfen und eintragen. Gedrucktes klappt am besten.</p>
+    <label>📷 Foto aufnehmen oder auswählen (auch PDF-Elternbrief oder gespeicherte E-Mail .eml)</label><input type="file" name="bild" id="scBild" accept="image/*,application/pdf,.eml,message/rfc822">
+    <details id="scEinst" open><summary id="scEinstText" style="cursor:pointer; font-weight:bold; color:#1f4fbf; margin-top:8px;">⚙️ Titel, Person, Dauer, Erinnerung</summary>
+    <label>Titel</label><input name="titel" id="scTitel" maxlength="80" value="Krankengymnastik">
+    <label>Für wen?</label><select name="person_id" id="scPerson">
+      <option value="">👨‍👩‍👧‍👦 Ganze Familie</option>
+      {% for p in personen %}<option value="{{ p.id }}"{% if p.id == current_user.id %} selected{% endif %}>{{ p.emoji }} {{ p.name }}</option>{% endfor %}</select>
+    <div class="zwei"><div><label>Dauer (Minuten)</label><input type="number" id="scDauer" min="5" max="600" step="5" value="30"></div>
+      <div><label>Erinnerung</label><select name="erinnerung1" id="scErin"><option value="">keine</option><option value="15">15 Min. vorher</option>
+        <option value="60" selected>1 Std. vorher</option><option value="120">2 Std. vorher</option><option value="1440">1 Tag vorher</option></select></div></div>
+    <label>Notiz (freiwillig, z. B. Praxis, Adresse)</label><input name="notiz" id="scNotiz" maxlength="200">
+    </details>
+    <div class="fehler" id="scFehler"></div>
+    <div id="scListe"></div>
+    <details id="scText" style="display:none; margin-top:8px;"><summary style="font-size:.85rem; color:#777;">Erkannter Text anzeigen</summary>
+      <pre style="white-space:pre-wrap; font-size:.75rem; max-height:200px; overflow:auto; background:#f6f6f6; padding:6px;"></pre></details>
+    </div>
+    <div class="knoepfe sc-unten">
+      <button type="button" id="scLesen">🔎 Scannen</button>
+      <button type="button" id="scEintragen" style="display:none;">📅 Eintragen</button>
+      <button type="button" class="grau" onclick="this.closest('dialog').close()">Schließen</button>
+    </div>
+  </form>
+</dialog>
+<style>
+  #scListe .sc-zeile { display: grid; grid-template-columns: 28px 1fr 96px; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
+  #scListe .sc-zeile input[type=checkbox] { width: 22px; height: 22px; margin: 0; }
+  #scListe .sc-zeile input[type=date], #scListe .sc-zeile input[type=time] { margin: 0; }
+  #scListe .sc-quelle { grid-column: 2 / 4; font-size: .72rem; color: #888; margin-top: -4px; }
+  #scListe .sc-stand { grid-column: 2 / 4; font-size: .8rem; }
+  #scListe .sc-zeile.alt { opacity: .55; }
+  #scListe .sc-titel { grid-column: 2 / 4; order: 1; margin: 0; font-weight: bold; }   /* 29.11.2026: Titel je Zeile (Elternbrief) */
+  #scListe .sc-quelle, #scListe .sc-stand { order: 2; }
+  #scanFenster { height: calc(100vh - 140px); height: calc(100dvh - 90px); max-height: none; overflow: hidden; margin-top: 20px; }
+  #scanFenster[open] #scanForm { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; padding-bottom: 10px; }
+  #scanFenster .sc-mitte { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-right: 2px; }
+  #scanFenster .sc-unten { flex: none; margin-top: 8px; padding-top: 8px; border-top: 1px solid #e6e8ee; background: #fff; }
+</style>
+
+{# ---------- Fenster: Essen planen ---------- #}
+{% include "essen_fenster.html" %}{# 24.11.2026 (Punkt 6, Schritt 5): gemeinsames Fenster „Essen planen“ #}
+{% endif %}
+
+<script>
+  var ELTERN = {{ 'true' if current_user.ist_eltern else 'false' }};
+  // ---------- kleine Hilfen ----------
+  function melden(text) {
+    var m = document.getElementById("meldung"); m.textContent = text; m.style.display = "block";
+    clearTimeout(window._mz); window._mz = setTimeout(function () { m.style.display = "none"; }, 1800);
+  }
+  function senden(url, felder) {
+    var fd = felder instanceof FormData ? felder : new FormData();
+    if (!(felder instanceof FormData)) { Object.keys(felder || {}).forEach(function (k) { fd.append(k, felder[k]); }); }
+    return fetch(url, { method: "POST", body: fd, credentials: "same-origin" });
+  }
+  function auffrischen() {  // Inhalt neu holen und austauschen - der gewählte Bereich bleibt
+    return fetch("/handy", { credentials: "same-origin" }).then(function (r) { return r.text(); }).then(function (t) {
+      var neu = new DOMParser().parseFromString(t, "text/html").getElementById("inhalt");
+      if (!neu) { location.reload(); return; }
+      document.getElementById("inhalt").innerHTML = neu.innerHTML;
+      bereich(aktiv);
+    }).catch(function () {});
+  }
+  // ---------- Bereiche (Leiste unten) ----------
+  var aktiv = "heute";
+  try { aktiv = sessionStorage.getItem("handyBereich") || "heute"; } catch (e) {}
+  function bereich(name) {
+    aktiv = name;
+    try { sessionStorage.setItem("handyBereich", name); } catch (e) {}
+    document.querySelectorAll(".bereich").forEach(function (b) { b.classList.toggle("an", b.dataset.bereich === name); });
+    document.querySelectorAll("#unten button").forEach(function (b) { b.classList.toggle("an", b.dataset.ziel === name); });
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("#unten button").forEach(function (b) { b.addEventListener("click", function () { bereich(b.dataset.ziel); }); });
+  bereich(aktiv);
+  // ---------- Aufgaben ----------
+  window.abhaken = function (id, knopf) {
+    knopf.closest(".zeile").classList.add("fertig"); knopf.textContent = "✓"; knopf.disabled = true;
+    senden("/aufgaben/" + id + "/erledigt").then(function (r) { melden(r.ok ? "👍 Erledigt!" : "Das hat nicht geklappt."); auffrischen(); });
+  };
+  // 24.11.2026 (Punkt 6, Schritt 3): Aufgabe antippen = gemeinsames Aufgaben-Fenster (Notiz, zurückstellen, Tonne ✕, bearbeiten)
+  if (window.AufgabenFenster) {
+    AufgabenFenster.einrichten({ istEltern: {{ "true" if current_user.ist_eltern else "false" }}, ichId: "{{ current_user.id }}", angemeldet: true,
+                                 modus: "handy", nachAktion: function (m) { melden(m); auffrischen(); } });
+  }
+  window.aufgabeZeigen = function (key, id) {
+    var q = document.getElementById("handyAufgaben"); if (!q || !window.AufgabenFenster) { return; }
+    var g = JSON.parse(q.textContent).filter(function (x) { return x.key === key; })[0];
+    AufgabenFenster.zeigen(g, id);
+  };
+  // Schritt 229: freie Aufgabe übernehmen / wieder freigeben
+  function aufgabeSenden(url) {
+    return senden(url + "?json=1").then(function (r) { return r.json(); })
+      .then(function (d) { melden(d.meldung); })
+      .catch(function () { melden("Das hat nicht geklappt."); })
+      .then(auffrischen);
+  }
+  window.aufgabeNehmen = function (id, knopf) {
+    knopf.disabled = true;  // kein zweites Tippen
+    aufgabeSenden("/aufgaben/" + id + "/uebernehmen");
+  };
+  window.aufgabeFreigeben = function (id) {
+    if (!confirm("Aufgabe wieder freigeben? Dann kann sie jemand anderes übernehmen.")) { return; }
+    aufgabeSenden("/aufgaben/" + id + "/freigeben");
+  };
+  // ---------- Einkauf ----------
+  window.einkaufNeu = function (ev) {
+    ev.preventDefault();
+    var f = document.getElementById("ekText"), t = f.value.trim();
+    if (!t) { return; }
+    f.value = "";
+    senden("/einkauf", { aktion: "neu", text: t }).then(function () { melden("🛒 Hinzugefügt"); auffrischen(); });
+  };
+  window.einkaufHaken = function (id) { senden("/einkauf", { aktion: "haken", id: id }).then(auffrischen); };
+  window.einkaufAufraeumen = function () { senden("/einkauf", { aktion: "aufraeumen" }).then(auffrischen); };
+  // 24.11.2026 (Punkt 6, Schritt 4): gemeinsame Einkaufsliste – Formulare (haken, ✕, aufräumen) im Hintergrund schicken
+  document.addEventListener("submit", function (e) {
+    var f = e.target; if (!f || !f.closest || !f.closest(".ek-liste")) { return; }
+    e.preventDefault();
+    var k = f.querySelector("button"); if (k) { k.disabled = true; }
+    var art = (f.querySelector('input[name="aktion"]') || {}).value;
+    if (art === "haken") { var z = f.closest(".ek-zeile"); if (z) { z.classList.toggle("erledigt"); } }   // sofort sichtbar
+    senden("/einkauf", new FormData(f)).then(function () { if (art === "weg") { melden("✕ Gelöscht"); } auffrischen(); });
+  }, true);
+  // ---------- Termin ansehen: gemeinsames Fenster (static/termin_ansehen.js) ----------
+  if (window.TerminAnsehen) {
+    TerminAnsehen.einrichten({ istEltern: {{ "true" if current_user.ist_eltern else "false" }}, ichId: "{{ current_user.id }}",
+                               eigeneOk: {{ "true" if kind_termine_eigene() else "false" }},
+                               nachAenderung: function (meldung) { melden(meldung || "💾 Gespeichert"); auffrischen(); } });
+  }
+  {% if current_user.ist_eltern %}
+  // ---------- neu eintragen ----------
+  (function () {
+    // 24.11.2026: gemeinsames Fenster (static/eintragen.js) – hier nur noch die Handy-Extras Essen und Foto
+    var f = document.getElementById("eintragen"), form = document.getElementById("etForm");
+    if (!f || !form || !window.Eintragen) { return; }
+    // Schritt 222: bei "Neues Essen" Rezeptfelder zeigen, bei "Stichwort" nur das Textfeld
+    function essenWahl() {
+      var w = document.getElementById("nfEssenWahl"); if (!w) { return; }
+      var istEssen = Eintragen.art() === "essen";
+      document.getElementById("nfNeuRezept").style.display = (istEssen && w.value === "neu") ? "" : "none";
+      document.getElementById("nfFrei").style.display = (istEssen && w.value === "frei") ? "" : "none";
+    }
+    if (document.getElementById("nfEssenWahl")) { document.getElementById("nfEssenWahl").addEventListener("change", essenWahl); }
+    // Mehrere Fotos gehen nur beim Bildschirmschoner
+    document.getElementById("nfFotoZiel").addEventListener("change", function () {
+      document.getElementById("nfFotos").multiple = this.value === "diashow";
+    });
+    // Schritt 224: Obergrenze für eine Auswahl (das iPhone kann die Auswahl nicht selbst sperren)
+    var MAX_FOTOS = 20;
+    document.getElementById("nfFotos").addEventListener("change", function () {
+      var anzeige = document.getElementById("etFehler");
+      if (this.files.length > MAX_FOTOS) {
+        anzeige.textContent = "Du hast " + this.files.length + " Fotos gewählt – höchstens " + MAX_FOTOS + " auf einmal. Bitte nochmal weniger auswählen.";
+        this.value = "";
+      } else {
+        anzeige.textContent = this.files.length > 1 ? "✔ " + this.files.length + " Fotos gewählt" : "";
+      }
+    });
+    // Schritt 223: Foto im Handy auf max. 1920 px verkleinern (aus 4 MB werden ca. 0,4 MB)
+    function verkleinern(datei) {
+      return new Promise(function (fertig) {
+        var url = URL.createObjectURL(datei), bild = new Image();
+        bild.onload = function () {
+          var s = Math.min(1, 1920 / Math.max(bild.naturalWidth, bild.naturalHeight));
+          var c = document.createElement("canvas");
+          c.width = Math.round(bild.naturalWidth * s); c.height = Math.round(bild.naturalHeight * s);
+          c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          c.toBlob(function (b) { fertig(b || datei); }, "image/jpeg", 0.85);
+        };
+        bild.onerror = function () { URL.revokeObjectURL(url); fertig(datei); };
+        bild.src = url;
+      });
+    }
+    // Schritt 223: alle gewählten Fotos nacheinander schicken, mit Anzeige "Foto 3 von 38"
+    function fotosHochladen() {
+      var dateien = Array.prototype.slice.call(document.getElementById("nfFotos").files);
+      var anzeige = document.getElementById("etFehler"), knopf = document.getElementById("etSpeichern");
+      if (!dateien.length) { anzeige.textContent = "Bitte ein Foto auswählen."; return; }
+      if (dateien.length > MAX_FOTOS) { anzeige.textContent = "Höchstens " + MAX_FOTOS + " Fotos auf einmal."; return; }
+      knopf.disabled = true;
+      var i = 0, gut = 0, letzte = "";
+      function naechstes() {
+        if (i >= dateien.length) {
+          knopf.disabled = false;
+          if (!gut) { anzeige.textContent = letzte || "Das hat nicht geklappt."; return; }
+          f.close();
+          melden(dateien.length > 1 ? "🖼 " + gut + " von " + dateien.length + " Fotos gespeichert" : (letzte || "📷 Gespeichert"));
+          auffrischen();
+          return;
+        }
+        anzeige.textContent = "⏳ Foto " + (i + 1) + " von " + dateien.length + " …";
+        var d = dateien[i++];
+        verkleinern(d).then(function (b) {
+          var fd = new FormData();
+          fd.append("art", "foto"); fd.append("ziel", form.ziel.value); fd.append("fotos", b, "foto.jpg");
+          return senden("/schnell/mehr", fd).then(function (r) { return r.json(); });
+        }).then(function (j) { if (j.ok) { gut++; letzte = j.meldung; } else { letzte = j.fehler; } })
+          .catch(function () { letzte = "Ein Foto ging nicht."; })
+          .then(naechstes);
+      }
+      naechstes();
+    }
+    // Schritt 222: Essen über /schnell/mehr
+    function essenSpeichern() {
+      var knopf = document.getElementById("etSpeichern"); knopf.disabled = true;
+      senden("/schnell/mehr", new FormData(form)).finally(function () { knopf.disabled = false; }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ok) { document.getElementById("etFehler").textContent = j.fehler || "Das hat nicht geklappt."; return; }
+        f.close(); melden(j.meldung || "💾 Gespeichert"); auffrischen();
+      }).catch(function () { document.getElementById("etFehler").textContent = "Das hat nicht geklappt."; });
+    }
+    Eintragen.einrichten({
+      modus: "handy",
+      beiReiter: function () { essenWahl(); },
+      eigeneArt: function (art) {
+        if (art === "foto") { fotosHochladen(); return true; }
+        if (art === "essen") { essenSpeichern(); return true; }
+        return false;
+      },
+      nachSpeichern: function (j) { melden(j.meldung || "💾 Gespeichert"); auffrischen(); }
+    });
+    window.neuOeffnen = function () { Eintragen.oeffnen(); };
+  })();
+  // ---------- 23.11.2026: Termine scannen ----------
+  (function () {
+    var f = document.getElementById("scanFenster"), liste = document.getElementById("scListe");
+    var fehler = document.getElementById("scFehler"), lesenK = document.getElementById("scLesen"), eintragenK = document.getElementById("scEintragen");
+    var z = function (n) { return ("0" + n).slice(-2); }, d0 = new Date(), heute = d0.getFullYear() + "-" + z(d0.getMonth() + 1) + "-" + z(d0.getDate());
+    ["nfScan", "nfScan2"].forEach(function (id) {   // Knopf oben in den Reitern und Angebot im Termin-Formular
+      document.getElementById(id).addEventListener("click", function () {
+        document.getElementById("eintragen").close();
+        liste.textContent = ""; fehler.textContent = ""; eintragenK.style.display = "none";
+        document.getElementById("scText").style.display = "none"; document.getElementById("scBild").value = "";
+        document.getElementById("scEinst").open = true; document.getElementById("scInfo").style.display = "";
+        document.getElementById("scEinstText").textContent = "⚙️ Titel, Person, Dauer, Erinnerung";
+        f.showModal();
+      });
+    });
+    function zeileNeu(t) {
+      var alt = t.datum && t.datum < heute;
+      var r = document.createElement("div"); r.className = "sc-zeile" + (alt ? " alt" : "");
+      r.innerHTML = '<input type="checkbox"' + (alt ? "" : " checked") + '><input type="date"><input type="time"><div class="sc-quelle"></div><div class="sc-stand"></div>' +
+        '<input type="text" class="sc-titel" maxlength="80" placeholder="Titel (leer = oben)">';
+      r.children[1].value = t.datum || ""; r.children[2].value = t.von || ""; r.dataset.bis = t.bis || "";
+      r.children[5].value = t.titel || "";   // 29.11.2026: Titel-Vorschlag je Zeile (Elternbrief)
+      if (t.titel && !t.von) { r.dataset.ganz = "1"; r.children[2].placeholder = "ganztägig"; }   // ohne Uhrzeit → ganztägig
+      r.children[3].textContent = alt ? "liegt in der Vergangenheit – nicht angehakt" : (t.zeile ? "erkannt: " + t.zeile : "");
+      liste.appendChild(r);
+    }
+    function knopfText() {
+      var n = liste.querySelectorAll(".sc-zeile input[type=checkbox]:checked").length;
+      eintragenK.textContent = "📅 " + n + (n === 1 ? " Termin" : " Termine") + " eintragen"; eintragenK.disabled = !n;
+    }
+    liste.addEventListener("change", knopfText);
+    if (/[?&]scan=1/.test(location.search)) { document.getElementById("nfScan").click(); }   // aus der großen Ansicht (iPad)
+    lesenK.addEventListener("click", function () {
+      var datei = document.getElementById("scBild").files[0];
+      if (!datei) { fehler.textContent = "Bitte zuerst ein Foto aufnehmen oder auswählen."; return; }
+      fehler.textContent = ""; liste.textContent = "⏳ Lese die Terminkarte … (bis zu einer halben Minute)";
+      lesenK.disabled = true; eintragenK.style.display = "none";
+      var fd = new FormData(); fd.append("bild", datei);
+      senden("/scan/termine", fd).then(function (r) { return r.json(); }).then(function (j) {
+        liste.textContent = "";
+        if (!j.ok) { fehler.textContent = j.fehler || "Das hat nicht geklappt."; return; }
+        var tx = document.getElementById("scText"); tx.style.display = ""; tx.querySelector("pre").textContent = j.text || "";
+        if (!j.termine.length) {
+          fehler.textContent = "Keine Termine erkannt. Tipp: Karte gerade und hell fotografieren – oder unten von Hand ergänzen.";
+        }
+        j.termine.forEach(zeileNeu);
+        var ein = document.getElementById("scEinst"), per = document.getElementById("scPerson");
+        document.getElementById("scEinstText").textContent = "⚙️ " + (document.getElementById("scTitel").value || "Titel?") + " · " +
+          per.options[per.selectedIndex].text.trim() + " · " + (document.getElementById("scDauer").value || 30) + " Min. (antippen zum Ändern)";
+        ein.open = false; document.getElementById("scInfo").style.display = "none";
+        setTimeout(function () { liste.scrollIntoView({ block: "start", behavior: "smooth" }); }, 50);
+        var mehr = document.createElement("button"); mehr.type = "button"; mehr.className = "grau"; mehr.textContent = "➕ Termin von Hand ergänzen";
+        mehr.style.marginTop = "8px"; mehr.addEventListener("click", function () { zeileNeu({ datum: heute }); mehr.before(liste.lastElementChild); knopfText(); });
+        liste.appendChild(mehr);
+        eintragenK.style.display = ""; knopfText();
+      }).catch(function () { liste.textContent = ""; fehler.textContent = "Das hat nicht geklappt (keine Verbindung?)."; })
+        .then(function () { lesenK.disabled = false; });
+    });
+    function plus(uhr, min) {
+      var t = uhr.split(":"), m = Math.min(parseInt(t[0], 10) * 60 + parseInt(t[1], 10) + min, 23 * 60 + 59);
+      return z(Math.floor(m / 60)) + ":" + z(m % 60);
+    }
+    eintragenK.addEventListener("click", function () {
+      var zeilen = Array.prototype.filter.call(liste.querySelectorAll(".sc-zeile"), function (r) { return r.children[0].checked; });
+      var titel = document.getElementById("scTitel").value.trim();
+      if (!titel) { fehler.textContent = "Bitte einen Titel eingeben."; return; }
+      var dauer = parseInt(document.getElementById("scDauer").value, 10) || 30, ok = 0, schlecht = 0;
+      eintragenK.disabled = true; fehler.textContent = "";
+      (function weiter(i) {
+        if (i >= zeilen.length) {
+          eintragenK.disabled = false; knopfText();
+          melden("📅 " + ok + (ok === 1 ? " Termin" : " Termine") + " eingetragen" + (schlecht ? " · " + schlecht + " mit Fehler" : ""));
+          if (!schlecht) { f.close(); }
+          auffrischen(); return;
+        }
+        var r = zeilen[i], datum = r.children[1].value, von = r.children[2].value, stand = r.children[4];
+        var ganz = !von && r.dataset.ganz === "1";
+        if (!datum || (!von && !ganz)) { stand.textContent = "⚠️ Bitte Datum und Uhrzeit ausfüllen."; schlecht++; weiter(i + 1); return; }
+        var fd = new FormData();
+        fd.append("art", "termin"); fd.append("titel", (r.children[5] && r.children[5].value.trim()) || titel);
+        if (ganz) { fd.append("ganztaegig", "1"); } fd.append("person_id", document.getElementById("scPerson").value);
+        fd.append("datum", datum); fd.append("von", von); fd.append("bis", ganz ? "" : (r.dataset.bis && r.dataset.bis > von ? r.dataset.bis : plus(von, dauer)));
+        fd.append("erinnerung1", document.getElementById("scErin").value); fd.append("notiz", document.getElementById("scNotiz").value);
+        senden("/schnell/eintragen", fd).then(function (x) { return x.json(); }).then(function (j) {
+          if (j.ok) { ok++; stand.textContent = "✅ eingetragen"; r.children[0].checked = false; }
+          else { schlecht++; stand.textContent = "⚠️ " + (j.fehler || "nicht eingetragen"); }
+        }).catch(function () { schlecht++; stand.textContent = "⚠️ keine Verbindung"; }).then(function () { weiter(i + 1); });
+      })(0);
+    });
+  })();
+  // ---------- Essen planen: gemeinsames Fenster (static/essen_fenster.js) ----------
+  if (window.EssenFenster) { EssenFenster.einrichten({ modus: "handy", nachAktion: function (m) { melden(m); auffrischen(); } }); }
+  window.essenPlanen = function (iso, tag, rid, text) { EssenFenster.oeffnen({ iso: iso, tag: tag, rid: rid, text: text }); };
+  {% endif %}
+  // ---------- aktuell halten (jede Minute, und beim Zurückkehren) ----------
+  setInterval(function () { if (!document.hidden && !document.querySelector("dialog[open]")) { auffrischen(); } }, 60000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && !document.querySelector("dialog[open]")) { auffrischen(); } });
+</script>
+</body>
+</html>

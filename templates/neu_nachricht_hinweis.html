@@ -1,0 +1,20 @@
+{# test003: neue Nachrichten als Hinweis auf jeder Seite (nicht auf der Nachrichten-Seite selbst) #}
+{% if current_user.is_authenticated and request.path != "/nachrichten" %}{% set nn = nachrichten_neu() %}{% if nn %}
+<div id="naHinweis" style="position:fixed; top:84px; left:50%; transform:translateX(-50%); z-index:9000; width:min(560px, 92vw);
+     background:#fffbe6; border:3px solid #f0ad4e; border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.3); padding:12px 16px;">
+  <b style="font-size:1.1rem;">💬 Neue Nachricht{{ "en" if nn|length > 1 }}</b>
+  {% for n in nn[-3:] %}<div style="margin:6px 0; font-size:1.05rem;">{{ n.emoji }} <b>{{ n.name }}:</b> {{ n.text }}</div>{% endfor %}
+  {% if nn|length > 3 %}<small style="color:#888;">… und {{ nn|length - 3 }} weitere</small>{% endif %}
+  <div style="display:flex; gap:8px; margin-top:8px;">
+    <button type="button" id="naGelesen" data-ids="{{ nn|map(attribute='id')|join(',') }}" style="width:auto; margin:0;">✓ gelesen</button>
+    <a href="/nachrichten" style="align-self:center;">antworten</a>
+  </div>
+</div>
+<script>
+  document.getElementById("naGelesen").addEventListener("click", function () {
+    var ids = this.dataset.ids.split(",").map(Number), box = document.getElementById("naHinweis");
+    fetch("/nachrichten", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ gelesen: ids }) }).finally(function () { box.remove(); });
+  });
+</script>
+{% endif %}{% endif %}

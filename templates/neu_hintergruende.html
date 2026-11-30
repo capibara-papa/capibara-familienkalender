@@ -1,0 +1,218 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# test003 / Funktion 15: Galerie der animierten Hintergründe (wie in der FamilyOS-App) #}
+<script src="/static/neu.js"></script>
+<style>
+  main { max-width: 1200px !important; }
+  .hg-gruppe { margin: 14px 0 6px; font-weight: bold; color: #444; }
+  .hg-trenner { margin: 22px 0 12px; padding: 8px 14px; border-radius: 10px; background: linear-gradient(90deg, #3a2a8a, #7a3aa8); color: #fff;
+                font-weight: bold; font-size: 1.1rem; }
+  .hg-trenner small { font-weight: normal; opacity: .85; font-size: .8rem; }
+  .hg-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .hg-kachel { border-radius: 14px; overflow: hidden; background: #111; cursor: pointer; border: 4px solid transparent;
+               box-shadow: 0 2px 8px rgba(0,0,0,.2); position: relative; }
+  .hg-kachel canvas { width: 100%; height: 120px; display: block; }
+  .hg-kachel div { background: #fff; padding: 6px 10px; font-weight: bold; font-size: .92rem; display: flex; justify-content: space-between; }
+  .hg-kachel.gewaehlt { border-color: var(--farbe-haupt); }
+  .hg-kachel.mein { border-color: #e84393; }
+  .hg-regler { display: grid; grid-template-columns: 190px 1fr 60px; gap: 8px; align-items: center; }
+  .hg-regler input[type=range] { padding: 0; }
+  .hg-wahl { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+  .hg-wahl label { display: inline-flex !important; align-items: center; gap: 5px; border: 2px solid #ddd; border-radius: 18px; padding: 5px 12px; margin: 0 !important; cursor: pointer; }
+  .hg-wahl label:has(input:checked) { border-color: var(--farbe-haupt); background: var(--farbe-haupt-hell); font-weight: bold; }
+  .hg-wahl input { width: auto; margin: 0 !important; }
+</style>
+
+{% with hid="h_hintergruende", titel="Hintergrund & Farbe", punkte=[
+  "Unten eine Vorschau antippen – sie gilt sofort. „Für mich“ (🙂 Meine Einstellungen) siehst nur du, solange du angemeldet bist; „für alle“ stellen Eltern unter 🖥 Wandbildschirm ein.",
+  "Rosa Rahmen = mein eigener Hintergrund, blauer Rahmen = der für alle.",
+  "Auf der Seite „für alle“ stellen Eltern Tempo, Helligkeit, Intensität, einen hellen Schleier für bessere Lesbarkeit und die Leistung ein (niedrig schont den Rechner).",
+  "Wer am Gerät „Bewegung reduzieren“ eingestellt hat, sieht ein ruhiges Standbild.",
+  "Die 🎮 Spiele stehen ganz unten. Ist das Modul „Spiele“ aus (Familie & Zugang → Module & Bereiche), fehlen sie hier."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+{# 22.11.2026 (Wunsch „Familie getrennt von Für mich“): zwei Seiten – /hintergruende (nur für mich) und
+   /hintergruende-familie (für alle, nur Eltern). Antippen wählt jeweils fest für diese Seite. #}
+<div class="karte">
+  {% if familie %}
+  <h2>🎨 Hintergrund & Farbe für alle</h2>
+  <p style="margin:4px 0 8px;">Gilt für die ganze Familie und den Kiosk ohne Anmeldung. Antippen wählt <b>für alle</b>.</p>
+  <input type="radio" name="fuer" value="alle" checked hidden>
+  <div class="hg-wahl"><label><input type="checkbox" id="hgAn"> Hintergrund für alle eingeschaltet</label></div>
+  {% else %}
+  <h2>🎨 Hintergrund & Farbe</h2>
+  <p style="margin:4px 0 8px;">Gilt nur für dich, solange du angemeldet bist. Antippen wählt <b>nur für mich</b>.
+    {% if eltern %}Den Hintergrund für alle stellst du unter <a href="/hintergruende-familie">🖥 Wandbildschirm → Hintergrund für alle</a> ein.{% endif %}</p>
+  <input type="radio" name="fuer" value="mich" checked hidden>
+  <div class="hg-wahl">
+    <button type="button" id="hgMeinAus" style="width:auto; background:#888;">Mein eigener: aus (wie für alle)</button>
+  </div>
+  {% endif %}
+  <p id="hgStand" style="color:#555;"></p>
+  {% if not familie %}
+  {# 18.11.2026 (Wunsch): im Browser bewegt – nur für mich #}
+  <form method="post" action="/ich/hg-bewegt" class="hg-wahl" style="margin-top:8px; padding:10px 12px; background:#fff3e0; border-radius:10px;">
+    <input type="hidden" name="an" value="{{ '0' if hg_bewegt() else '1' }}">
+    <span>💻 <b>Im Browser (PC, iPhone) bewegt</b> – nur für mich:</span>
+    <button type="submit" style="width:auto; margin:0; {% if not hg_bewegt() %}background:#888;{% endif %}">{{ '✅ an' if hg_bewegt() else '⏸ aus – stehendes Bild' }}</button>
+    <small style="flex-basis:100%; color:#666;">Am Kiosk bewegt sich der Hintergrund immer. Im Browser ist sonst alles ruhig; mit „an“ läuft nur der Hintergrund (braucht etwas mehr Leistung).</small>
+  </form>
+  {% endif %}
+</div>
+
+{% if familie %}
+<div class="karte">
+  <h3 style="margin-top:0;">🎚 Einstellungen für alle</h3>
+  <div class="hg-regler"><span>🏃 Tempo</span><input type="range" id="r_geschwindigkeit" min="0.25" max="3" step="0.05"><b id="w_geschwindigkeit"></b></div>
+  <div class="hg-regler"><span>☀️ Helligkeit</span><input type="range" id="r_helligkeit" min="0.2" max="1" step="0.05"><b id="w_helligkeit"></b></div>
+  <div class="hg-regler"><span>✨ Intensität</span><input type="range" id="r_intensitaet" min="0.3" max="1.5" step="0.05"><b id="w_intensitaet"></b></div>
+  <div class="hg-regler"><span>🌫 Schleier (Lesbarkeit)</span><input type="range" id="r_schleier" min="0" max="0.8" step="0.05"><b id="w_schleier"></b></div>
+  <div class="hg-wahl"><span>⚡ Leistung:</span>
+    <label><input type="radio" name="stufe" value="niedrig"> niedrig</label>
+    <label><input type="radio" name="stufe" value="mittel"> mittel</label>
+    <label><input type="radio" name="stufe" value="hoch"> hoch</label>
+  </div>
+</div>
+{% endif %}
+
+<div class="karte" id="hgFarbwahl">
+  <h3 style="margin-top:0;">🎨 Eigene Farbe</h3>
+  <div class="hg-wahl" style="align-items:center;">
+    <label>Farbe <input type="color" id="hgF1" value="#4f8cff" style="width:60px; height:40px; padding:2px;"></label>
+    <label><input type="checkbox" id="hgVerlauf"> Verlauf mit zweiter Farbe</label>
+    <label id="hgF2Feld" style="display:none;">2. Farbe <input type="color" id="hgF2" value="#e84393" style="width:60px; height:40px; padding:2px;"></label>
+    <span style="flex:1;"></span>
+  </div>
+  {# 20.11.2026 (Meldung „eigene Farbe – wollte schwarz, geht nicht“): am Kiosk ist das Farbfenster des Browsers kaum
+     bedienbar – deshalb feste Farbknöpfe zum Antippen (setzen die Farbe und übernehmen sie sofort) #}
+  <div id="hgSchnellFarben" style="display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 6px;">
+    {# 22.11.2026 (Meldung „Schwarz, Anthrazit, Nachtblau sehen alle schwarz aus“): die dunklen Töne waren zu dunkel –
+       jetzt deutlich heller und klar unterscheidbar #}
+    {% for f, n in [("#000000", "Schwarz"), ("#3c4048", "Anthrazit"), ("#1c3a6e", "Nachtblau"), ("#1f5a3c", "Tannengrün"),
+                    ("#6e1f33", "Weinrot"), ("#55306f", "Aubergine"), ("#4f8cff", "Blau"), ("#f4f1ea", "Creme")] %}
+    <button type="button" data-farbe="{{ f }}" title="{{ n }}" style="width:auto; margin:0; min-height:44px; padding:6px 12px; display:flex; align-items:center; gap:8px;
+            background:#f1f1f5; color:#222; border:2px solid #ddd;"><span style="width:22px; height:22px; border-radius:50%; background:{{ f }}; border:1px solid #999;"></span>{{ n }}</button>
+    {% endfor %}
+  </div>
+  <small style="color:#777;">Farbe antippen oder oben frei wählen – sie gilt sofort. <b>Für wen</b>, bestimmt die Auswahl oben
+    („für mich“ oder „für alle“). „Für mich“ siehst nur du, solange du angemeldet bist; am Kiosk ohne Anmeldung gilt „für alle“.</small>
+</div>
+
+<div class="karte"><div id="hgGalerie"></div></div>
+
+<script src="/static/hintergrund.js?v=55"></script>
+<script>
+(function () {
+  const ELTERN = {{ 'true' if familie else 'false' }};   // 22.11.: Regler nur auf der Familien-Seite
+  let stand = null, stopper = [];
+  const farbId = () => "farbe_" + document.getElementById("hgF1").value.slice(1).toLowerCase() +
+    (document.getElementById("hgVerlauf").checked ? "_" + document.getElementById("hgF2").value.slice(1).toLowerCase() : "");
+  function farbKachel() {   // Vorschau der Farb-Kachel an die Auswahl anpassen
+    const k = document.querySelector('.hg-kachel[data-farbe]');
+    if (!k) return;
+    if (k._stop) k._stop();
+    k.dataset.id = farbId();
+    k._stop = HG.starten(k.querySelector("canvas"), k.dataset.id, { aufloesung: 0.6 });
+    // test003 (Wunsch 15.11.): Farbe gilt sofort – wie ein Tipp auf die Kachel (kurz warten, solange noch gezogen wird)
+    clearTimeout(farbKachel._t);
+    farbKachel._t = setTimeout(() => waehlen(k.dataset.id), 450);
+  }
+  document.getElementById("hgVerlauf").onchange = (e) => { document.getElementById("hgF2Feld").style.display = e.target.checked ? "" : "none"; farbKachel(); };
+  document.getElementById("hgF1").oninput = farbKachel;
+  document.getElementById("hgF2").oninput = farbKachel;
+  document.getElementById("hgSchnellFarben").addEventListener("click", (e) => {   // 20.11.: Farbknopf antippen
+    const k = e.target.closest("button[data-farbe]"); if (!k) return;
+    document.getElementById("hgVerlauf").checked = false; document.getElementById("hgF2Feld").style.display = "none";
+    document.getElementById("hgF1").value = k.dataset.farbe;
+    document.querySelectorAll("#hgSchnellFarben button").forEach(b => b.style.borderColor = b === k ? "#4f8cff" : "#ddd");
+    farbKachel();
+  });
+
+  function standText() {
+    if (window.hgNeu) window.hgNeu(stand);   // test003: Auswahl sofort hinter der Seite sichtbar
+    const e = stand.display, name = id => /^farbe_/.test(id || "") ? "Eigene Farbe" : ((HG.PAKETE.find(p => p.id === id) || {}).name || id);
+    document.getElementById("hgStand").textContent =
+      "Für alle: " + (e.an ? name(e.paket) : "aus") + " · Mein eigener: " + (stand.persoenlich ? name(stand.persoenlich) : "wie für alle");
+    document.querySelectorAll(".hg-kachel").forEach(k => {
+      const istFarbe = id => /^farbe_/.test(id || "");
+      const passt = id => k.dataset.id === id || (k.dataset.farbe && istFarbe(id));
+      k.classList.toggle("gewaehlt", e.an && passt(e.paket));
+      k.classList.toggle("mein", passt(stand.persoenlich));
+    });
+    const an = document.getElementById("hgAn"); if (an) an.checked = e.an;
+    ["geschwindigkeit", "helligkeit", "intensitaet", "schleier"].forEach(n => {
+      const r = document.getElementById("r_" + n); if (!r) return;
+      r.value = e[n]; document.getElementById("w_" + n).textContent = Math.round(e[n] * 100) + " %";
+    });
+    document.querySelectorAll("input[name=stufe]").forEach(r => r.checked = r.value === e.stufe);
+  }
+
+  async function setzen(daten) {
+    try { stand.display = await fos("PUT", "/hintergrund", daten); standText(); hinweis("Gespeichert – gilt sofort."); }
+    catch (e) { /* Meldung kommt */ }
+  }
+
+  function galerie(fotos) {
+    const box = document.getElementById("hgGalerie");
+    // 25.11.2026 (Wunsch): alphabetisch; 26.11.2026 (Wunsch): die Spiele darunter, abgetrennt durch einen Querbalken „🎮 Spiele“
+    const spiel = p => (HG.spielbar || []).indexOf(p.id) >= 0;
+    const kachel = p => `<div class="hg-kachel" data-id="${p.id}"${p.id.startsWith("farbe_") ? " data-farbe=\"1\"" : ""}><canvas></canvas><div>${esc(p.name)}<span></span></div></div>`;
+    let html = '<div class="hg-gitter">' + HG.PAKETE.filter(p => !spiel(p)).map(kachel).join("") + "</div>";
+    const spiele = {{ 'HG.PAKETE.filter(spiel)' if bereich_an('spiele') else '[]' }};   // G1c: Modul „Spiele“ aus → keine Spiele
+    if (spiele.length) html += '<div class="hg-trenner">🎮 Spiele <small>– mit dem versteckten 🎮 im Schoner 5 Minuten selbst spielbar</small></div><div class="hg-gitter">' + spiele.map(kachel).join("") + "</div>";
+    box.innerHTML = html;
+    const fk = box.querySelector("[data-farbe]"); if (fk) fk.dataset.id = farbId();   // gewählte eigene Farbe zeigen
+    // Vorschauen nur laufen lassen, solange sie sichtbar sind (spart Rechenleistung)
+    const beob = new IntersectionObserver(eintraege => eintraege.forEach(en => {
+      const k = en.target;
+      if (en.isIntersecting && !k._stop) k._stop = HG.starten(k.querySelector("canvas"), k.dataset.id, { stufe: "niedrig", aufloesung: 0.6, fotos });
+      if (!en.isIntersecting && k._stop) { k._stop(); k._stop = null; }
+    }));
+    box.querySelectorAll(".hg-kachel").forEach(k => {
+      beob.observe(k);
+      k.onclick = () => waehlen(k.dataset.id);
+    });
+    standText();
+  }
+
+  async function waehlen(id) {   // Kachel antippen oder eigene Farbe ändern: sofort übernehmen und hinter der Seite zeigen
+    if (!stand) return;
+    const fuer = (document.querySelector("input[name=fuer]:checked") || {}).value;
+    if (fuer === "alle") {
+      await setzen({ an: true, paket: id });
+      if (stand.persoenlich && stand.persoenlich !== id)
+        hinweis("Für alle gespeichert – du selbst siehst noch deinen eigenen Hintergrund. Mit „Mein eigener: aus“ siehst du ihn auch.");
+      return;
+    }
+    try { await fos("PUT", "/ich/hintergrund", { paket: id }); stand.persoenlich = id; standText();
+          hinweis("Dein Hintergrund ist gewählt – gilt sofort."); } catch (e) { /* Meldung */ }
+  }
+
+  if (document.getElementById("hgMeinAus")) document.getElementById("hgMeinAus").onclick = async () => {
+    try { await fos("PUT", "/ich/hintergrund", { paket: null }); stand.persoenlich = null; standText(); hinweis("Dein eigener Hintergrund ist aus."); }
+    catch (e) { /* Meldung */ }
+  };
+  if (ELTERN) {
+    document.getElementById("hgAn").onchange = (e) => setzen({ an: e.target.checked });
+    ["geschwindigkeit", "helligkeit", "intensitaet", "schleier"].forEach(n => {
+      const r = document.getElementById("r_" + n);
+      r.oninput = () => document.getElementById("w_" + n).textContent = Math.round(r.value * 100) + " %";
+      r.onchange = () => setzen({ [n]: +r.value });
+    });
+    document.querySelectorAll("input[name=stufe]").forEach(r => r.onchange = () => setzen({ stufe: r.value }));
+  }
+
+  fos("GET", "/hintergrund").then(d => {
+    stand = d;
+    const gemerkt = (ELTERN ? [d.display && d.display.paket, d.persoenlich] : [d.persoenlich, d.display && d.display.paket]).find(id => /^farbe_/.test(id || ""));
+    if (gemerkt) {
+      const t = gemerkt.split("_");
+      document.getElementById("hgF1").value = "#" + t[1];
+      if (t[2]) { document.getElementById("hgVerlauf").checked = true; document.getElementById("hgF2").value = "#" + t[2]; document.getElementById("hgF2Feld").style.display = ""; }
+    }
+    fetch("/diashow/liste.json").then(r => r.json()).then(f => galerie((f.fotos || []).map(i => "/diashow/" + i + ".jpg")))
+      .catch(() => galerie([]));
+  }).catch(() => {});
+})();
+</script>
+{% endblock %}

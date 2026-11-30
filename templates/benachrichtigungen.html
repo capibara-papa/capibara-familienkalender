@@ -1,0 +1,73 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 30.11.2026 (Team-Durchsicht): langer Erklärtext und „Gut zu wissen“ in den ausblendbaren Hilfe-Kasten #}{% with hid="h_benachrichtigungen", titel="Erinnerungen aufs Handy – so geht's", punkte=["Wenn eingeschaltet, schickt der Kalender-Rechner jede fällige Erinnerung zusätzlich als Nachricht aufs Handy – auch unterwegs und bei gesperrtem Bildschirm.", "Dafür braucht jedes Handy die kostenlose App „ntfy“. Wie man sie einrichtet, steht unten bei Android und iPhone.", "Der Kalender-Rechner prüft jede Minute und schickt jede Erinnerung an jeden Kanal nur einmal.", "Die Nachrichten laufen über den öffentlichen Dienst ntfy.sh. Sie sind nur über den geheimen Kanalnamen abrufbar.", "Auf dem Wandbildschirm und im Browser erscheinen die Erinnerungen weiterhin als Banner, egal ob der Schalter an oder aus ist."] %}{% include "neu_hilfe.html" %}{% endwith %}
+<div class="karte">
+  <h2>📱 Handy-Erinnerungen</h2>
+  <form method="post">
+    <input type="hidden" name="aktion" value="speichern">
+    <label style="display:flex; align-items:center; gap:12px; font-size:1.1rem; margin:8px 0;">
+      <input type="checkbox" name="aktiv" value="1" style="width:auto; transform:scale(1.5);" {% if e.aktiv %}checked{% endif %}>
+      Erinnerungen ans Handy schicken
+    </label>
+    <button type="submit">💾 Speichern</button>
+  </form>
+  <p>Status: {% if e.aktiv %}<strong style="color:#2e7d32;">✅ eingeschaltet</strong>{% else %}<strong style="color:#888;">⏸ ausgeschaltet</strong>{% endif %}</p>
+</div>
+
+<div class="karte">
+  <h3>🔑 Kanäle der Familie</h3>
+  <p>Jede Person hat ihren eigenen Kanal. Auf jedem Handy wird <strong>nur der Kanal dieser Person</strong> abonniert.</p>
+  <ul style="line-height:1.6;">
+    <li>Termine für eine Person gehen nur an deren Kanal.</li>
+    <li>Termine für die <strong>ganze Familie</strong> gehen an alle Kanäle.</li>
+  </ul>
+  {% for k in kanaele %}
+  <div style="border-top:1px solid #eee; padding:12px 0;">
+    <strong style="font-size:1.15rem;">{{ k.emoji }} {{ k.name }}</strong>
+    <p style="font-size:1.15rem; font-family:monospace; background:#eef3ff; padding:10px; border-radius:8px; word-break:break-all; margin:6px 0;">{{ k.kanal }}</p>
+    {% with qr_pid=k.id %}{% include "neu_ntfy_qr.html" %}{% endwith %}  {# test003: zum Scannen #}
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <form method="post" style="flex:1; min-width:160px;">
+        <input type="hidden" name="aktion" value="test">
+        <input type="hidden" name="person_id" value="{{ k.id }}">
+        <button type="submit">📨 Test an {{ k.name }}</button>
+      </form>
+      <form method="post" style="flex:1; min-width:160px;" onsubmit="return confirm('Wirklich einen neuen Kanalnamen für {{ k.name }} erzeugen? Danach muss das Handy den neuen Namen abonnieren.');">
+        <input type="hidden" name="aktion" value="neuer_kanal">
+        <input type="hidden" name="person_id" value="{{ k.id }}">
+        <button type="submit" style="background:#888;">🔄 Neuer Name</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+  <small>Behandelt die Namen wie Passwörter: Wer einen Namen kennt, kann diese Erinnerungen mitlesen. „Neuer Name“ ist nur nötig, wenn ein Name in falsche Hände geraten ist. Die Testnachricht geht auch raus, wenn der Schalter oben aus ist.</small>
+</div>
+
+<div class="karte">
+  <h3>🔁 Umstieg vom gemeinsamen Kanal</h3>
+  <p>Den bisherigen gemeinsamen Kanal (beginnt mit <code>familie-</code>) benutzt der Kalender nicht mehr. Lösche ihn in der ntfy-App: <strong>Android</strong> lange auf den Kanal tippen und abbestellen, <strong>iPhone</strong> den Kanal nach links wischen und löschen. Abonniere danach den eigenen Kanal von oben.</p>
+</div>
+
+<div class="karte">
+  <h3>🤖 Anleitung für Android</h3>
+  <ol style="line-height:1.6;">
+    <li>Im <strong>Play Store</strong> nach <strong>ntfy</strong> suchen und die App installieren (Entwickler: Philipp C. Heckel).</li>
+    <li><strong>Am einfachsten:</strong> oben den QR-Code der Person mit der Handy-Kamera scannen – ntfy öffnet sich und abonniert den Kanal. Sonst: App öffnen und unten rechts auf das <strong>Plus-Zeichen</strong> tippen.</li>
+    <li>Den Kanalnamen <strong>der Person, der das Handy gehört</strong>, genau so eintippen, ohne Leerzeichen. Den Server unverändert lassen (ntfy.sh). Dann auf <strong>Abonnieren</strong> tippen.</li>
+    <li>Fragt das Handy, ob ntfy Benachrichtigungen senden darf: <strong>Erlauben</strong>.</li>
+    <li>Hier auf der Seite bei dieser Person auf <strong>📨 Test</strong> tippen. Nach wenigen Sekunden kommt die Nachricht an.</li>
+  </ol>
+  <small>Kommen Nachrichten verspätet: In den Handy-Einstellungen bei der App ntfy die <strong>Akku-Optimierung ausschalten</strong> (meist „Nicht einschränken“).</small>
+</div>
+
+<div class="karte">
+  <h3>🍎 Anleitung für iPhone</h3>
+  <ol style="line-height:1.6;">
+    <li>Im <strong>App Store</strong> nach <strong>ntfy</strong> suchen und die App installieren (Entwickler: Philipp C. Heckel).</li>
+    <li>App öffnen und <strong>Mitteilungen erlauben</strong>, wenn das iPhone fragt.</li>
+    <li>Auf das <strong>Plus-Zeichen</strong> tippen.</li>
+    <li>Den Kanalnamen <strong>der Person, der das iPhone gehört</strong>, genau so eintippen, ohne Leerzeichen. Den Server unverändert lassen (ntfy.sh). Dann auf <strong>Abonnieren</strong> tippen.</li>
+    <li>Hier auf der Seite bei dieser Person auf <strong>📨 Test</strong> tippen. Nach wenigen Sekunden kommt die Nachricht an.</li>
+  </ol>
+</div>
+{% endblock %}

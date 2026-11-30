@@ -1,0 +1,143 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+<script src="/static/neu.js"></script>
+{% with hid="h_termine", titel="Termine eintragen – so geht es schnell", punkte=[
+  "Am schnellsten direkt im Kalender: zweimal schnell auf eine leere Stelle in der Spalte einer Person tippen (Doppeltipp). Das Fenster zum Eintragen öffnet sich mit diesem Tag und dieser Person.",
+  "Genauso geht: etwa eine halbe Sekunde auf die leere Stelle drücken – oder mit der Maus ein Rechtsklick.",
+  "Serien: im Fenster bei „🔁 Wiederholen“ einfach die Tage antippen, z. B. Mo und Di = jede Woche montags und dienstags. Mit „🏖 in den Schulferien auslassen“ fällt die Serie in den Ferien weg.",
+  "Hier unten auf dieser Seite gibt es alle Einstellungen auf einmal (Wichtigkeit, zweite Erinnerung, Hinfahrt …)."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+{% if current_user.ist_eltern %}
+<details class="karte" id="neuerTermin">  {# 23.11.2026 (Wunsch): „Neuer Termin“ zuerst, aufklappbar – die Liste kommt danach #}
+  <summary style="cursor:pointer; font-size:1.3rem; font-weight:bold; color:#1f4fbf; list-style:none;">➕ Neuer Termin <small style="font-weight:normal; color:#777;">(antippen)</small></summary>
+  <form method="post">
+    <input name="titel" placeholder="Titel (z. B. Handball)" required>
+    <textarea name="beschreibung" rows="3" placeholder="Text zum Termin (optional), z. B. Sporttasche mitnehmen" style="width:100%; box-sizing:border-box;"></textarea>
+    <label style="margin-top:8px;">📍 Adresse / Ort <small style="color:#888;">(freiwillig – öffnet später Google Maps)</small></label>
+    <input name="ort" list="ortVorschlaege" maxlength="200" autocomplete="off" value="" placeholder="z. B. Sporthalle Realschule, Schulstraße, Musterstadt" style="width:100%; box-sizing:border-box;">
+    <datalist id="ortVorschlaege">{% for o in orte_vorschlaege() %}<option value="{{ o }}">{% endfor %}</datalist>
+    <label>Für wen?</label>
+    {% with leute=alle, gewaehlt=[] %}{% include "neu_personen_wahl.html" %}{% endwith %}  {# test003: mehrere Personen #}
+    <label>Datum</label>
+    <input name="datum" type="date" required data-ab-heute="1">
+    <label><input type="checkbox" name="ganztaegig" style="width:auto"> Ganztägig</label>
+    <label>Von</label><input name="von" type="time" value="16:00">
+    <label>Bis</label><input name="bis" type="time" value="17:00">
+    <label>Wiederholung</label>
+    <select name="wiederholung">
+      <option value="">Keine (einmalig)</option>
+      <option value="taeglich">Täglich</option>
+      <option value="woechentlich">Wöchentlich</option>
+      <option value="zweiwoechentlich">Alle 2 Wochen</option>
+      <option value="monatlich">Monatlich</option>
+      <option value="jaehrlich">Jährlich</option>
+    </select>
+    <label>Bei wöchentlich: an welchen Tagen? (ohne Auswahl: Wochentag des Datums)</label>
+    <div>
+      <label style="display:inline-block;margin-right:10px"><input type="checkbox" name="wochentage" value="0" style="width:auto"> Mo</label>
+      <label style="display:inline-block;margin-right:10px"><input type="checkbox" name="wochentage" value="1" style="width:auto"> Di</label>
+      <label style="display:inline-block;margin-right:10px"><input type="checkbox" name="wochentage" value="2" style="width:auto"> Mi</label>
+      <label style="display:inline-block;margin-right:10px"><input type="checkbox" name="wochentage" value="3" style="width:auto"> Do</label>
+      <label style="display:inline-block;margin-right:10px"><input type="checkbox" name="wochentage" value="4" style="width:auto"> Fr</label>
+      <label style="display:inline-block;margin-right:10px"><input type="checkbox" name="wochentage" value="5" style="width:auto"> Sa</label>
+      <label style="display:inline-block;margin-right:10px"><input type="checkbox" name="wochentage" value="6" style="width:auto"> So</label>
+    </div>
+    <label>Wiederholen bis (optional)</label>
+    <input name="wdh_bis" type="date">
+    <label><input type="checkbox" name="ferien_pausieren" style="width:auto"> 🏖 In den Schulferien pausieren</label>
+    <label>Wichtigkeit (1 = besonders wichtig, 6 = unwichtig)</label>
+    <select name="wichtigkeit">
+      <option value="1">1 – besonders wichtig</option>
+      <option value="2">2 – sehr wichtig</option>
+      <option value="3">3 – wichtig</option>
+      <option value="4" selected>4 – normal</option>
+      <option value="5">5 – gering</option>
+      <option value="6">6 – unwichtig</option>
+    </select>
+    <label>🚗 Hinfahrt (nur im Kalender sichtbar)</label>
+    <select name="fahrzeit">
+      <option value="">Keine</option>
+      {% for f in range(10, 125, 5) %}<option value="{{ f }}" {% if None == f %}selected{% endif %}>{{ f }} Min.</option>{% endfor %}
+    </select>
+    <label>Erste Erinnerung</label>
+    <select name="erinnerung1">
+      <option value="">Keine</option><option value="15">15 Minuten vorher</option>
+      <option value="60">1 Stunde vorher</option><option value="120">2 Stunden vorher</option>
+      <option value="1440">1 Tag vorher</option>
+    </select>
+    <label>Zweite Erinnerung</label>
+    <select name="erinnerung2">
+      <option value="">Keine</option><option value="15">15 Minuten vorher</option>
+      <option value="60">1 Stunde vorher</option><option value="120">2 Stunden vorher</option>
+      <option value="1440">1 Tag vorher</option>
+    </select>
+    <button type="submit">Termin speichern</button>
+  </form>
+</details>
+{% endif %}
+
+<div class="karte">
+  <h2>📅 Kommende Termine</h2>
+  {% if not liste %}<p>Noch keine Termine eingetragen.</p>{% endif %}
+  {% for t in liste %}
+    <div class="termin-eintrag{% if loop.index > 10 %} spaeter{% endif %}" style="border-left:8px solid {{ t.pfarbe or '#999' }}; padding:6px 10px; margin:10px 0; background:#fafbff; border-radius:8px;">
+      <strong>{{ t.titel }}</strong>
+      <span style="float:right; background:#eef; border-radius:6px; padding:2px 8px; font-size:.85rem;">Note {{ t.wichtigkeit }}</span><br>
+      <small>
+        {{ t.start[8:10] }}.{{ t.start[5:7] }}.{{ t.start[0:4] }}
+        {% if t.ganztaegig %}ganztägig{% else %}{{ t.start[11:16] }}–{{ t.ende[11:16] }} Uhr{% endif %}
+        · {% if t.pname %}{{ t.pemoji }} {{ t.pname }}{% else %}👨‍👩‍👦 Ganze Familie{% endif %}
+      </small>
+      {% set ER = {15: "15 Min.", 60: "1 Std.", 120: "2 Std.", 1440: "1 Tag"} %}
+      {% set WT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"] %}
+      {% set WN = {"taeglich": "täglich", "woechentlich": "wöchentlich", "zweiwoechentlich": "alle 2 Wochen", "monatlich": "monatlich", "jaehrlich": "jährlich"} %}
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin:6px 0;">
+        {% for m in [t.erinnerung1_min, t.erinnerung2_min] %}{% if m is not none %}
+        <span style="background:#eef3ff; border-radius:12px; padding:2px 10px; font-size:.85rem;">🔔 {{ loop.index }}. Erinnerung: {% if m == 0 %}zum Beginn{% else %}{{ ER.get(m, m ~ " Min.") }} vorher{% endif %}</span>
+        {% endif %}{% endfor %}
+        {% if t.erinnerung1_min is none and t.erinnerung2_min is none %}
+        <span style="background:#f0f0f0; color:#777; border-radius:12px; padding:2px 10px; font-size:.85rem;">🔕 keine Erinnerung</span>
+        {% endif %}
+        {% if t.wiederholung %}
+        <span style="background:#eefaf0; border-radius:12px; padding:2px 10px; font-size:.85rem;">🔁 {{ WN.get(t.wiederholung, t.wiederholung) }}{% if t.wiederholung in ("woechentlich", "zweiwoechentlich") and t.wochentage %} · {% for x in t.wochentage.split(",") if x %}{{ WT[x|int] }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</span>
+        <span style="background:#eefaf0; border-radius:12px; padding:2px 10px; font-size:.85rem;">📆 {% if t.wiederholung_bis %}bis {{ t.wiederholung_bis[8:10] }}.{{ t.wiederholung_bis[5:7] }}.{{ t.wiederholung_bis[0:4] }}{% else %}ohne Enddatum{% endif %}</span>
+        {% endif %}
+        {% if not t.wiederholung %}
+        <span style="background:#f0f0f0; color:#555; border-radius:12px; padding:2px 10px; font-size:.85rem;">🔁 einmalig (keine Wiederholung)</span>
+        {% if t.wochentage or t.wiederholung_bis %}
+        <span style="background:#fdecea; color:#a33; border-radius:12px; padding:2px 10px; font-size:.85rem;">⚠️ Wochentage oder Enddatum eingetragen, aber Wiederholung steht auf „Keine“. Bitte bearbeiten und speichern.</span>
+        {% endif %}
+        {% endif %}
+        {% if t.ferien_pausieren %}
+        <span style="background:#fff6e5; border-radius:12px; padding:2px 10px; font-size:.85rem;">🏖 pausiert in den Ferien</span>
+        {% endif %}
+      </div>
+      {% if t.beschreibung %}<br><small>{{ t.beschreibung }}</small>{% endif %}
+      {% if current_user.ist_eltern %}
+      <a href="/termine/{{ t.id }}/bearbeiten" style="text-decoration:none; font-size:1.2rem;">✏️ Bearbeiten</a>
+      <form method="post" action="/termine/{{ t.id }}/loeschen" onsubmit="var f = this; terminLoeschenFragen({{ t.titel|tojson|forceescape }}, {{ 'true' if t.wiederholung else 'false' }}, '', function () { f.submit(); }); return false;">
+        <button type="submit" style="background:#e55; width:auto; min-height:44px; padding:10px 14px; font-size:.85rem;">🗑 Löschen</button>
+      </form>
+      {% endif %}
+    </div>
+  {% endfor %}
+  {% if liste|length > 10 %}
+  {# 23.11.2026 (Wunsch): erst nur die nächsten 10, der Rest per Knopf (je 10 weitere) #}
+  <button type="button" id="termineMehr" style="width:100%; margin-top:6px;">⬇ 10 weitere laden <small>(noch {{ liste|length - 10 }})</small></button>
+  <style>.termin-eintrag.spaeter { display: none; }</style>
+  <script>
+    (function () {
+      var k = document.getElementById("termineMehr");
+      k.addEventListener("click", function () {
+        var rest = document.querySelectorAll(".termin-eintrag.spaeter");
+        Array.prototype.slice.call(rest, 0, 10).forEach(function (el) { el.classList.remove("spaeter"); });
+        var n = rest.length - 10;
+        if (n <= 0) { k.remove(); } else { k.innerHTML = "⬇ 10 weitere laden <small>(noch " + n + ")</small>"; }
+      });
+    })();
+  </script>
+  {% endif %}
+</div>
+
+{# Schritt 90: Geburtstage und Urlaube haben eigene Seiten (👑 → 🎂 Geburtstage / 🏝 Urlaub) #}
+{% endblock %}

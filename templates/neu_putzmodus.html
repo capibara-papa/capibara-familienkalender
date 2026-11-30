@@ -1,0 +1,27 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# test003 / Putzmodus aus FamilyOS: Bildschirm 30 Sekunden sperren, damit man ihn abwischen kann #}
+<div id="putz" style="position:fixed; inset:0; z-index:99999; background:#0b2e4f; color:#fff; display:flex; flex-direction:column;
+     align-items:center; justify-content:center; text-align:center; touch-action:none; user-select:none;">
+  <div style="font-size:5rem;">🧽</div>
+  <div style="font-size:2rem; font-weight:bold; margin:10px 0;">Putzmodus – jetzt abwischen</div>
+  <div id="putzZahl" style="font-size:6rem; font-weight:bold; font-family:monospace;">30</div>
+  <div style="opacity:.75; margin-top:12px;">Berührungen werden ignoriert. Danach geht es automatisch zurück.</div>
+</div>
+<script>
+(function () {
+  let rest = 30;
+  const box = document.getElementById("putz");
+  ["pointerdown", "pointerup", "click", "touchstart", "touchend", "keydown", "wheel", "contextmenu"].forEach(art =>
+    box.addEventListener(art, e => { e.preventDefault(); e.stopPropagation(); }, { capture: true, passive: false }));
+  const t = setInterval(() => {
+    rest--;
+    document.getElementById("putzZahl").textContent = rest;
+    if (rest <= 0) {
+      clearInterval(t);
+      if (history.length > 1 && document.referrer) history.back(); else location.href = "/";
+    }
+  }, 1000);
+})();
+</script>
+{% endblock %}

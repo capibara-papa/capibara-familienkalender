@@ -1,0 +1,55 @@
+{# 29.11.2026 (Idee #8, Papa): Kasten „🍽 Gerichte“ oben auf /einkauf – Gerichte des Essensplans einer Woche (Mo–So)
+   anhaken und mit ihren Zutaten in die Einkaufsliste übernehmen. Daten: einkauf_gerichte_box (bereich_essen_einkauf.py),
+   Absenden: POST /einkauf/gerichte (rid mehrfach, woche). Farben nur als Token aus static/design.css. #}
+{% set gb = einkauf_gerichte_box(request.args.get("woche", "diese")) %}
+<style>
+  .gr-wahl { display: flex; gap: var(--abstand-m); flex-wrap: wrap; margin: var(--abstand-s) 0 var(--abstand-l); }
+  .gr-wahl a { padding: 6px 14px; border: 2px solid var(--farbe-rand); border-radius: var(--rund-gross); text-decoration: none; color: inherit; }
+  .gr-wahl a.an { border-color: var(--farbe-haupt); background: var(--farbe-haupt-hell); font-weight: bold; }
+  .gr-zeile { display: flex !important; align-items: center; gap: var(--abstand-l); padding: var(--abstand-m) var(--abstand-s);
+              border-top: 1px solid var(--farbe-rand); margin: 0 !important; cursor: pointer; }
+  .gr-zeile input { width: 26px; height: 26px; min-width: 26px; margin: 0 !important; }
+  .gr-zeile.ohne { cursor: default; opacity: .65; }
+  .gr-zeile.ohne .gr-platz { width: 26px; min-width: 26px; }
+  .gr-tag { min-width: 70px; font-variant-numeric: tabular-nums; }
+  .gr-emoji { font-size: 1.4rem; }
+  .gr-titel { flex: 1; min-width: 0; }
+  .gr-titel small { display: block; opacity: .7; font-size: .78rem; }
+  .gr-titel small.drauf { color: var(--farbe-gut); opacity: 1; }
+  .gr-knopf { width: auto; margin-top: var(--abstand-l); }
+</style>
+<div class="karte" id="gerichteKasten">
+  <h3 style="margin-top:0;">🍽 Gerichte</h3>
+  <div class="gr-wahl">
+    <a href="/einkauf" class="{{ 'an' if gb.woche == 'diese' }}">diese Woche</a>
+    <a href="/einkauf?woche=naechste" class="{{ 'an' if gb.woche == 'naechste' }}">nächste Woche</a>
+    <small style="align-self:center; opacity:.7;">{{ gb.von }}–{{ gb.bis }}</small>
+  </div>
+  {% if gb.gerichte %}
+  <form method="post" action="/einkauf/gerichte">
+    <input type="hidden" name="woche" value="{{ gb.woche }}">
+    {% for g in gb.gerichte %}
+      {% if g.rezept_id and g.zutaten %}
+      <label class="gr-zeile">
+        <input type="checkbox" name="rid" value="{{ g.rezept_id }}"{% if not g.schon_drauf %} checked{% endif %}{% if not gb.darf %} disabled{% endif %}>
+        <span class="gr-tag">{{ g.tag }}</span><span class="gr-emoji">{{ g.emoji }}</span>
+        <span class="gr-titel">{{ g.titel }}<small{% if g.schon_drauf %} class="drauf"{% endif %}>{% if g.schon_drauf %}✔ schon auf der Liste{% else %}{{ g.zutaten }} Zutaten{% endif %}</small></span>
+      </label>
+      {% else %}
+      <div class="gr-zeile ohne">
+        <span class="gr-platz"></span>
+        <span class="gr-tag">{{ g.tag }}</span><span class="gr-emoji">{{ g.emoji }}</span>
+        <span class="gr-titel">{{ g.titel }}<small>keine Zutaten</small></span>
+      </div>
+      {% endif %}
+    {% endfor %}
+    {% if gb.darf %}
+    <button type="submit" class="gr-knopf">🛒 In die Einkaufsliste übernehmen</button>
+    {% else %}
+    <p><small>Übernehmen dürfen nur Mama und Papa.</small></p>
+    {% endif %}
+  </form>
+  {% else %}
+  <p><small>Für diese Woche ist noch nichts geplant – im 🍽 Essensplan eintragen.</small></p>
+  {% endif %}
+</div>

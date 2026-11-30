@@ -1,0 +1,80 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 23.11.2026: Anmeldung per Karte (RFID/NFC) und Handy (QR), Anmelde-Nachricht – nur Eltern, nur mit PIN (/system/…) #}
+{% with hid="h_anmeldung", titel="Anmeldung", punkte=[
+  "Die PIN bleibt immer. Zusätzlich kann man sich per Karte/Chip oder mit dem eigenen Handy anmelden – das sieht niemand ab.",
+  "Karte: einen USB-Kartenleser an den Kalender-Rechner stecken. Unten Person wählen, Karte an den Leser halten – fertig.",
+  "Handy: im Anmelde-Fenster „📱 Mit Handy anmelden“ – QR-Code mit dem eigenen, angemeldeten Handy scannen und bestätigen.",
+  "Anmelde-Nachricht: Bei jeder Anmeldung bekommt die Person eine Nachricht aufs Handy – so fällt auf, wenn jemand eine fremde PIN benutzt.",
+  "Verlorene Karte: hier sperren oder löschen.",
+  "Klappt eine Karte nicht (unbekannt, gesperrt oder nicht lesbar), zeigt der Wandbildschirm sofort die Gesichter – dann einfach mit Gesicht und PIN anmelden.",
+  "5 falsche Versuche: Die Person ist bis zu 5 Minuten gesperrt (auch mit Karte), danach gibt es wieder 5 Versuche. Kinder sehen dabei freundliche Texte („Nochmal probieren 🙂“, „Kurze Pause – frag Mama oder Papa 🙂“)."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h2>🔐 Anmeldung</h2>
+  <form method="post">
+    <input type="hidden" name="aktion" value="schalter">
+    <label class="anm-zeile"><input type="checkbox" name="anm_karte" value="1" {% if schalter.anm_karte %}checked{% endif %}> 💳 Anmelden per Karte / Chip (RFID, NFC)</label>
+    <label class="anm-zeile"><input type="checkbox" name="anm_qr" value="1" {% if schalter.anm_qr %}checked{% endif %}> 📱 Anmelden per Handy (QR-Code)</label>
+    <label class="anm-zeile"><input type="checkbox" name="anm_meldung" value="1" {% if schalter.anm_meldung %}checked{% endif %}> 🔔 Anmelde-Nachricht aufs Handy der Person</label>
+    <label class="anm-zeile" style="padding-left:28px;"><input type="checkbox" name="anm_meldung_eltern" value="1" {% if schalter.anm_meldung_eltern %}checked{% endif %}> 👨‍👩‍👧 bei Kindern auch an die Eltern</label>
+    <label class="anm-zeile" style="opacity:.7;"><input type="checkbox" checked disabled> 🔢 PIN – bleibt immer an</label>
+    {# 23.11.2026 (Wunsch): klare Wahl „Zahlen normal / Zahlen gemischt“ – gemischt: Kinder können sich kein Muster abschauen #}
+    <div style="margin:8px 0 8px 28px;"><b>🔢 Zahlen auf der PIN-Tastatur</b><br>
+      <label class="anm-zeile"><input type="radio" name="anm_pin_mischen" value="" {% if not schalter.anm_pin_mischen %}checked{% endif %}> 1 2 3 · normal angeordnet</label>
+      <label class="anm-zeile"><input type="radio" name="anm_pin_mischen" value="1" {% if schalter.anm_pin_mischen %}checked{% endif %}> 🔀 gemischt – jedes Mal an anderer Stelle (Muster kann man nicht abschauen)</label></div>
+    <button type="submit" style="width:auto;">💾 Speichern</button>
+  </form>
+  <div class="bsp"><span class="bsp-t">Beispiel</span> 🔓 <b>Du hast dich angemeldet</b> – 14:05 Uhr am Wandbildschirm – per Karte.</div>
+</div>
+
+<div class="karte">
+  <h3 style="margin-top:0;">💳 Karten und Chips</h3>
+  {% if karten %}
+  <div class="anm-karten">
+    {% for k in karten %}
+    <div class="anm-karte{% if k.gesperrt %} gesperrt{% endif %}">
+      <span>{{ k.pemoji or '👤' }} <b>{{ k.pname or '?' }}</b> · {{ k.name }} <small>(…{{ k.endung }})</small><br>
+        <small>{% if k.gesperrt %}🔒 gesperrt{% elif k.zuletzt %}zuletzt {{ k.zuletzt[8:10] }}.{{ k.zuletzt[5:7] }}. {{ k.zuletzt[11:16] }}{% else %}noch nie benutzt{% endif %}</small></span>
+      <form method="post"><input type="hidden" name="id" value="{{ k.id }}">
+        {% if k.gesperrt %}<button name="aktion" value="entsperren" style="width:auto;">🔓 Freigeben</button>
+        {% else %}<button name="aktion" value="sperren" style="width:auto; background:#f0a020;">🔒 Sperren</button>{% endif %}
+        <button name="aktion" value="loeschen" style="width:auto; background:#d9534f;" onclick="return confirm('Karte löschen?');" title="Karte löschen" aria-label="Karte löschen">🗑</button></form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p><small>Noch keine Karte angelernt.</small></p>{% endif %}
+  <h4 class="einst-unter">➕ Karte anlernen</h4>
+  <form method="post" autocomplete="off" id="anmAnlernen">
+    <input type="hidden" name="aktion" value="anlernen">
+    <div class="anm-reihe">
+      <div><label>Für wen?</label><select name="person_id">{% for p in leute %}<option value="{{ p.id }}">{{ p.emoji }} {{ p.name }}</option>{% endfor %}</select></div>
+      <div><label>Bezeichnung</label><input name="name" maxlength="40" placeholder="z. B. Schlüsselanhänger blau"></div>
+    </div>
+    <label>Kartennummer</label>
+    <input name="uid" id="anmUid" placeholder="👉 hier tippen, dann Karte an den Leser halten" inputmode="none" autocomplete="off">
+    <small style="color:#777;">Der Leser „tippt“ die Nummer selbst ein und drückt Enter – dann ist die Karte gespeichert.
+      Gespeichert wird nur ein Fingerabdruck der Nummer, nicht die Nummer selbst.</small>
+  </form>
+  <div class="bsp"><span class="bsp-t">Gut geeignet</span> USB-Leser „13,56 MHz, USB-Tastatur (HID)“ – liest NFC-Karten, -Anhänger und -Aufkleber (NTAG/MIFARE).
+    Er braucht keinen Treiber.</div>
+</div>
+<style>
+  .anm-zeile { display: flex !important; align-items: center; gap: 10px; margin: 8px 0 !important; font-size: 1.02rem; cursor: pointer; }
+  .anm-zeile input { width: 22px; height: 22px; margin: 0; }
+  .anm-karten { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .anm-karte { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #f4f6fb; }
+  .anm-karte.gesperrt { opacity: .6; }
+  .anm-karte form { display: flex; gap: 6px; }
+  .anm-reihe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bsp { margin: 10px 0 2px; padding: 8px 12px; border-radius: 12px; background: #f6f8fc; border: 1px dashed #c5cbe0; font-size: .9rem; }
+  .bsp-t { font-size: .7rem; font-weight: bold; color: #8a4b00; background: #fff3e0; border-radius: 8px; padding: 2px 8px; margin-right: 6px; text-transform: uppercase; }
+</style>
+<script>
+  (function () {   // Enter vom Kartenleser speichert sofort
+    var f = document.getElementById("anmAnlernen"), u = document.getElementById("anmUid");
+    if (u) { u.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); if (u.value.trim()) { f.submit(); } } }); }
+  })();
+</script>
+{% endblock %}

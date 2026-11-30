@@ -1,0 +1,10 @@
+# Schritt 64: jeden Sonntag 10:00 Uhr; war der Pi aus, wird es beim Einschalten nachgeholt
+[Unit]
+Description=Familienkalender: jeden Sonntag an PC-Sicherung erinnern
+
+[Timer]
+OnCalendar=Sun *-*-* 10:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

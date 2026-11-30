@@ -1,0 +1,46 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_einst_aufgaben", titel="Aufgaben-Regeln", punkte=["Hier legst du fest, wie Aufgaben" ~ (" und Punkte" if punkte_an() else "") ~ " für die Familie funktionieren.", "Änderungen mit „💾 Speichern“ übernehmen."] %}{% include "neu_hilfe.html" %}{% endwith %}
+{# Schritt 232: Regeln für Aufgaben (nur Eltern) #}
+<style>
+  .er-zeile { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 0; border-bottom: 1px solid #eef1f6; }
+  .er-zeile:last-of-type { border-bottom: none; }
+  .er-text { flex: 1; } .er-text small { display: block; color: #67717f; }
+  .er-zeile input[type="number"] { width: 110px; }
+  .er-schalter { position: relative; width: 60px; height: 34px; flex: 0 0 60px; }
+  .er-schalter input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; }
+  .er-pille { position: absolute; inset: 0; border-radius: 17px; background: #c9ced8; pointer-events: none; }
+  .er-pille::after { content: ""; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff; }
+  .er-schalter input:checked + .er-pille { background: #3cb371; }
+  .er-schalter input:checked + .er-pille::after { left: 30px; }
+</style>
+
+<div class="karte">
+  <h2>📝 Aufgaben-Regeln</h2>
+  <form method="post">
+    {% if punkte_an() %}<div class="er-zeile">
+      <div class="er-text"><b>Punkte für eine neue Aufgabe</b>
+        <small>Mit diesem Wert sind die Formulare vorbelegt. Ändern geht bei jeder Aufgabe einzeln weiter.</small></div>
+      <input name="punkte" type="number" min="0" max="100" value="{{ r.punkte }}">
+    </div>{% else %}<input name="punkte" type="hidden" value="{{ r.punkte }}">{# 29.11.2026: Punkte AUS – Wert bleibt #}{% endif %}
+    <div class="er-zeile">
+      <div class="er-text"><b>Kinder dürfen freie Aufgaben übernehmen</b>
+        <small>Aus ⇒ nur Eltern verteilen freie Aufgaben. Fest zugewiesene Aufgaben sind davon nie betroffen.</small></div>
+      <label class="er-schalter"><input type="checkbox" name="uebernehmen" {% if r.uebernehmen %}checked{% endif %}><span class="er-pille"></span></label>
+    </div>
+    <div class="er-zeile">
+      <div class="er-text"><b>Kinder dürfen Übernommenes wieder freigeben</b>
+        <small>Aus ⇒ einmal übernommen, bleibt es beim Kind, bis die Eltern es freigeben.</small></div>
+      <label class="er-schalter"><input type="checkbox" name="freigeben" {% if r.freigeben %}checked{% endif %}><span class="er-pille"></span></label>
+    </div>
+    <button type="submit">💾 Speichern</button>
+  </form>
+</div>
+
+<div class="karte">
+  <h2>Gehört auch dazu</h2>
+  <p>{% if "/punkte" not in neu_aus_pfade() %}<a href="/punkte">⭐ Punkte &amp; Belohnungen</a> – Bonus und Abzüge buchen, Belohnungen anlegen.<br>{% endif %}{# G1c: Modul „Belohnungen“ aus → kein Link #}
+     <a href="/mahnung">😠 Überfällige Aufgaben</a> – ab wann erinnert und gemahnt wird.<br>
+     <a href="/aufgaben">✅ Zu den Aufgaben</a> – anlegen, zuweisen oder frei ausschreiben.</p>
+</div>
+{% endblock %}

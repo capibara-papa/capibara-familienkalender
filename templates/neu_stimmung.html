@@ -1,0 +1,64 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 29.11.2026: 😊 Stimmung des Tages (bereich_stimmung.py) #}
+{% with hid="h_stimmung", titel="So funktioniert die Stimmung", punkte=[
+  "Einmal am Tag antippen, wie es dir geht. Du kannst es jederzeit ändern.",
+  "Oben im Kalender erscheint deine Stimmung als kleines Bläschen an deinem Gesicht.",
+  "Die Notiz sehen nur du und Mama/Papa.",
+  "Unten: die letzten 14 Tage."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+<style>
+  .st-wahl { display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; }
+  .st-k { margin:0; width:100%; min-height:96px; border-radius:18px; background:#f1f4f9; border:3px solid #d5dce8; color:#223;
+          display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; font-size:.85rem; font-weight:bold; }
+  .st-k span { font-size:2.6rem; line-height:1; }
+  .st-k.an { background:#fff3d6; border-color:#f0a020; }
+  .st-tab { border-collapse:collapse; width:100%; }
+  .st-tab th, .st-tab td { text-align:center; padding:4px 2px; font-size:.8rem; border-bottom:1px solid #eee; }
+  .st-tab td.s { font-size:1.4rem; }
+  .st-tab th:first-child, .st-tab td:first-child { text-align:left; white-space:nowrap; }
+  @media (max-width:600px) { .st-k { min-height:72px; } .st-k span { font-size:2rem; } .st-k small { display:none; } }
+</style>
+<div class="karte">
+  <h2>😊 Wie geht's dir heute, {{ current_user.name.split(' ')[0] }}?</h2>
+  <div class="st-wahl">
+    {% for w, s in stufen.items() %}<button type="button" class="st-k{{ ' an' if mein and mein.wert == w else '' }}" data-w="{{ w }}"><span>{{ s[0] }}</span><small>{{ s[1] }}</small></button>{% endfor %}
+  </div>
+  <input id="stNotiz" maxlength="200" placeholder="Magst du etwas dazu schreiben? (freiwillig)" value="{{ mein.notiz if mein and mein.notiz else '' }}" style="margin-top:10px;">
+  <div id="stOk" style="color:#2e7d32; font-weight:bold; min-height:1.2em; margin-top:6px;">{% if mein %}Gespeichert: {{ stufen[mein.wert][0] }} {{ stufen[mein.wert][1] }}{% endif %}</div>
+</div>
+<div class="karte" style="overflow-x:auto;">
+  <h2>📅 Die letzten 14 Tage</h2>
+  <table class="st-tab">
+    <tr><th></th>{% for t in tage %}<th>{{ t.kurz }}</th>{% endfor %}</tr>
+    {% for z in zeilen %}
+    <tr><td>{{ z.emoji }} {{ z.name.split(' ')[0] }}</td>
+      {% for f in z.felder %}<td class="s" title="{{ f.notiz }}">{{ f.symbol or '·' }}</td>{% endfor %}</tr>
+    {% endfor %}
+  </table>
+</div>
+<script>
+  (function () {
+    // 30.11.2026 (Team-Durchsicht): Fehler sichtbar machen statt still nichts zu tun
+    var ok = document.getElementById("stOk");
+    function meldung(text, fehler) { ok.textContent = text; ok.style.color = fehler ? "#c62828" : "#2e7d32"; }
+    document.querySelectorAll(".st-k").forEach(function (k) {
+      k.addEventListener("click", function () {
+        fetch("/stimmung", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ wert: k.dataset.w, notiz: document.getElementById("stNotiz").value }) })
+          .then(function (r) {
+            return r.json().catch(function () { return { ok: false }; });
+          }, function () { return { ok: false, netz: true }; })
+          .then(function (j) {
+            if (!j || !j.ok) {
+              meldung(j && j.netz ? "⚠️ Keine Verbindung – bitte nochmal versuchen" : "⚠️ Das hat nicht geklappt – bitte nochmal antippen", true);
+              return;
+            }
+            document.querySelectorAll(".st-k").forEach(function (x) { x.classList.toggle("an", x === k); });
+            meldung("Gespeichert: " + j.symbol + " " + j.text, false);
+          });
+      });
+    });
+  })();
+</script>
+{% endblock %}

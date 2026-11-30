@@ -1,0 +1,54 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_einst_sicherheit", titel="Datenschutz & Sicherheit", punkte=["Hier siehst du, wo eure Daten liegen.", "„Letzte Auffälligkeiten“ zeigt z. B. falsche PIN-Eingaben.", "Einstellungen mit „💾 Speichern“ übernehmen."] %}{% include "neu_hilfe.html" %}{% endwith %}
+{# Schritt 232: Datenschutz und Sicherheit (nur Eltern) #}
+<style>
+  .es-zeile { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 0; border-bottom: 1px solid #eef1f6; }
+  .es-zeile:last-of-type { border-bottom: none; }
+  .es-text { flex: 1; } .es-text small { display: block; color: #67717f; }
+  .es-zeile input[type="number"] { width: 110px; }
+  .es-log { font-size: .9rem; }
+  .es-log div { padding: 7px 0; border-bottom: 1px solid #f1f3f7; }
+  .es-log div:last-child { border-bottom: none; }
+  .es-log .wann { color: #8a93a0; }
+</style>
+
+<div class="karte">
+  <h2>🔒 Datenschutz &amp; Sicherheit</h2>
+  <form method="post">
+    <div class="es-zeile">
+      <div class="es-text"><b>Elternbereich bleibt offen für</b>
+        <small>Nach dieser Zeit ohne Benutzung fragt der Kalender die Eltern-PIN erneut ab.</small></div>
+      <input name="pin_minuten" type="number" min="1" max="120" value="{{ pin_minuten }}"> Minuten
+    </div>
+    <div class="es-zeile">
+      <div class="es-text"><b>Historie aufbewahren</b>
+        <small>Ältere Einträge werden automatisch gelöscht. Weniger Tage = weniger gespeicherte Daten.</small></div>
+      <input name="historie_tage" type="number" min="7" max="365" value="{{ historie_tage }}"> Tage
+    </div>
+    <button type="submit">💾 Speichern</button>
+  </form>
+</div>
+
+<div class="karte">
+  <h2>🛡 Letzte Auffälligkeiten</h2>
+  {% if not log %}<p><small>Nichts aufgefallen. Hier stehen fehlgeschlagene Anmeldungen und abgewiesene Zugriffe.</small></p>{% endif %}
+  <div class="es-log">
+    {% for z in log %}
+      <div><span class="wann">{{ z.zeit[8:10] }}.{{ z.zeit[5:7] }}. {{ z.zeit[11:16] }}</span> ·
+        <b>{{ z.benutzer }}</b> – {{ z.aktion }}{% if z.objekt %} <small>({{ z.objekt }})</small>{% endif %}</div>
+    {% endfor %}
+  </div>
+  <p><small>Nach 5 Fehlversuchen wird die Anmeldung für 5 Minuten gesperrt, nach 5 falschen PINs der Elternbereich.</small></p>
+  <p><a href="/historie">📖 Ganze Historie ansehen</a> · <a href="/personen">👤 Passwörter und PIN ändern</a></p>
+</div>
+
+<div class="karte">
+  <h2>Wo liegen eure Daten?</h2>
+  <p><small>Alles bleibt auf dem Kalender-Rechner zu Hause: Termine, Aufgaben, Punkte, Fotos und Rezepte liegen in einer Datei auf der
+  SD-Karte, die Sicherungen daneben und auf dem USB-Stick. Es gibt kein Benutzerkonto im Internet.<br>
+  Nach außen geht nur, was ihr selbst einschaltet: Handy-Nachrichten über ntfy, eingebundene Kalender-Abos, die Ferientermine und
+  das Wetter. Passwörter und PINs sind verschlüsselt gespeichert und lassen sich nicht zurücklesen.</small></p>
+  <p><a href="/sicherung">💾 Sicherung &amp; Wiederherstellung</a> · <a href="/benachrichtigungen">📱 Handy-Erinnerungen</a></p>
+</div>
+{% endblock %}

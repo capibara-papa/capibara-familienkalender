@@ -1,0 +1,376 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# test003 / Nr. 14: Alexa-Durchsagen (Voice Monkey) und Lautsprecher-Ansagen (Google Nest, Apple HomePod) – nur Eltern.
+   Die Arbeit machen /api/v1/alexa und /api/v1/ansage. Beides ist zuerst AUS. #}
+<script src="/static/neu.js"></script>
+<style>
+  .sp-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .sp-kopf h2 { margin: 0; }
+  .sp-schalter { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: bold; user-select: none; }
+  .sp-schalter input { display: none; }
+  .sp-schalter i { position: relative; width: 52px; height: 30px; border-radius: 15px; background: #bbb; transition: background .2s; }
+  .sp-schalter i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff;
+                          box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .2s; }
+  .sp-schalter input:checked + i { background: #43a047; }
+  .sp-schalter input:checked + i::after { left: 25px; }
+  .sp-stand { margin: 10px 0; padding: 8px 12px; border-radius: 10px; background: #f4f6fb; font-size: .95rem; }
+  .sp-stand.gut { background: #e8f5e9; color: #1b5e20; }
+  .sp-stand.warn { background: #fff8e1; color: #6d4c00; }
+  .sp-reihe { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .sp-reihe input[type=text], .sp-reihe input[type=password], .sp-reihe select { flex: 1; min-width: 160px; margin: 0; }
+  .sp-reihe button { width: auto; margin: 0; }
+  .sp-wahl { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+  .sp-wahl label { display: inline-flex !important; align-items: center; gap: 6px; border: 2px solid #dfe3ee; border-radius: 20px;
+                   padding: 6px 13px; margin: 0 !important; cursor: pointer; background: #fff; }
+  .sp-wahl label:has(input:checked) { border-color: #4f8cff; background: #eef3ff; font-weight: bold; }
+  .sp-wahl input { width: auto !important; margin: 0 !important; }
+  .sp-geraet { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eee; flex-wrap: wrap; }
+  .sp-geraet .sp-name { flex: 1; min-width: 180px; }
+  .sp-geraet button { width: auto; margin: 0; padding: 6px 12px; }
+  details.sp-hilfe { margin-top: 10px; }
+  details.sp-hilfe summary { cursor: pointer; font-weight: bold; color: #4f8cff; }
+  details.sp-hilfe ol, details.sp-hilfe ul { margin: 6px 0 0; padding-left: 22px; line-height: 1.55; }
+  .sp-leise { color: #777; font-size: .88rem; }
+</style>
+
+{# 30.11.2026 (Team-Durchsicht): Überschrift = Menüname aus menue.py #}
+<div class="karte" style="padding-top:12px; padding-bottom:12px;"><h2 style="margin:0;">🔊 Alexa &amp; Lautsprecher</h2></div>
+{% with hid="h_sprache", titel="Alexa & Lautsprecher", punkte=[
+  "Alles, was der Kalender ans Handy schickt, kann zusätzlich auf eurem Echo ankommen (Alexa spricht sie als Durchsage) oder laut im Haus angesagt werden (Google Nest, Apple HomePod).",
+  "Beides ist zuerst AUS. Es wird erst etwas gesendet, wenn du den Schalter einschaltest oder „Test“ drückst.",
+  "Alexa: Das Echo spricht die Nachricht von selbst als Durchsage – über den Dienst „Voice Monkey“ (Fremdanbieter, kostenlos bis 200 Durchsagen im Monat). Die Lautsprecher-Ansagen bleiben ganz im Heimnetz – die Stimme macht der Kalender-Rechner selbst.",
+  "In test003 laufen keine Zeitpläne: Erinnerungen und Müll-Abfuhr kommen erst im echten Kalender. Zum Ausprobieren gibt es „Test“."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+{# ======================= Alexa (Voice Monkey) ======================= #}
+<div class="karte" id="alexaKarte">
+  <div class="sp-kopf">
+    <h2>🗣 Alexa-Durchsagen (Echo)</h2>
+    <label class="sp-schalter" title="Durchsagen auf dem Echo"><input type="checkbox" id="axAn"><i></i><span id="axAnText">aus</span></label>
+  </div>
+  <div class="sp-stand" id="axStand">⏳ wird geladen …</div>
+
+  <label>Schlüssel (Token) von Voice Monkey</label>
+  <div class="sp-reihe">
+    <input type="password" id="axToken" placeholder="Token hier einfügen (wird danach nie wieder angezeigt)" autocomplete="off">
+    <button type="button" id="axSpeichern">💾 Speichern</button>
+  </div>
+
+  <h3 style="margin:14px 0 4px;">Welches Echo spricht?</h3>
+  <div class="sp-wahl" id="axGeraete"><span class="sp-leise">Noch nicht geladen.</span></div>
+  <div class="sp-reihe">
+    <button type="button" id="axLaden">🔄 Echos laden</button>
+    <button type="button" id="axTest" style="background:#f0a020;">🔔 Test-Durchsage</button>
+  </div>
+
+  <h3 style="margin:16px 0 4px;">Was wird angesagt?</h3>
+  <div class="sp-wahl" id="axArten"></div>
+  <div>Für wen? <span class="sp-leise">(nichts gewählt = alle)</span></div>
+  <div class="sp-wahl" id="axPersonen">
+    {% for p in personen %}<label><input type="checkbox" value="{{ p.id }}"> {{ p.emoji }} {{ p.name }}</label>{% endfor %}
+  </div>
+  <div class="sp-reihe">
+    <label style="margin:0;">🌙 Ruhezeit</label>
+    <input type="text" id="axRuhe" placeholder="21:00-07:00 (leer = keine)" style="max-width:200px;">
+    <label style="margin:0;">🗣 Stimme</label>
+    <select id="axStimme" style="max-width:220px;"></select>
+  </div>
+  <div class="sp-reihe"><button type="button" id="axAlles">💾 Einstellungen speichern</button></div>
+
+  <details class="sp-hilfe">
+    <summary>📖 Schritt-für-Schritt-Anleitung (einmalig, etwa 10 Minuten)</summary>
+    <ol>
+      <li>In der <b>Alexa-App</b> den Skill <b>„Voice Monkey“</b> aktivieren und mit deinem Amazon-Konto verknüpfen (es öffnet sich die Anmeldung von Voice Monkey – kostenloses Konto).</li>
+      <li>Am PC/Handy <b>app.voicemonkey.io/speakers</b> öffnen → <b>„Add New Speaker“</b> → Name wie das Echo, z. B. <i>Kueche</i> (nur Buchstaben, Zahlen, Leerzeichen) → <b>„Create Speaker“</b>.</li>
+      <li>In der <b>Alexa-App</b>: <b>Mehr → Routinen → +</b>.<br>
+          <b>Wenn dies passiert:</b> Smart Home → <b>Alexa Voice Monkey v3</b> → <b>VM Speakers</b> → deinen Speaker wählen.<br>
+          <b>Aktion hinzufügen:</b> Skills → <b>Voice Monkey</b> (fehlt es: „Benutzerdefiniert“ mit „öffne Voice Monkey“).<br>
+          <b>Von:</b> das Echo, das sprechen soll → <b>Speichern</b>. Für mehrere Echos je eine Routine.</li>
+      <li><b>app.voicemonkey.io/tokens</b> → Name eingeben → <b>„Create Token“</b> → Token kopieren → oben einfügen → <b>Speichern</b>.</li>
+      <li><b>„Echos laden“</b> → dein Echo ankreuzen → <b>„Test-Durchsage“</b>: Das Echo sagt „Hallo! Hier ist euer Familienkalender …“.</li>
+      <li>Auswählen, was angesagt wird, und den Schalter oben rechts auf <b>an</b>. Fertig – ab jetzt spricht das Echo von selbst.</li>
+    </ol>
+  </details>
+  <details class="sp-hilfe">
+    <summary>💶 Kosten und Grenze</summary>
+    <ul>
+      <li>Kostenlos sind <b>200 Durchsagen im Monat</b> – jedes Echo zählt einzeln.</li>
+      <li>Der Kalender zählt mit und hört bei <b id="axGrenzeText">190</b> von selbst auf (lieber schweigen als Kosten). Am Monatsanfang geht es weiter.</li>
+      <li>Darum am besten nur das Wichtigste ansagen lassen (z. B. Termin-Erinnerungen) und eine Ruhezeit setzen.</li>
+    </ul>
+  </details>
+  <details class="sp-hilfe">
+    <summary>🛟 Hilfe, wenn etwas nicht klappt</summary>
+    <ul>
+      <li><b>„Schlüssel ungültig“:</b> Token neu kopieren (ganz, ohne Leerzeichen) und speichern.</li>
+      <li><b>Keine Echos beim Laden:</b> Erst auf app.voicemonkey.io einen „Speaker“ anlegen (Schritt 2).</li>
+      <li><b>Test gesendet, aber das Echo bleibt stumm:</b> Die Routine fehlt oder „Von“ ist ein anderes Echo (Schritt 3). „Nicht stören“ am Echo aus.</li>
+      <li><b>Zu viele Durchsagen:</b> weniger Arten oder Personen wählen, Ruhezeit setzen – oder den Schalter aus.</li>
+    </ul>
+  </details>
+  <div class="sp-reihe" style="margin-top:12px;"><button type="button" id="axTrennen" style="background:#777;">🔌 Trennen (Schlüssel löschen und ausschalten)</button></div>
+</div>
+
+{# ======================= Lautsprecher ======================= #}
+<div class="karte" id="ansageKarte">
+  <div class="sp-kopf">
+    <h2>🔊 Lautsprecher-Ansagen</h2>
+    <label class="sp-schalter" title="Ansagen einschalten"><input type="checkbox" id="anAn"><i></i><span id="anAnText">aus</span></label>
+  </div>
+  <div class="sp-stand" id="anStand">⏳ wird geladen …</div>
+
+  <h3 style="margin:14px 0 4px;">Lautsprecher</h3>
+  <div id="anZiele"><span class="sp-leise">Noch kein Lautsprecher eingetragen.</span></div>
+  <div class="sp-reihe">
+    <button type="button" id="anSuchen">🔎 Lautsprecher suchen</button>
+    <button type="button" id="anAlleTest" style="background:#f0a020;">🔔 Test auf allen</button>
+  </div>
+  <div id="anGefunden"></div>
+  <details class="sp-hilfe">
+    <summary>✍️ Lautsprecher von Hand eintragen</summary>
+    <div class="sp-reihe">
+      <select id="anArt"><option value="google">Google Nest / Home</option><option value="apple">Apple HomePod</option></select>
+      <input type="text" id="anName" placeholder="Name, z. B. Küche">
+      <input type="text" id="anIp" placeholder="IP-Adresse, z. B. 192.168.1.50">
+      <button type="button" id="anDazu">➕ Eintragen</button>
+    </div>
+  </details>
+
+  <h3 style="margin:16px 0 4px;">Was wird angesagt?</h3>
+  <div class="sp-wahl" id="anArten"></div>
+  <div>Für wen? <span class="sp-leise">(nichts gewählt = alle)</span></div>
+  <div class="sp-wahl" id="anPersonen">
+    {% for p in personen %}<label><input type="checkbox" value="{{ p.id }}"> {{ p.emoji }} {{ p.name }}</label>{% endfor %}
+  </div>
+  <div class="sp-reihe">
+    <label style="margin:0;">🌙 Ruhezeit (keine Ansagen)</label>
+    <input type="text" id="anRuhe" placeholder="21:00-07:00 (leer = keine)" style="max-width:200px;">
+  </div>
+  <div class="sp-reihe">
+    <label style="margin:0;">🔉 Lautstärke</label>
+    <input type="range" id="anLaut" min="0" max="100" step="5" style="flex:1; max-width:260px;">
+    <span id="anLautText" class="sp-leise"></span>
+    <label style="margin:0; display:inline-flex; gap:6px; align-items:center;"><input type="checkbox" id="anLautWie" style="width:auto; margin:0;"> wie am Lautsprecher</label>
+  </div>
+  <div class="sp-reihe"><button type="button" id="anSpeichern">💾 Einstellungen speichern</button></div>
+
+  <details class="sp-hilfe">
+    <summary>📖 Google Nest / Google Home einrichten</summary>
+    <ol>
+      <li>Lautsprecher wie gewohnt mit der App <b>Google Home</b> einrichten – im <b>selben WLAN</b> wie der Kalender-Rechner (nicht im Gäste-WLAN).</li>
+      <li>Hier <b>„Lautsprecher suchen“</b> → nach etwa 15 Sekunden erscheint er → <b>„Übernehmen“</b>.</li>
+      <li>In seiner Zeile <b>„Test“</b>: Er sagt „Hallo! Hier ist FamilyOS …“.</li>
+      <li>Schalter oben rechts auf <b>an</b>.</li>
+      <li>Tipp: im Router (z. B. Fritzbox → Heimnetz → Netzwerk) dem Lautsprecher „immer die gleiche IPv4-Adresse“ geben.</li>
+    </ol>
+  </details>
+  <details class="sp-hilfe">
+    <summary>📖 Apple HomePod / HomePod mini einrichten</summary>
+    <ol>
+      <li>HomePod wie gewohnt mit dem iPhone in der App <b>Home</b> einrichten, im selben Heimnetz wie der Kalender-Rechner.</li>
+      <li>Home-App → „…“ → <b>Home-Einstellungen → Lautsprecher &amp; TV → Zugriff erlauben: „Alle im selben Netzwerk“</b>, kein Passwort.</li>
+      <li>Hier <b>„Lautsprecher suchen“</b> → HomePod übernehmen → <b>„Test“</b> → Schalter <b>an</b>.</li>
+      <li>Läuft gerade Musik, unterbricht die Ansage sie (wie bei AirPlay üblich).</li>
+    </ol>
+  </details>
+  <details class="sp-hilfe">
+    <summary>🛟 Hilfe, wenn etwas nicht klappt</summary>
+    <ul>
+      <li><b>Nichts gefunden:</b> Lautsprecher und Kalender-Rechner müssen im selben Heimnetz sein (kein Gäste-WLAN). Notfalls von Hand mit IP-Adresse eintragen.</li>
+      <li><b>Test schlägt fehl:</b> Lautsprecher an? Adresse geändert? → neu suchen. Beim HomePod „Zugriff erlauben“ prüfen.</li>
+      <li><b>Zu laut / nachts:</b> Lautstärke einstellen und Ruhezeit setzen (z. B. 21:00-07:00).</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const gewaehlt = (box) => [...box.querySelectorAll("input:checked")].map(i => +i.value);
+  const setzen = (box, ids) => box.querySelectorAll("input").forEach(i => { i.checked = (ids || []).includes(+i.value); });
+  const warten = (ms) => new Promise(r => setTimeout(r, ms));
+
+  // ---------------- Alexa (Voice Monkey)
+  let V = null;
+  function axGeraeteZeigen(liste, gewaehltIds) {
+    const box = $("axGeraete"); box.textContent = "";
+    if (!liste.length) { box.innerHTML = '<span class="sp-leise">Noch kein Echo gewählt – „Echos laden“.</span>'; return; }
+    liste.forEach(g => {
+      const l = document.createElement("label"); l.innerHTML = '<input type="checkbox"> 🔊 <span></span>';
+      const i = l.querySelector("input"); i.value = g.id; i.dataset.name = g.name; i.checked = gewaehltIds.includes(g.id);
+      l.querySelector("span").textContent = g.name; box.appendChild(l);
+    });
+  }
+  const axAuswahl = () => [...$("axGeraete").querySelectorAll("input:checked")].map(i => ({ id: i.value, name: i.dataset.name }));
+  async function axLaden() {
+    try {
+      V = await fos("GET", "/alexa/vm");
+      $("axAn").checked = V.aktiv; $("axAnText").textContent = V.aktiv ? "an" : "aus";
+      axGeraeteZeigen(V.geraete, V.geraete.map(g => g.id));
+      const arten = $("axArten"); arten.textContent = "";
+      Object.entries(V.arten_namen).forEach(([k, v]) => {
+        const l = document.createElement("label"); l.innerHTML = '<input type="checkbox"> <span></span>';
+        l.querySelector("input").value = k; l.querySelector("input").checked = V.arten.includes(k); l.querySelector("span").textContent = v;
+        arten.appendChild(l);
+      });
+      setzen($("axPersonen"), V.personen);
+      $("axRuhe").value = V.ruhe || "";
+      $("axStimme").innerHTML = V.stimmen.map(n => '<option value="' + n + '">' + (n || "Standard des Echos") + "</option>").join("");
+      $("axStimme").value = V.stimme || "";
+      $("axGrenzeText").textContent = V.grenze;
+      const st = $("axStand");
+      const zahl = " · Diesen Monat " + V.verbraucht + " von " + V.grenze + " Durchsagen verbraucht.";
+      st.className = "sp-stand " + (V.aktiv && V.token_gesetzt && V.geraete.length ? "gut" : V.token_gesetzt ? "warn" : "");
+      st.textContent = !V.token_gesetzt ? "Noch kein Schlüssel gespeichert – siehe Anleitung unten."
+        : !V.geraete.length ? "Schlüssel gespeichert ✓ – jetzt „Echos laden“ und ein Echo ankreuzen."
+        : V.aktiv ? "✅ Eingeschaltet – das Echo sagt die gewählten Nachrichten von selbst an." + zahl
+        : "Bereit ✓ – Schalter ist noch aus." + zahl;
+    } catch (e) { $("axStand").textContent = "Konnte nicht geladen werden: " + e.message; }
+  }
+  async function axSpeichern(d, still) {
+    try { await fos("PUT", "/alexa/vm", d); if (!still) hinweis("💾 Gespeichert"); } catch (e) {}
+    axLaden();
+  }
+  $("axAn").addEventListener("change", () => axSpeichern({ aktiv: $("axAn").checked }));
+  $("axSpeichern").addEventListener("click", () => {
+    const t = $("axToken").value.trim();
+    if (!t) { hinweis("Bitte erst den Token einfügen.", true); return; }
+    $("axToken").value = ""; axSpeichern({ token: t });
+  });
+  $("axGeraete").addEventListener("change", () => axSpeichern({ geraete: axAuswahl() }));
+  $("axLaden").addEventListener("click", async () => {
+    const b = $("axLaden"); b.disabled = true; b.textContent = "⏳ lädt …";
+    try {
+      const r = await fos("GET", "/alexa/vm/geraete");
+      const schon = axAuswahl().map(g => g.id);
+      if (!r.geraete.length) hinweis("Bei Voice Monkey ist noch kein „Speaker“ angelegt (Anleitung Schritt 2).", true);
+      axGeraeteZeigen(r.geraete, schon.length ? schon : (r.geraete.length === 1 ? [r.geraete[0].id] : []));
+      if (r.geraete.length === 1 && !schon.length) await axSpeichern({ geraete: axAuswahl() }, true);
+    } catch (e) {}
+    b.disabled = false; b.textContent = "🔄 Echos laden";
+  });
+  $("axAlles").addEventListener("click", () => axSpeichern({
+    arten: [...$("axArten").querySelectorAll("input:checked")].map(i => i.value),
+    personen: gewaehlt($("axPersonen")), ruhe: $("axRuhe").value.trim(), stimme: $("axStimme").value }));
+  $("axTest").addEventListener("click", async () => {
+    const b = $("axTest"); b.disabled = true; b.textContent = "⏳ sendet …";
+    try { await fos("POST", "/alexa/vm/test"); hinweis("🔔 Gesendet – spricht das Echo?"); } catch (e) {}
+    b.disabled = false; b.textContent = "🔔 Test-Durchsage"; axLaden();
+  });
+  $("axTrennen").addEventListener("click", async () => {
+    if (!confirm("Alexa-Durchsagen trennen? Der Schlüssel wird gelöscht und alles ausgeschaltet.")) return;
+    axSpeichern({ token: "", aktiv: false, geraete: [] });
+  });
+
+  // ---------------- Lautsprecher
+  let A = null;
+  function zieleZeigen() {
+    const box = $("anZiele");
+    box.textContent = "";
+    if (!A.ziele.length) { box.innerHTML = '<span class="sp-leise">Noch kein Lautsprecher eingetragen.</span>'; return; }
+    A.ziele.forEach((z, i) => {
+      const r = document.createElement("div"); r.className = "sp-geraet";
+      const n = document.createElement("div"); n.className = "sp-name";
+      n.innerHTML = (z.art === "apple" ? "🍏 " : "🟢 ") + "<b></b> <span class='sp-leise'></span>";
+      n.querySelector("b").textContent = z.name; n.querySelector(".sp-leise").textContent = (z.ip || "") + (z.modell ? " · " + z.modell : "");
+      const an = document.createElement("label"); an.className = "sp-schalter";
+      an.innerHTML = '<input type="checkbox"><i></i>'; an.querySelector("input").checked = z.an !== false;
+      an.querySelector("input").addEventListener("change", (e) => { z.an = e.target.checked; speichern({ ziele: A.ziele }); });
+      const t = document.createElement("button"); t.type = "button"; t.textContent = "🔔 Test"; t.style.background = "#f0a020";
+      t.addEventListener("click", () => testen(i, t));
+      const w = document.createElement("button"); w.type = "button"; w.textContent = "🗑"; w.style.background = "#e55";
+      w.title = "Lautsprecher entfernen";
+      w.addEventListener("click", () => { if (confirm("„" + z.name + "“ entfernen?")) { A.ziele.splice(i, 1); speichern({ ziele: A.ziele }); } });
+      r.append(n, an, t, w); box.appendChild(r);
+    });
+  }
+  async function anLaden() {
+    try {
+      A = await fos("GET", "/ansage");
+      $("anAn").checked = A.aktiv; $("anAnText").textContent = A.aktiv ? "an" : "aus";
+      const st = $("anStand");
+      st.className = "sp-stand " + (!A.bereit ? "warn" : A.aktiv && A.ziele.length ? "gut" : "");
+      st.textContent = !A.bereit ? "⚠️ Das Ansage-Programm ist auf dem Kalender-Rechner nicht eingerichtet."
+        : A.aktiv && A.ziele.length ? "✅ Eingeschaltet – " + A.ziele.filter(z => z.an !== false).length + " Lautsprecher sagen an."
+        : "Ansage-Programm bereit ✓ (deutsche Stimme „Thorsten“, ohne Internet). " + (A.ziele.length ? "Schalter ist noch aus." : "Noch kein Lautsprecher eingetragen.");
+      const arten = $("anArten"); arten.textContent = "";
+      Object.entries(A.arten_namen).forEach(([k, v]) => {
+        const l = document.createElement("label"); l.innerHTML = '<input type="checkbox"> <span></span>';
+        l.querySelector("input").value = k; l.querySelector("input").checked = A.arten.includes(k); l.querySelector("span").textContent = v;
+        arten.appendChild(l);
+      });
+      setzen($("anPersonen"), A.personen);
+      $("anRuhe").value = A.ruhe || "";
+      $("anLautWie").checked = A.lautstaerke === null; $("anLaut").value = A.lautstaerke === null ? 50 : A.lautstaerke;
+      $("anLaut").disabled = A.lautstaerke === null; $("anLautText").textContent = A.lautstaerke === null ? "" : A.lautstaerke + " %";
+      zieleZeigen();
+    } catch (e) { $("anStand").textContent = "Konnte nicht geladen werden: " + e.message; }
+  }
+  async function speichern(d, still) {
+    try { await fos("PUT", "/ansage", d); if (!still) hinweis("💾 Gespeichert"); } catch (e) {}
+    anLaden();
+  }
+  $("anAn").addEventListener("change", () => speichern({ aktiv: $("anAn").checked }));
+  $("anLaut").addEventListener("input", () => { $("anLautText").textContent = $("anLaut").value + " %"; });
+  $("anLautWie").addEventListener("change", () => { $("anLaut").disabled = $("anLautWie").checked; $("anLautText").textContent = $("anLautWie").checked ? "" : $("anLaut").value + " %"; });
+  $("anSpeichern").addEventListener("click", () => speichern({
+    arten: [...$("anArten").querySelectorAll("input:checked")].map(i => i.value),
+    personen: gewaehlt($("anPersonen")), ruhe: $("anRuhe").value.trim(),
+    lautstaerke: $("anLautWie").checked ? null : +$("anLaut").value }));
+  $("anDazu").addEventListener("click", () => {
+    const name = $("anName").value.trim(), ip = $("anIp").value.trim();
+    if (!name && !ip) { hinweis("Bitte Name oder IP-Adresse eintragen.", true); return; }
+    A.ziele.push({ art: $("anArt").value, name, ip, an: true });
+    $("anName").value = ""; $("anIp").value = "";
+    speichern({ ziele: A.ziele });
+  });
+  $("anSuchen").addEventListener("click", async () => {
+    const b = $("anSuchen"), box = $("anGefunden"); b.disabled = true; b.textContent = "⏳ sucht (ca. 15 Sekunden) …"; box.textContent = "";
+    try {
+      await fos("POST", "/ansage/suchen");
+      let s = { laeuft: true };
+      for (let n = 0; n < 40 && s.laeuft; n++) { await warten(1500); s = await fos("GET", "/ansage/suchen", undefined, true); }
+      if (s.laeuft) { hinweis("Die Suche dauert zu lange – bitte noch einmal versuchen.", true); }
+      else if (!s.ok) { hinweis("Suche fehlgeschlagen: " + (s.fehler || "unbekannt"), true); }
+      else if (!s.geraete.length) { box.innerHTML = '<div class="sp-stand warn">Keine Lautsprecher gefunden. Sind sie im selben Heimnetz wie der Kalender-Rechner?</div>'; }
+      else {
+        const neu = s.geraete.filter(g => !A.ziele.some(z => (z.ip && z.ip === g.ip) || z.name === g.name));
+        box.innerHTML = '<div style="margin-top:8px;"><b>Gefunden:</b></div>';
+        const wahl = document.createElement("div"); wahl.className = "sp-wahl";
+        s.geraete.forEach((g, i) => {
+          const l = document.createElement("label"); l.innerHTML = '<input type="checkbox"> <span></span>';
+          l.querySelector("input").value = i; l.querySelector("input").checked = neu.includes(g);
+          l.querySelector("span").textContent = (g.art === "apple" ? "🍏 " : "🟢 ") + g.name + (g.ip ? " (" + g.ip + ")" : "");
+          wahl.appendChild(l);
+        });
+        const ok = document.createElement("button"); ok.type = "button"; ok.textContent = "✅ Übernehmen"; ok.style.width = "auto";
+        ok.addEventListener("click", () => {
+          [...wahl.querySelectorAll("input:checked")].forEach(c => {
+            const g = s.geraete[+c.value];
+            if (!A.ziele.some(z => (z.ip && z.ip === g.ip) || z.name === g.name)) A.ziele.push({ art: g.art, name: g.name, ip: g.ip || "", modell: g.modell || "", an: true });
+          });
+          box.textContent = ""; speichern({ ziele: A.ziele });
+        });
+        box.append(wahl, ok);
+      }
+    } catch (e) {}
+    b.disabled = false; b.textContent = "🔎 Lautsprecher suchen";
+  });
+  async function testen(index, knopf) {
+    const alt = knopf.textContent; knopf.disabled = true; knopf.textContent = "⏳ spricht …";
+    try {
+      await fos("POST", "/ansage/test", index === null ? {} : { index });
+      let s = { laeuft: true };
+      for (let n = 0; n < 60 && s.laeuft; n++) { await warten(1500); s = await fos("GET", "/ansage/test", undefined, true); }
+      if (s.laeuft) hinweis("Der Test dauert zu lange.", true);
+      else if (s.ok) hinweis("🔊 Ansage gesendet – war sie zu hören?");
+      else hinweis("Test fehlgeschlagen: " + s.fehler, true);
+    } catch (e) {}
+    knopf.disabled = false; knopf.textContent = alt;
+  }
+  $("anAlleTest").addEventListener("click", (e) => testen(null, e.currentTarget));
+
+  axLaden(); anLaden();
+})();
+</script>
+{% endblock %}

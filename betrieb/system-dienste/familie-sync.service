@@ -1,0 +1,9 @@
+[Unit]
+Description=Familienkalender: externe Kalender aktualisieren
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=BENUTZER
+WorkingDirectory=/home/BENUTZER/familie/app
+ExecStart=/home/BENUTZER/familie/venv/bin/python kalender_sync.py

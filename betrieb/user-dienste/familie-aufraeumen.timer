@@ -1,0 +1,10 @@
+# Phase E2 (29.11.2026): täglich 03:45 – nach der nächtlichen Datensicherung (03:30), so ist vor jedem Löschen eine Sicherung da; verpasste Läufe werden nachgeholt
+[Unit]
+Description=Familienkalender: alte Merker täglich aufräumen
+
+[Timer]
+OnCalendar=*-*-* 03:45:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

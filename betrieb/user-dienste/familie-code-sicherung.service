@@ -1,0 +1,7 @@
+# Phase 0 (FamilyOS): Programmcode des Familienkalenders auf den USB-Stick sichern
+[Unit]
+Description=Familienkalender: Programmcode auf USB sichern
+
+[Service]
+Type=oneshot
+ExecStart=/home/BENUTZER/familie/sicherung_code.sh

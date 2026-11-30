@@ -1,0 +1,2278 @@
+<!doctype html>
+{#- ================================================================================================================
+   basis.html – das GRUNDGERÜST jeder Seite (alle anderen Seiten „erweitern“ es mit {% block inhalt %}).
+   Aufbau von oben nach unten (grob):
+     1. <head>: Seiten-Basis-Kennung + static/seitenwechsel.js (Seitenwechsel ohne Neuladen), Kiosk-Erkennung,
+        „schlichter Browser“, Kopf-als-Kreis-Stile (früh, damit nichts aufblitzt), allgemeine Stile.
+     2. <header>: Familienbild oben links, Personen-Kreise (am Kiosk/schlicht ausgeblendet; dann rundes Feld „famRund“).
+     3. Linke Leiste (nav.schiene): angemeldet je Rolle; abgemeldet am Kiosk eine Gast-Leiste mit denselben Symbolen.
+     4. Einstellungs-Fenster (#einstPanel) mit Reitern „<Name>s Einstellungen“ / „Allgemein“ und Unterpunkten.
+     5. <main> zwischen SW.seiteBeginn() und SW.seiteEnde(): hier landet der Seiteninhalt – NUR dieser Teil wird beim
+        Seitenwechsel getauscht. Seiten-Skripte gehören in <main>.
+     6. Danach: Anmeldekarte (mit eingebauter Tastatur / Muster), Bildschirm-Tastatur, Emoji-Bilder, Abmelde-Zeit,
+        fremde Links am Kiosk (QR-Code), Live-Kanal-Teile, Schoner-Hilfen.
+   Jeder Abschnitt trägt einen Kommentar mit Datum oder „Schritt …“. Überblick: ARCHITEKTUR.md.
+   ================================================================================================================ -#}
+<html lang="de" class="{{ wackel_aus_klassen() }}{{ ' turbo' if turbo_an() }}">  {# Schritt 196 #}
+<head>
+{# 19.11.2026 (Wunsch „flüssig aus einem Guss“): Seitenwechsel ohne komplettes Neuladen – siehe static/seitenwechsel.js.
+   „seiten-basis“ beschreibt alles außerhalb von <main>; ist sie bei der neuen Seite anders, wird ganz normal neu geladen. #}
+<meta name="seiten-basis" content="{{ seiten_basis() }}">
+<link rel="stylesheet" href="/static/design.css?v=1">  {# G3a 29.11.2026: Design-Token (Farben/Rundungen/Abstände) – vor allen anderen Stilen #}
+{% if browser_schlicht() %}
+{# 20.11.2026 (Wunsch „im Browser muss alles sehr schnell sein, alle Animationen weg“): schneller Browser – schwarzer
+   Hintergrund, kein Hintergrund-Programm, keine Karten unten; alle CSS-Animationen und Übergänge dauern 0 s (das
+   Ende-Ereignis kommt trotzdem, nichts bleibt hängen) und Skript-Animationen (element.animate) springen sofort ans Ende. #}
+<script src="{{ basis_js('01_skript') }}"></script>
+<style>
+  html.schlicht, html.schlicht.ruhig, html.schlicht body, html.schlicht.ruhig body { background: #000 !important; background-image: none !important; }
+  html.schlicht #hgCanvas { display: none !important; }
+  html.schlicht .unten-reihe { display: none !important; }
+  html.schlicht #skPlan { --sk-grund: #000; }
+  html.schlicht *, html.schlicht *::before, html.schlicht *::after {
+    animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+    transition-duration: 0s !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+  html.schlicht::view-transition-group(*), html.schlicht::view-transition-old(*), html.schlicht::view-transition-new(*) { animation: none !important; }
+</style>
+{% endif %}
+{% if ist_kiosk() %}
+{# 20.11.2026 (Touch-Monitor kommt): am Kiosk Tipp-Ziele fingergerecht – der Touch-Rundgang fand Haken-Kästchen (13 px),
+   aufklappbare Zeilen (20 px) und Text-Links unter 32 px. Nur Größe/Abstand, nichts am Aussehen sonst. #}
+<style>
+  input[type=checkbox], input[type=radio] { width: 24px !important; height: 24px !important; min-width: 24px; }
+  details > summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; }
+  main p > a:only-child, .karte > p > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
+</style>
+{% endif %}
+{# Audit 26.11.2026 (U6): am HANDY (schmal + Finger) Kästchen und Bearbeiten-Knöpfe fingergerecht – Wandbildschirm unverändert #}
+<style>
+  @media (max-width: 700px) and (pointer: coarse) {
+    input[type=checkbox] { width: 30px !important; height: 30px !important; min-width: 30px; }
+    .termin-eintrag a { display: inline-flex; align-items: center; min-height: 40px; }
+    .aufgabe a { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; }
+  }
+</style>
+<script src="/static/seitenwechsel.js?v=18"></script>
+<script src="/static/morgengruss.js?v=3" defer></script><script src="/static/roehre.js?v=1" defer></script>{# 25.11.2026: Morgengruß mit Capybara (nur Wandbildschirm) #}
+<script src="{{ basis_js('02_eine_ruhe_uhr') }}"></script>
+<style>
+  /* 19.11.2026 (Wunsch „auch Menüs, Bildschirmschoner … überblenden – kurz und knackig“): alles, was aufgeht, blendet
+     in gut 0,15–0,3 s weich ein (nur Deckkraft/Größe – kostet den Rechner nichts) */
+  @keyframes kurzEin { from { opacity: 0; transform: scale(.97); } }
+  @keyframes kurzBlend { from { opacity: 0; } }
+  .planen-fenster:not([hidden]) { animation: kurzEin .16s ease-out; }
+  dialog[open] { animation: kurzEin .18s ease-out; }
+  dialog[open]::backdrop { animation: kurzBlend .18s ease-out; }
+  #famRund.offen { animation: kurzBlend .16s ease-out; }
+  #schoner[style*="display: block"] { animation: kurzBlend .3s ease-out; }
+  #anmeldeSchicht .login-karte { animation: kurzEin .2s ease-out; }
+  html.turbo .planen-fenster, html.turbo dialog[open], html.turbo #famRund.offen, html.turbo #schoner { animation: none !important; }
+</style>
+{# test003 (Wunsch: kein sichtbarer Neuaufbau): neue Seite erst zeigen, wenn sie ganz eingelesen ist – bis dahin bleibt die alte stehen #}
+<link rel="expect" href="#seitenEnde" blocking="render">
+<script src="/static/kiosk_tasten.js?v=2"></script>
+<script>
+  // 23.11.2026 (Meldung „beim automatischen Abmelden baut sich die Seite sichtbar neu auf“): die Kreis-Kopfzeile schon
+  // VOR dem ersten Bild festlegen – sonst wird erst die alte Kopfzeile gezeichnet und dann umgebaut (Sprung, leerer Moment)
+  (function () {
+    var a = (location.search.match(/[?&]kopf=(kreis|leiste)/) || [])[1];
+    if (!a) { try { a = localStorage.getItem("kopfArt"); } catch (e) {} }
+    {% if ist_kiosk() or browser_schlicht() %}if (!a) { a = "kreis"; }{% endif %}
+    if (a === "kreis") { document.documentElement.classList.add("kopf-kreis"); document.documentElement.style.setProperty("--kopf-h", "0px"); }
+  })();
+</script>{# 23.11.2026: F1 & Co. am Wandbildschirm gesperrt #}
+<script>
+  // test003 (17.11.): Pi-Bildschirm (Kiosk) erkennen – dort gelten die sparsamen Einstellungen (weich ohne Ruckeln)
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) { document.documentElement.classList.add("kiosk"); window.KIOSK = true;
+    // Pi: Sparmaßnahmen (am Pi gemessen); NUC/Intel: alles in vollem Takt
+    {% if kiosk_sparsam() %}document.documentElement.classList.add("kiosk-sparsam"); window.KIOSK_SPARSAM = true;{% endif %} }
+  window.PUNKTE_AN = {{ 'true' if punkte_an() else 'false' }};   // 29.11.2026: Modul „⭐ Punkte“ aus → Skripte zeigen kein ⭐
+  // test003 (17.11., Wunsch „Countdowns stimmen nicht“): Übersichtsseiten bleiben am Pi tagelang offen – nach Mitternacht
+  // waren Countdowns, „heute“ und das Kalenderblatt vom Vortag. Neuer Tag → neu laden, sobald 1 Minute niemand tippt.
+  (function () {
+    var tag = new Date().toDateString(), ruhe = Date.now();
+    ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function (e) {
+      window.addEventListener(e, function () { ruhe = Date.now(); }, { passive: true, capture: true });
+    });
+    setInterval(function () {
+      if (new Date().toDateString() === tag) { return; }
+      if (!/^\/(woche|countdowns|handy)?$/.test(location.pathname)) { return; }
+      if (Date.now() - ruhe < 60000 || document.querySelector("dialog[open]")) { return; }
+      location.reload();
+    }, 30000);
+  })();
+</script>
+{% if not ist_kiosk() %}
+<script>
+  // 17.11.2026 (Wunsch): im Browser (Handy/PC) alles ohne Animation, stehende Emojis, schwarzer Hintergrund.
+  // Skript-Animationen kommen sofort am Ende an – Abläufe danach laufen trotzdem weiter.
+  document.documentElement.classList.add("ruhig"); window.RUHIG = true;
+  window.HG_BEWEGT = {{ 'true' if hg_bewegt() else 'false' }};   // 18.11.2026: Schalter „Hintergrund im Browser bewegt“
+  (function () {
+    var orig = Element.prototype.animate;
+    if (!orig) { return; }
+    Element.prototype.animate = function (bilder, opt) {
+      var o = typeof opt === "number" ? {} : Object.assign({}, opt || {});
+      if (o.iterations === Infinity) { o.iterations = 1; }
+      o.duration = 0; o.delay = 0; o.endDelay = 0;
+      return orig.call(this, bilder, o);
+    };
+  })();
+</script>
+<style>
+  html.ruhig *, html.ruhig *::before, html.ruhig *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  /* 18.11.2026 (Wunsch): gewählter Hintergrund auch im Browser – als stehendes Bild; ohne Wahl bleibt es schwarz */
+  {% set hgf = hg_farben() %}
+  html, html.ruhig { background: {% if hgf %}{{ hgf[1] }} linear-gradient({{ hgf[0] }}, {{ hgf[1] }}) fixed{% else %}#000{% endif %} !important; }
+  html.ruhig body { background: transparent !important; background-image: none !important; }
+</style>
+{% endif %}
+<style>
+  /* test003 (17.11., Wunsch): am Pi-Bildschirm (Touch) keine Scrollleisten – Wischen scrollt weiterhin */
+  html.kiosk, html.kiosk * { scrollbar-width: none !important; }
+  html.kiosk ::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+  /* test003 (17.11., am Pi gemessen): ruhige Dauer-Effekte nur 20 Mal pro Sekunde neu – sieht gleich aus, kostet ein Drittel.
+     Alle im selben 50-ms-Takt (Dauer = Vielfaches von 50 ms), damit der Grafikchip nicht zu verschiedenen Zeiten ran muss. */
+  html.kiosk-sparsam #uhr, html.kiosk-sparsam #zuHeuteKnopf span, html.kiosk-sparsam .cd-schrift-regenbogen > div, html.kiosk-sparsam .cd-schrift-regenbogen > small,
+  html.kiosk-sparsam .cd-stempel.regenbogen { animation-timing-function: steps(120) !important; }
+  html.kiosk-sparsam #schonerUhr, html.kiosk-sparsam #schonerUhr svg { animation-timing-function: steps(120) !important; }
+  html.kiosk-sparsam #nachtUhr { animation-timing-function: steps(180) !important; }
+  html.kiosk-sparsam .rahmen-atmen::after, html.kiosk-sparsam .rahmen-regenbogen::after { animation-timing-function: steps(52) !important; }
+  html.kiosk-sparsam .rahmen-regenbogen::before, html.kiosk-sparsam .rahmen-farbe::after { animation-timing-function: steps(120) !important; }
+  html.kiosk-sparsam .rahmen-puls::after { animation-timing-function: steps(10) !important; }
+  html.kiosk-sparsam .chip.mahn-2::after { animation-timing-function: steps(16) !important; }
+  /* Bildschirmschoner deckt alles zu: darunter ruhen alle Effekte (der Schoner selbst läuft weiter) */
+  /* 26.11.2026 (Meldung „der Capybara bewegt sich nicht“): der Morgengruß kommt oft, während der Schoner noch an ist
+     (erster Tipp weckt nur den Monitor) – er darf trotzdem tanzen */
+  html.schoner-an *:not(#schoner, #schoner *, #morgengruss, #morgengruss *) { animation-play-state: paused !important; }
+  html.schoner-an *:not(#schoner, #schoner *, #morgengruss, #morgengruss *)::before, html.schoner-an *:not(#schoner, #schoner *, #morgengruss, #morgengruss *)::after { animation-play-state: paused !important; }
+</style>
+<script src="{{ basis_js('03_skriptfehler_den_melden') }}"></script>
+<style>
+  .qr-knopf { width: auto; margin: 0; background: var(--farbe-haupt-hell); color: #1f4fbf; font-weight: bold; border-radius: 20px; padding: 8px 16px; }
+  #qrSchicht { position: fixed; inset: 0; z-index: 500; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
+  #qrSchicht .qr-karte { background: #fff; border-radius: 18px; padding: 18px 22px; text-align: center; width: 360px; max-width: 92vw;
+                         box-shadow: 0 10px 30px rgba(0,0,0,.35); color: #222; }
+  #qrSchicht .qr-bild svg { width: 260px; height: 260px; }
+  #kartenMeldung { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 600; background: #222; color: #fff;
+                   padding: 10px 18px; border-radius: 14px; font-size: 1.1rem; box-shadow: 0 6px 18px rgba(0,0,0,.35); display: none; }
+</style>
+<script src="{{ basis_js('04_anmelden_per_handy') }}"></script>
+<script src="{{ basis_js('05_wandbildschirm_fuehrt_ein') }}"></script>
+<script src="{{ basis_js('06_fingertipp_klick_wandbildschirm') }}"></script>
+<script src="{{ basis_js('07_lebenszeichen_fuer_den') }}"></script>
+<script src="{{ basis_js('08_kiosk_messung_nur') }}"></script>
+{% if turbo_an() %}
+{# Schritt 216: ⚡ Turbo - alles sofort, nichts bewegt sich #}
+<script src="{{ basis_js('09_animationen_per_skript') }}"></script>
+<style>
+  @view-transition { navigation: none; }
+  html.turbo *, html.turbo *::before, html.turbo *::after {
+    animation: none !important; transition: none !important; scroll-behavior: auto !important;
+    border-radius: 0 !important; box-shadow: none !important; text-shadow: none !important; }
+  html.turbo body { font-family: Tahoma, Verdana, "Segoe UI", sans-serif !important; background-image: none !important; }
+  html.turbo .girlande, html.turbo .kachel-innenrahmen, html.turbo .gb-ballon, html.turbo .geb-traube,
+  html.turbo .mini-ballon { display: none !important; }
+  html.turbo button, html.turbo .knopf-link { border: 2px outset #e0e0e0 !important; }
+  html.turbo button:active { border-style: inset !important; }
+  html.turbo input, html.turbo select, html.turbo textarea { border: 2px inset #d0d0d0 !important; }
+  html.turbo .karte, html.turbo dialog { border: 2px outset #e0e0e0 !important; }
+  html.turbo ::view-transition-group(*), html.turbo ::view-transition-old(*), html.turbo ::view-transition-new(*) { animation: none !important; }
+</style>
+{% endif %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% set hgf_kopf = hg_farben() %}{% if hgf_kopf %}<meta name="theme-color" content="{{ hgf_kopf[0] }}">{% endif %}{# 18.11.: iPhone-Leisten sofort in der Hintergrundfarbe #}
+<title>Familienkalender</title>
+<script src="{{ basis_js('10_timer_als_bogen') }}"></script>
+<script src="{{ basis_js('11_kann_der_browser') }}"></script>
+<script src="{{ basis_js('12_nach_sanftem_abmelden') }}"></script>
+<script src="{{ basis_js('13_skript') }}"></script>  <!-- Schritt 227 -->
+<style>
+  /* Schritt 227: schnelles Einblenden nach "zurück zum Kalender"; die langsamere Seitenwechsel-Blende fällt dann weg */
+  html.schnell-rein main { animation: schnellRein .2s ease-out both; view-transition-name: none !important; }
+  @keyframes schnellRein { from { opacity: 0; } }
+</style>
+<style>html.sanft-ab main { view-transition-name: inhalt-ab !important; }  /* Schritt 209: gleicher Name wie auf der alten Seite -> gleitet an den neuen Platz */</style>
+<script src="{{ basis_js('14_kalender_kommt_nie') }}"></script>
+<script src="{{ basis_js('15_skript') }}"></script>  <!-- Schritt 171 -->
+<style>html.schoner-direkt body::before { content: ""; position: fixed; inset: 0; z-index: 100000; background: #000; }</style>
+<script src="{{ basis_js('16_kommt_die_seite') }}"></script>
+<style>
+  /* Schritt 170/234: Foto-Deckel über allem, bis der Kalender fertig ist; dann blendet er weg */
+  html.schoner-deckel body::after { content: ""; position: fixed; inset: 0; z-index: 100000; pointer-events: none;
+    background: #000 var(--deckel-bild, none) center / contain no-repeat; transform: translateY(0); }
+  html.schoner-deckel.deckel-weg body::after { opacity: 0; transition: opacity .45s ease; }
+</style>
+<style>
+  /* Schritt 166/234: Leiste bleibt stehen und ist nur unsichtbar, bis die Seite fertig ist */
+  html.leiste-einflug header { animation: leisteDa .25s ease-out both; }  /* Schritt 236 */
+  @keyframes leisteDa { from { opacity: 0; } to { opacity: 1; } }
+</style>
+<style>
+  /* Schritt 162: Seitenwechsel als ein ruhiger Übergang
+     test003 (Wunsch: „man sieht das Neuladen“): kein Überblenden mehr – die neue Seite erscheint sofort und fertig
+     (der Browser zeigt sie erst, wenn sie ganz eingelesen ist, siehe rel="expect" oben) */
+  @view-transition { navigation: none; }
+  /* test003 (Wunsch 15.11.): Comic-Mülltonnen hüpfen ab und zu ganz dezent (jede Tonne zu ihrer eigenen Zeit) */
+  .tonne-bild { transform-origin: 50% 100%; animation: tonneHuepf 4.2s ease-in-out infinite; animation-delay: var(--tv, 0s); }
+  @keyframes tonneHuepf {
+    0%, 72%, 100% { transform: translateY(0) scale(1, 1); }
+    77% { transform: translateY(-9%) scale(.97, 1.04); }
+    82% { transform: translateY(0) scale(1.05, .94); }
+    86% { transform: translateY(-3%) scale(.99, 1.01); }
+    90% { transform: translateY(0) scale(1, 1); }
+  }
+  @media (prefers-reduced-motion: reduce) { .tonne-bild { animation: none; } }
+  /* test003 (Wunsch 16.11.): Countdown-Name als feiner Stempel über dem Bild */
+  .cd-stempel { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) rotate(-12deg); z-index: 2;
+                width: max-content; max-width: 94%; overflow: hidden; white-space: normal; text-align: center; pointer-events: none;
+                display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: normal;
+                font: 800 15px/1.15 "Segoe UI", Arial, sans-serif; letter-spacing: .09em; text-transform: uppercase;
+                color: rgba(255,255,255,.93); padding: 3px 9px; border: 2px solid rgba(255,255,255,.85); border-radius: 6px;
+                box-shadow: inset 0 0 0 2px rgba(255,255,255,.18), 0 1px 4px rgba(0,0,0,.18);
+                background: rgba(0,0,0,.10); text-shadow: 0 1px 2px rgba(0,0,0,.45); backdrop-filter: blur(1px); }
+  /* Schrift der Countdown-Karten (Einstellung „Schrift auf den Countdown-Karten“) */
+  .cd-schrift-dunkel { color: #1d1d1f !important; text-shadow: 0 1px 0 rgba(255,255,255,.55) !important; }
+  .cd-schrift-regenbogen > div:not(.kachel-innenrahmen):not(.cd-bild), .cd-schrift-regenbogen > small {
+    background: linear-gradient(90deg, #ff3b3b, #ff9f1a, #ffe11a, #3ddc4a, #1ab8ff, #6a5cff, #e04bff, #ff3b3b);
+    background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important;
+    animation: kopfRegenbogenCd 6s linear infinite; text-shadow: none !important; -webkit-text-stroke: .7px rgba(0,0,0,.7);
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)) drop-shadow(0 0 3px rgba(255,255,255,.55)); }
+  .cd-stempel.regenbogen { color: #fff; background: linear-gradient(90deg, #ff3b3b, #ff9f1a, #ffe11a, #3ddc4a, #1ab8ff, #6a5cff, #e04bff, #ff3b3b);
+                           background-size: 300% 100%; animation: kopfRegenbogenFlach 6s linear infinite; border-color: rgba(255,255,255,.9);
+                           text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  @media (prefers-reduced-motion: reduce) { .cd-schrift-regenbogen > div, .cd-schrift-regenbogen > small, .cd-stempel.regenbogen { animation: none; } }
+  .cd-stempel.dunkel { color: rgba(40,40,40,.82); border-color: rgba(40,40,40,.7); background: rgba(255,255,255,.28);
+                       box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), 0 1px 4px rgba(0,0,0,.12); text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+  header { view-transition-name: leiste; }                       /* Leiste bleibt stehen */
+  main { view-transition-name: inhalt-rein; }   /* Schritt 163: neuer Inhalt; der alte heißt beim Verlassen "inhalt-raus" - so wird nichts gestaucht */
+  header img[src^="/kopfbild"] { view-transition-name: kopfbild; } /* Bild oben links */
+  ::view-transition-old(inhalt-raus) { animation: vtRaus .42s cubic-bezier(.55,0,.8,.3) both; }
+  ::view-transition-new(inhalt-rein) { animation: vtRein .62s cubic-bezier(.2,.85,.3,1.04) .08s both; }
+  @keyframes vtRaus { to { opacity: 0; } }      /* Schritt 213: Inhalt bleibt stehen, nur Überblenden */
+  @keyframes vtRein { from { opacity: 0; } }
+  ::view-transition-group(*) { animation-duration: .65s; animation-timing-function: cubic-bezier(.3,.8,.3,1); }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
+  ::view-transition-old(leiste), ::view-transition-new(leiste) { animation-duration: .3s; }
+</style>
+<script src="{{ basis_js('17_skript') }}"></script>  <!-- Schritt 101 -->
+<script src="{{ basis_js('18_skript') }}"></script>  <!-- Schritt 111 -->
+<script src="{{ basis_js('19_skript') }}"></script>  <!-- Schritt 120 -->
+{# Schritt 145: Wechselt das Bild oben links (An-/Abmelden)? Dann echtes Bild erst verstecken #}
+{% if kalender_bild() %}<script>try { var _kn = "/kopfbild?v=" + {{ (kalender_bild() ~ kopf_person())|tojson }}, _ka = localStorage.getItem("kopfbildAlt");
+  if (_ka && _ka !== _kn) { document.documentElement.classList.add("kopf-tausch"); } } catch (e) {}</script>{% endif %}
+<style>
+  html.kopf-tausch header img[src^="/kopfbild"] { visibility: hidden; }                 /* Platz bleibt, Bild kommt per Flug */
+  html.kopf-tausch .kreise .kreis-box { opacity: 1 !important; animation: none !important; }  /* andere Kreise bleiben stehen */
+</style>
+<script src="{{ basis_js('20_skript') }}"></script>  <!-- Schritt 146 -->
+<style>html.kopf-halten header img[src^="/kopfbild"] { visibility: hidden; }</style>
+<script>window.WACKEL = {{ wackel_stufen[wackel_stufe()][1] }};</script>  <!-- Schritt 124 -->
+<style>  /* Schritt 196: ausgeschaltete Wackel-Animationen anhalten */
+  html.wk-aus-anmelden .wer-kreis, html.wk-aus-anmelden .wer-hinweis span { animation: none !important; }
+  html.wk-aus-geburtstag .gb-ballon, html.wk-aus-geburtstag .gb-torte { animation: none !important; }
+  html.wk-aus-krone .krone { animation: none !important; }
+  html.wk-aus-mahnung .chip.mahn-1, html.wk-aus-mahnung .chip.mahn-3, html.wk-aus-mahnung .mahn-gesicht.s3,
+  html.wk-aus-mahnung #mahnBanner.s3.wackel { animation: none !important; }
+</style>
+<script src="{{ basis_js('21_skript') }}"></script>  <!-- Schritt 122 -->
+<style>html.leiste-rein header > * { visibility: hidden; }</style>
+<style>html.kreis-flug #grossesBild { visibility: hidden; }
+html.menue-rein header nav { visibility: hidden; }
+html.von-oben main { transform: translateY(-110vh); }
+html.von-unten main { transform: translateY(110vh); }  /* Schritt 149: Kalender kommt von unten */
+  /* Schritt 165: Kreise bleiben immer sichtbar stehen (vorher Schritt 102: ausgeblendet zum Plumpsen) */
+  .kreis-box.plumps { transform-origin: 50% 0; animation: kreisPlumps 1.1s ease-out both; }
+  @keyframes kreisPlumps {
+    0%   { transform: translateY(-140px) rotate(0); opacity: 0; }
+    45%  { transform: translateY(10px) rotate(7deg); opacity: 1; }
+    62%  { transform: translateY(-5px) rotate(-5deg); }
+    78%  { transform: translateY(2px) rotate(3deg); }
+    90%  { transform: translateY(0) rotate(-1.5deg); }
+    100% { transform: none; opacity: 1; } }
+</style>
+<style>
+  body { font-family: sans-serif; margin: 0; background: var(--flaeche); color: #222; }
+  header { background: var(--farbe-haupt); color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; }
+  header a { color: #fff; margin-left: 16px; text-decoration: none; font-weight: bold; }
+  .timetimer { display: inline-flex; line-height: 0; border-radius: 50%; }  /* Schritt 103 */
+  .timetimer.knapp { box-shadow: 0 0 0 2px #e53935; }  /* Schritt 132: dünner roter Rand statt Pulsieren */
+  @keyframes ttPuls { 50% { transform: scale(1.12); box-shadow: 0 0 0 4px rgba(229,57,53,.45); } }
+  /* Schritt 98: Leiste bleibt beim Scrollen oben stehen */
+  header { position: sticky; top: 0; z-index: 200; flex-wrap: wrap; gap: 8px; }
+  /* Schritt 107: schmale Leiste mit fester Höhe - nichts darf sie vergrößern */
+  header, header.kopf-gross { height: 72px; padding: 0 16px !important; box-sizing: border-box;
+                              flex-wrap: nowrap !important; overflow: visible; }
+  @media (max-width: 800px) { header, header.kopf-gross { height: auto; min-height: 54px; flex-wrap: wrap !important; padding: 6px 12px !important; } }
+  .melde-hinweis { font-size: 28px; line-height: 34px; margin-right: 16px; white-space: nowrap; }  /* Schritt 100/107 */
+  .kreis-platz { display: inline-flex; align-items: flex-start; vertical-align: middle; }
+  .kreis-platz .kreise { padding: 0; gap: 10px; flex-wrap: nowrap; }
+  .kreis-platz .kreis { width: 34px; height: 34px; border-width: 3px; font-size: 1.1rem; }
+  .kreis-platz .kreis-box { margin: 0; }
+  .kreis-platz .kreis-box small { color: #fff; font-size: .62rem; line-height: 1; display: block; }
+  main { max-width: 700px; margin: 20px auto; padding: 0 16px; }
+  .karte { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  input, select, button { font-size: 1rem; padding: 10px; margin: 4px 0; width: 100%; box-sizing: border-box; border-radius: 8px; border: 1px solid #ccd; }
+  button { background: var(--farbe-haupt); color: #fff; border: none; font-weight: bold; cursor: pointer; }
+  .meldung { background: #fff3cd; padding: 10px; border-radius: 8px; margin-bottom: 12px; }
+  .person { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+  .punkt { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+  details.zahnrad { display: inline-block; position: relative; margin-left: 16px; vertical-align: middle; }
+  details.zahnrad summary { list-style: none; cursor: pointer; font-size: 1.7rem; line-height: 1; padding: 2px 4px; }  /* Schritt 159: Zahnrad wie die anderen Symbole */
+  details.zahnrad summary::-webkit-details-marker { display: none; }
+  .krone-liste { position: absolute; right: 0; top: 40px; min-width: 220px; background: #fff; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.25); z-index: 100; overflow: hidden; }
+  header .krone-liste a { display: block; margin: 0; padding: 14px 18px; color: #222; font-weight: normal; border-bottom: 1px solid #eee; }
+  header .krone-liste a:last-child { border-bottom: none; }
+  header .krone-liste a:hover { background: var(--farbe-haupt-hell); }
+  /* Schritt 119: Gruppen in der Krone, kompakter, bei Bedarf scrollbar */
+  .krone-liste { max-height: calc(100vh - 70px); overflow-y: auto; min-width: 250px; }
+  header .krone-liste a { padding: 10px 18px 10px 26px; }
+  .kl-gruppe { padding: 10px 14px 4px; font-size: .75rem; font-weight: bold; color: #8a8fa3; background: #f7f8fc;
+               border-bottom: 1px solid #eee; letter-spacing: .03em; }
+  .kl-trenner { padding: 6px 14px; font-size: .7rem; color: #fff; background: #f0a020; font-weight: bold; }
+</style>
+{# Schritt 173: Einstellungen - Aussehen und Sprungmarken #}
+<style>
+  main.einst-layout { max-width: 1500px; display: grid; grid-template-columns: 250px 1fr; gap: 20px; align-items: start; }
+  .einst-nav { position: sticky; top: 90px; background: #fff; border-radius: 14px; padding: 8px 0 12px;
+               box-shadow: 0 2px 8px rgba(0,0,0,.08); max-height: calc(100vh - 110px); overflow-y: auto; }
+  .en-gruppe { padding: 12px 16px 4px; font-size: .75rem; font-weight: bold; color: #8a8fa3; letter-spacing: .03em; }
+  .en-seite { display: flex; gap: 8px; align-items: center; padding: 9px 16px; color: #222; text-decoration: none; border-left: 4px solid transparent; }
+  .en-seite:hover { background: #f2f5ff; }
+  .en-seite.aktiv { background: var(--farbe-haupt-hell); border-left-color: var(--farbe-haupt); font-weight: bold; }
+  .en-unter a { display: block; padding: 5px 16px 5px 40px; font-size: .85rem; color: #555; text-decoration: none; }
+  .en-unter a.h4 { padding-left: 54px; font-size: .8rem; color: #777; }
+  .en-unter a:hover { color: var(--farbe-haupt); }
+  .en-unter-titel { padding: 8px 16px 2px 40px; font-size: .72rem; font-weight: bold; color: #8a4b00; text-transform: uppercase; letter-spacing: .04em; }
+  .einst-inhalt { min-width: 0; }
+  /* breite Bildschirme: Karten in zwei Spalten */
+  @media (min-width: 1250px) { .einst-inhalt { column-count: 2; column-gap: 20px; }
+                               .einst-inhalt > * { break-inside: avoid; }
+                               .einst-inhalt > .meldung, .einst-inhalt > .karte:first-of-type:has(> h2) { column-span: all; } }
+  @media (max-width: 800px) { main.einst-layout { grid-template-columns: 1fr; } .einst-nav { position: static; max-height: none; } }
+  h4.einst-unter { margin: 16px 0 6px; font-size: .95rem; color: #333; border-top: 1px solid #eee; padding-top: 12px; }
+</style>
+{# Schritt 174: Aussehen von Leiste und angedocktem Fenster #}
+<style>
+  .schiene { position: fixed; left: 0; top: 72px; bottom: 0; width: 72px; z-index: 150; display: flex; flex-direction: column;
+             align-items: center; gap: 2px; padding: 26px 0 10px; background: rgba(255,255,255,.92);
+             box-shadow: 2px 0 10px rgba(0,0,0,.12); overflow-y: auto; }
+  .sch-punkt { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 64px; padding: 7px 0; margin: 0;
+               border-radius: 12px; color: #555; text-decoration: none; background: none; border: none; cursor: pointer;
+               font-weight: normal; transition: background .15s, transform .15s; }
+  .sch-punkt span { font-size: 1.6rem; line-height: 1; }
+  /* test003 (Wunsch 16.11.): „Start“ als kleines Kalenderblatt mit dem heutigen Tag */
+  .kal-blatt { display: inline-flex; flex-direction: column; width: 1.2em; height: 1.28em; border-radius: .18em; overflow: hidden;
+               background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); font-style: normal; vertical-align: middle; }
+  .kal-blatt b { display: block; background: #e53935; color: #fff; font: 700 .3em/1.55 "Segoe UI", Arial, sans-serif; text-align: center; letter-spacing: .04em; }
+  .kal-blatt em { flex: 1; display: flex; align-items: center; justify-content: center; font: 800 .62em/1 "Segoe UI", Arial, sans-serif;
+                  color: #222; font-style: normal; }
+  .sch-punkt small { font-size: .62rem; line-height: 1.1; }
+  .sch-punkt:hover { background: rgba(255,255,255,.25); transform: scale(1.06); }  /* Schritt 176 */
+  .schiene .sch-punkt { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .sch-punkt.aktiv { background: rgba(255,255,255,.35); color: #fff; }
+  .sch-trenner { width: 40px; height: 2px; background: rgba(255,255,255,.5); margin: 6px 0; }
+  .sch-luecke { flex: 1; }
+  body.mit-schiene { padding-left: 72px; }
+  /* Schritt 243: abgemeldet denselben Platz freihalten wie mit Leiste */
+  body.schiene-platz { padding-left: 72px; }
+  body.schiene-platz header { margin-left: -72px; }
+  /* Schritt 174b: obere Leiste bleibt über die volle Breite (nicht mit nach rechts rücken) */
+  body.mit-schiene header { margin-left: -72px; }
+  body.panel-fest header { margin-left: -332px; }
+  body.panel-fest:not(.mit-schiene) header { margin-left: -260px; }
+  body.mit-schiene header nav { display: none; }                 /* Menü steht jetzt links */
+  /* angedocktes Fenster */
+  .einst-panel { position: fixed; left: 72px; top: 72px; bottom: 0; width: 260px; z-index: 140; background: #fff;
+                 box-shadow: 4px 0 18px rgba(0,0,0,.15); overflow-y: auto; padding-bottom: 14px;
+                 opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s; }  /* Schritt 214: blendet nur */
+  .einst-panel.ohne-schiene { left: 0; }
+  /* 23.11.2026: Mausrad scrollt nur das Menü; am Wandbildschirm schmaler, sichtbarer Balken */
+  .einst-panel { overscroll-behavior: contain; }
+  html.kiosk .einst-panel { scrollbar-width: thin !important; scrollbar-color: #9aaed6 transparent !important; }
+  html.kiosk .einst-panel::-webkit-scrollbar { display: block !important; width: 10px !important; }
+  html.kiosk .einst-panel::-webkit-scrollbar-thumb { background: #9aaed6; border-radius: 5px; }
+  .einst-panel.offen { opacity: 1; visibility: visible; transition: opacity .25s ease, visibility 0s; }
+  .ep-kopf { padding: 16px 16px 6px; font-weight: bold; font-size: 1.05rem; }
+  body.panel-fest { padding-left: 332px; }                       /* fest offen: Inhalt rückt daneben */
+  body.panel-fest:not(.mit-schiene) { padding-left: 260px; }
+  .einst-inhalt { column-count: auto !important; }                /* Zwei-Spalten aus Schritt 173 aus */
+  /* test003: Leiste unten und Menü als Feld in der Ecke */
+  #menueFeld { display: none; }
+  @media (min-width: 801px) {
+    body.schiene-unten .schiene { top: auto; bottom: 0; left: 0; right: 0; width: 100%; height: 66px; flex-direction: row;
+                                  justify-content: center; padding: 0 10px; gap: 4px; overflow-x: auto; box-shadow: 0 -2px 10px rgba(0,0,0,.12); }
+    body.schiene-unten .sch-luecke { display: none; }
+    body.schiene-unten .sch-trenner { width: 2px; height: 40px; margin: 0 6px; }
+    body.schiene-unten.mit-schiene { padding-left: 0; padding-bottom: 70px; }
+    body.schiene-unten.mit-schiene header { margin-left: 0; }
+    body.schiene-unten .einst-panel { left: 0; bottom: 66px; }
+    body.schiene-unten.panel-fest { padding-left: 260px; }
+    body.schiene-unten.panel-fest header { margin-left: -260px; }
+
+    body.schiene-feld.mit-schiene { padding-left: 0; }
+    body.schiene-feld.mit-schiene header { margin-left: 0; }
+    body.schiene-feld .schiene { display: none; top: auto; bottom: 96px; left: 18px; width: auto; min-width: 230px; max-height: calc(100vh - 190px);
+                                 flex-direction: column; align-items: stretch; padding: 10px; border-radius: 18px;
+                                 box-shadow: 0 10px 34px rgba(0,0,0,.35); }
+    body.schiene-feld.feld-rechts .schiene { left: auto; right: 18px; }
+    body.schiene-feld.feld-offen .schiene { display: flex; animation: feldAuf .15s ease-out; }
+    body.schiene-feld .sch-punkt { flex-direction: row; justify-content: flex-start; gap: 12px; width: auto; padding: 8px 12px; }
+    body.schiene-feld .sch-punkt small { font-size: .95rem; }
+    body.schiene-feld .sch-luecke { display: none; }
+    body.schiene-feld .sch-trenner { width: 100%; }
+    body.schiene-feld .einst-panel { left: 18px; top: auto; bottom: 96px; max-height: calc(100vh - 190px); border-radius: 18px; }
+    body.schiene-feld.feld-rechts .einst-panel { left: auto; right: 18px; }
+    body.schiene-feld.panel-fest { padding-left: 300px; }                 /* Platz für das Einstellungs-Fenster */
+    body.schiene-feld.panel-fest header { margin-left: -300px; }
+    body.schiene-feld.feld-rechts.panel-fest { padding-left: 0; padding-right: 300px; }
+    body.schiene-feld.feld-rechts.panel-fest header { margin-left: 0; margin-right: -300px; }
+    body.schiene-feld.panel-fest .einst-panel:not(.offen) { display: none; }
+    body.schiene-feld #menueFeld { display: flex; position: fixed; bottom: 18px; left: 18px; z-index: 160; width: 66px; height: 66px;
+                                   border-radius: 50%; border: none; align-items: center; justify-content: center; font-size: 1.9rem;
+                                   cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.35); margin: 0; padding: 0; }
+    body.schiene-feld.feld-rechts #menueFeld { left: auto; right: 18px; }
+    @keyframes feldAuf { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    body.schiene-feld.feld-rechts #tstKnopf { right: 96px !important; bottom: 28px !important; }   /* Tastatur neben das Menü-Feld */
+  }
+  /* test003: Leiste rechts (Spiegelbild von links) */
+  @media (min-width: 801px) {
+    body.schiene-rechts .schiene { left: auto; right: 0; box-shadow: -2px 0 10px rgba(0,0,0,.12); }
+    body.schiene-rechts.mit-schiene, body.schiene-rechts.schiene-platz { padding-left: 0; padding-right: 72px; }
+    body.schiene-rechts.mit-schiene header, body.schiene-rechts.schiene-platz header { margin-left: 0; margin-right: -72px; }
+    body.schiene-rechts .einst-panel { left: auto; right: 72px; box-shadow: -4px 0 18px rgba(0,0,0,.15); }
+    body.schiene-rechts.panel-fest { padding-left: 0; padding-right: 332px; }
+    body.schiene-rechts.panel-fest header { margin-left: 0; margin-right: -332px; }
+  }
+  main.einst-layout { display: block !important; }
+  @media (max-width: 800px) {
+    .schiene { top: auto; height: 64px; width: 100%; flex-direction: row; padding: 0 6px; gap: 0; overflow-x: auto; }
+    .sch-luecke { display: none; }
+    body.mit-schiene { padding-left: 0; padding-bottom: 64px; }
+    .einst-panel { left: 0; top: 0; bottom: 64px; }
+    body.panel-fest { padding-left: 0; }
+    body.mit-schiene header, body.panel-fest header { margin-left: 0 !important; }  /* Handy */
+    body.schiene-platz { padding-left: 0; }                        /* Schritt 243 */
+    body.schiene-platz header { margin-left: 0 !important; }
+  }
+</style>
+<script src="{{ basis_js('22_auf_der_anmeldeseite') }}"></script>
+<style>
+  /* Schritt 179: Wetter steht nicht mehr in der Leiste, sondern in den Tageskacheln */
+  #wetterKopf { display: none !important; }
+  /* Schritt 179: Zahlräder - kein Text-Markieren, Wischen nur im Rad, Hand-Zeiger */
+  .zr-liste { user-select: none; -webkit-user-select: none; touch-action: pan-y; overscroll-behavior: contain; cursor: grab; }
+  .zr-liste.zieht { cursor: grabbing; scroll-snap-type: none !important; }
+</style>
+<style>html { scrollbar-gutter: stable; }  /* Schritt 194: kein Seitensprung, wenn ein Rollbalken erscheint */</style>
+<style>  /* Kopf als Kreis (Probe 18.11.) – im Seitenkopf, damit die alte Leiste nie kurz aufblitzt */
+  html.kopf-kreis header { position: fixed !important; top: 10px; left: 10px; right: auto; width: auto; height: auto; min-height: 0;
+                           padding: 0 !important; margin: 0 !important; background: transparent !important; box-shadow: none !important;
+                           z-index: 170; display: block !important; }
+  html.kopf-kreis header > div:first-child { display: block; }
+  html.kopf-kreis header > div:first-child strong { font-size: 0 !important; padding: 0 !important; display: block; cursor: pointer; }
+  html.kopf-kreis header > div:first-child strong img { position: static !important; width: 86px !important; height: 86px !important;
+                           border: 4px solid #fff !important; border-radius: 50% !important; box-shadow: 0 6px 18px rgba(0,0,0,.35); display: block; }
+  html.kopf-kreis header > div:first-child strong:not(:has(img)) { font-size: 2.6rem !important; width: 86px; height: 86px; border-radius: 50%;
+                           background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  html.kopf-kreis header nav, html.kopf-kreis header #kopfZentrum, html.kopf-kreis header .timetimer, html.kopf-kreis header #schonerBox { display: none !important; }
+  html.kopf-kreis body.mit-schiene header { margin-left: 0 !important; }
+  /* das runde Feld mit der Familie */
+  #famRund { position: fixed; inset: 0; z-index: 400; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.35); }
+  #famRund.offen { display: flex; }
+  #famRund .rund { position: relative; width: min(66vmin, 440px); height: min(66vmin, 440px); border-radius: 50%;
+                   box-shadow: 0 16px 50px rgba(0,0,0,.45); transform: rotate(var(--de, 0deg));
+                   animation: rundFall 1.15s cubic-bezier(.22,1.1,.4,1) both; }   /* 20.11.: fällt von oben herein und dreht sich (23.11.: mehr Spin) */
+  /* 23.11.2026 (Wunsch „überall das neue Anmelde-Layout“): auf der Anmeldeseite statt der weißen Karte der grüne Kreis */
+  html.login-rund main .login-karte { visibility: hidden; }
+  /* 23.11.2026: Schrift rund um den Kreis, PIN-Tastatur und QR wirbeln aus der Mitte (halb so groß) */
+  #famRund .rund .mitte, #famRund .mitte { display: none !important; }
+  #famRund .rund-schrift { position: absolute; left: -14%; top: -14%; width: 128%; height: 128%; pointer-events: none; overflow: visible; }
+  #famRund .rund-schrift text { fill: url(#rundVerlauf); font: 800 6.3px system-ui, sans-serif; letter-spacing: .35px; paint-order: stroke;
+                                stroke: rgba(0,0,0,.55); stroke-width: 1.1px; }
+  #famRund .rund-panel { position: absolute; left: 50%; top: 50%; z-index: 6; opacity: 0; pointer-events: none;
+                         transform: translate(-50%, -50%) scale(0) rotate(-120deg); transition: transform .42s cubic-bezier(.2,1.3,.4,1), opacity .2s; }
+  #famRund .rund-panel.auf { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1) rotate(0); }
+  #famRund .rund .kreise, #famRund .rund .rund-qr { transition: opacity .25s, transform .3s; }
+  #famRund .rund.panel-auf .kreise, #famRund .rund.panel-auf .rund-qr { opacity: .06; pointer-events: none; transform: scale(.92); }
+  #famRund .rund-pin, #famRund .rund-qrbox { position: relative; margin: 0; width: 206px; padding: 10px 12px 12px; border-radius: 22px;
+                                             background: rgba(255,255,255,.96); box-shadow: 0 10px 28px rgba(0,0,0,.32); text-align: center; color: #223; }
+  #famRund .rp-kopf { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 6px; font-size: 1rem; }
+  #famRund .rp-bild { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center;
+                      font-size: 1.3rem; border: 3px solid var(--f, var(--farbe-haupt)); box-sizing: border-box; }
+  #famRund .rp-bild img { width: 100%; height: 100%; object-fit: cover; }
+  #famRund .rp-zu { position: absolute; top: -12px; right: -12px; width: 36px; height: 36px; padding: 0; margin: 0; border-radius: 50%;
+                    background: #fff; color: #333; font-size: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  /* 23.11.2026 (Wunsch „Tastatur wieder in alter Größe, sonst zu klein zum Tippen“): Kreis wächst mit, Tasten groß */
+  #famRund .rund { transition: width .35s cubic-bezier(.2,1,.4,1), height .35s cubic-bezier(.2,1,.4,1); }
+  #famRund .rund.panel-auf { width: min(96vmin, 700px); height: min(96vmin, 700px); }
+  #famRund .rund-pin, #famRund .rund-qrbox { width: min(330px, 60vmin); padding: 12px 16px 16px; }
+  .ziffern-tasten.klein { max-width: 300px; margin: 0 auto; }
+  .ziffern-tasten.klein .zt-titel { display: none; }
+  .ziffern-tasten.klein .zt-anzeige { gap: 14px; height: 24px; margin-bottom: 12px; }
+  .ziffern-tasten.klein .zt-feld { gap: 14px; }
+  .ziffern-tasten.klein .zt-feld button { height: min(76px, 11vmin); font-size: 2.1rem; border-radius: 18px; }
+  #famRund .rund-qrbox svg { width: min(260px, 46vmin); height: auto; display: block; margin: 0 auto; }
+  #famRund .rp-bild { width: 44px; height: 44px; }
+  #famRund .rp-kopf { font-size: 1.2rem; }
+  #famRund .rund-qr { position: absolute; left: 50%; top: calc(100% + 64px); transform: translateX(-50%); white-space: nowrap; }   /* 23.11.: unter dem unteren Schriftbogen */
+  #famRund .rund-qr .qr-knopf { box-shadow: 0 4px 14px rgba(0,0,0,.35); font-size: 1.05rem; padding: 10px 18px; }
+  /* Frage über dem Kreis, damit sie die Bilder nicht berührt */
+  #famRund .rund .mitte { position: absolute; left: 0; right: 0; bottom: calc(100% + 12px); display: flex; align-items: center; justify-content: center; flex-direction: column;
+                          color: #fff; font-weight: bold; font-size: 1.25rem; text-shadow: 0 1px 3px rgba(0,0,0,.5); pointer-events: none; text-align: center; }
+  #famRund .rund .mitte small { font-weight: normal; font-size: .85rem; opacity: .9; }
+  #famRund .kreise { position: absolute; inset: 0; display: block; padding: 0; }
+  #famRund .kreis-box { position: absolute; width: 130px; margin: 0; transform: translate(-50%, -50%); }
+  /* G2c (29.11.2026): Gesichter etwas größer (vorher min(20vmin, 104px)) – passt in 1920×1080 und 390 px Breite */
+  #famRund .kreis { width: min(21vmin, 112px) !important; height: min(21vmin, 112px) !important; border-width: 5px !important; font-size: 3rem !important;
+                    box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  #famRund .kreis-box small { color: #fff; font-size: 1rem; font-weight: bold; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  /* 19.11.2026 (Wunsch „wieder bunt und tolle Bilder“): im runden Feld alle Bilder in voller Farbe, etwas kräftiger,
+     mit leuchtendem Ring in der Farbe der Person; beim Drüberfahren/Antippen wachsen sie ein wenig */
+  #famRund .kreis.inaktiv > *, #famRund .kreis-box.inaktiv small { filter: none !important; opacity: 1 !important; }
+  #famRund .kreis img { filter: saturate(1.25) contrast(1.06) brightness(1.04); }
+  #famRund .kreis { box-shadow: 0 0 0 4px rgba(255,255,255,.9), 0 8px 22px rgba(0,0,0,.35) !important;
+                    transition: transform .18s ease, box-shadow .18s ease; }
+  #famRund .kreis-box:hover .kreis, #famRund .kreis-box:active .kreis { transform: scale(1.08); }
+  #famRund .kreis-box small { background: rgba(0,0,0,.28); padding: 2px 10px; border-radius: 10px; }
+  /* Beloni und Podest stehen bei der Probe in der linken Leiste */
+  html.kopf-kreis .schiene .spass-box { margin: 4px auto; }
+  html.kopf-kreis .schiene .spass-kreis { width: 42px; height: 42px; font-size: 1.3rem; }
+  html.kopf-kreis .schiene .spass-box small { font-size: .62rem; color: #fff; }
+  @keyframes rundAuf { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes rundFall { from { transform: translateY(-115vh) rotate(var(--ds, -40deg)); } to { transform: translateY(0) rotate(var(--de, 0deg)); } }
+  html.turbo #famRund .rund { animation: none; }
+  /* Wunsch: kein grüner Streifen – nur die Symbole, jedes in einem eigenen runden Kreis (wie Beloni und Podest) */
+  html.kopf-kreis .schiene { background: transparent !important; box-shadow: none !important; top: 104px !important; padding-top: 4px !important; gap: 4px; }
+  html.kopf-kreis .schiene .sch-trenner { display: none; }
+  html.kopf-kreis .schiene .sch-punkt { padding: 2px 0; background: none !important; }
+  html.kopf-kreis .schiene .sch-punkt > span:first-child { width: 48px; height: 48px; border-radius: 50%; background: #fff; display: flex;
+                           align-items: center; justify-content: center; font-size: 1.45rem; text-shadow: none; color: #333;
+                           border: 3px solid var(--leiste-farbe, #8fd16a); box-shadow: 0 3px 10px rgba(0,0,0,.3); box-sizing: border-box; }
+  html.kopf-kreis .schiene .sch-punkt.aktiv > span:first-child { border-color: #fff; box-shadow: 0 0 0 3px var(--leiste-farbe, #8fd16a), 0 3px 10px rgba(0,0,0,.3); }
+  html.kopf-kreis .schiene .sch-punkt:hover > span:first-child { transform: scale(1.08); }
+  html.kopf-kreis .schiene .sch-punkt small { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.6); font-weight: bold; }
+  html.kopf-kreis .schiene .spass-box small { text-shadow: 0 1px 3px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.6); font-weight: bold; }
+  html.kopf-kreis .schiene .kopf-uhr #uhr { filter: drop-shadow(0 1px 2px rgba(0,0,0,.8)); }
+  /* Uhr unter den Einstellungen in der Leiste */
+  /* nur die Uhrzeit (das Datum zeigt schon das Kalenderblatt „Start“), passt in die schmale Leiste */
+  html.kopf-kreis .schiene .kopf-uhr { flex-direction: column; gap: 0; margin: 4px 0 2px; padding: 4px 0; filter: none; flex: 0 0 auto; }
+  html.kopf-kreis .schiene .kopf-uhr > :not(#uhr) { display: none !important; }
+  html.kopf-kreis .schiene .kopf-uhr #uhr { font-size: 1.55rem !important; }   /* 18.11.: so breit wie „Einstellungen“ */
+  html.kopf-kreis .schiene .kopf-uhr #uhr::after { display: none !important; }
+  /* 18.11.2026 (Wunsch): Symbole links auf einer Linie mit der Mitte des großen Familienbilds (Bild: 10 px + 86/2 = 53 px).
+     Die Leiste ist hier durchsichtig – sie wird nur breiter (114 px), damit ihre Mitte bei 57 px liegt (Bild mit Rand 94 px). */
+  @media (min-width: 801px) {
+    html.kopf-kreis .schiene { width: 114px !important; align-items: center; }
+    html.kopf-kreis .einst-panel { left: 114px; }
+    html.kopf-kreis body.panel-fest:not(.schiene-rechts) { padding-left: 374px; }
+    html.kopf-kreis main:has(#skPlan) { padding-left: 50px !important; }   /* 19.11.: links etwa so viel Rand wie rechts */
+    html.kopf-kreis .schiene .kopf-uhr { width: 100%; align-items: center; margin: 6px 0 10px; }
+    html.kopf-kreis .schiene .kopf-uhr #uhr { font-size: 1.74rem !important; text-align: center; letter-spacing: .5px; white-space: nowrap; }
+  }
+</style>
+<script>
+  // 18.11.2026: Kopf als Kreis schon VOR dem ersten Bild einschalten – sonst blitzt die alte grüne Leiste kurz auf
+  (function () {
+    var art = (location.search.match(/[?&]kopf=(kreis|leiste)/) || [])[1];
+    try { if (!art) { art = localStorage.getItem("kopfArt"); } } catch (e) {}
+    {% if ist_kiosk() or browser_schlicht() %}if (!art) { art = "kreis"; }{% endif %}
+    if (art === "kreis") {
+      document.documentElement.classList.add("kopf-kreis");
+      document.documentElement.style.setProperty("--kopf-h", "0px");
+    }
+  })();
+</script>
+</head>
+<body class="{% if current_user.is_authenticated %}rolle-{{ "eltern" if current_user.ist_eltern else "kind" }}{% endif %}{% if request.endpoint in ("woche", "start") %} ist-woche{% endif %}"
+      style="{{ hintergrund_stil() }}">  {# Schritt 125/233 #}
+{% include "rollen_stil.html" %}{# Schritt 233: Aussehen nach Rolle #}
+<header class="{% block kopf_klasse %}{% endblock %}" style="background: {{ leiste_farbe() }};">
+  <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+    <strong style="display:inline-flex; align-items:center; gap:8px;{% if kalender_bild() %} padding-left:{{ kopfbild_stil().groesse + 14 }}px;{% endif %}">{% if kalender_bild() %}<img src="/kopfbild?v={{ kalender_bild() }}{{ kopf_person() }}" alt="" style="height:{{ kopfbild_stil().groesse }}px; width:{{ kopfbild_stil().groesse }}px; object-fit:cover; border-radius:{{ '50%' if kopfbild_stil().form == 'rund' else '8px' }}; border:2px solid #fff; box-sizing:border-box; position:absolute; left:16px; top:{{ [4, (72 - kopfbild_stil().groesse) // 2]|max }}px; z-index:1;">{% else %}🏠{% endif %} Familienkalender</strong>  {# Schritt 103 #}
+    {% if current_user.is_authenticated %}
+    <span id="timeoutAnzeige" class="timetimer kein-anim" title="Zeit bis zur Abmeldung"{% if kalender_bild() %} style="display:none;"{% endif %}></span>  {# Schritt 103: Time Timer #}
+    {% else %}
+    <span id="schonerBox" style="display:none; align-items:center; gap:8px; font-size:.95rem; white-space:nowrap;">Bildschirmschoner in: <span id="schonerTimer" class="timetimer kein-anim" data-text="Bildschirmschoner in"></span></span>  {# Schritt 118/131 #}
+    {% endif %}
+  </div>
+  {% block kopfzeile %}
+  <div class="kopf-uhr">  {# Schritt 172: Uhr und Wetter auf allen Seiten #}
+    <div id="uhr">--:--</div>
+    <div id="wetterKopf" class="kopf-wetter" hidden title="Wetter – antippen für heute und morgen"></div>
+    <div id="datum" hidden></div>
+  </div>
+  {% endblock %}
+  {% set br_aus = bereiche_aus_pfade() if current_user.is_authenticated else [] %}{% if br_aus %}<style>  {# test003 (17.11.): ausgeschaltete Bereiche – jeder Link dorthin verschwindet #}
+  {% for p in br_aus %}a[href="{{ p }}"], a[href^="{{ p }}/"], a[href^="{{ p }}?"], a[href^="{{ p }}#"]{% if not loop.last %}, {% endif %}{% endfor %}{% if not bereich_an("essen") %}, [onclick*="kuecheFenster"], #kuecheFenster{% endif %} { display: none !important; }
+</style>{% endif %}
+  {% set aus_pfade = neu_aus_pfade() if current_user.is_authenticated else [] %}{% if aus_pfade %}<style>  {# test003: ausgeschaltete Module ausblenden #}
+  {% for p in aus_pfade %}a.nav-symbol[href="{{ p }}"], a.sch-punkt[href="{{ p }}"], .planen-fenster a[href="{{ p }}"]{% if not loop.last %}, {% endif %}{% endfor %} { display: none !important; }
+</style>{% endif %}
+<nav>
+    {% if current_user.is_authenticated %}
+      <a href="/" class="nav-symbol" title="Start – heute" aria-label="Start"><i class="kal-blatt" aria-hidden="true"><b data-kal="tag">{{ ["Mo","Di","Mi","Do","Fr","Sa","So"][heute_datum().weekday()] }}</b><em data-kal="zahl">{{ heute_datum().day }}</em></i></a>{% if ist_handy() %}<a href="/handy" class="nav-symbol" title="Handy-Ansicht" aria-label="Handy-Ansicht">📱</a>{% endif %}<a href="/countdowns" class="nav-symbol" title="Countdowns" aria-label="Countdowns">⏳</a><a href="#" class="nav-symbol" title="Essen &amp; Einkauf" aria-label="Essen und Einkauf" onclick="untermenueAuf(this, event, 'kuecheFenster'); return false;">🍽</a><a href="/beloni" class="nav-symbol" title="Beloni" aria-label="Beloni">🎁</a><a href="/podest" class="nav-symbol" title="Podest" aria-label="Podest">🏆</a>{% for x in neu_leiste() %}<a href="{{ x.pfad }}" class="nav-symbol" title="{{ x.name }}" aria-label="{{ x.name }}">{{ x.symbol }}</a>{% endfor %}{% if current_user.ist_eltern %}<span class="nav-eltern">{# test003: Termine, Aufgaben, Urlaub, Vorschläge in einem Knopf #}<a href="#" class="nav-symbol" title="Planen: Termine, Aufgaben, Urlaub, Vorschläge" aria-label="Planen" onclick="planenAuf(this, event); return false;">📋</a></span>{% endif %}
+      <details class="zahnrad">
+        <summary title="Einstellungen" aria-label="Einstellungen">⚙️</summary>
+        <div class="krone-liste">  {# Schritt 119/200: Gruppen aus EINST_BEREICHE - genau wie das Fenster links #}
+          {% if current_user.ist_eltern %}<button type="button" class="turbo-zeile{% if turbo_an() %} an{% endif %}" onclick="turboUmschalten()" title="Turbo-Modus: keine Animationen, schlicht und schnell">
+    <span>⚡ Turbo-Modus</span><span class="turbo-schalter" aria-hidden="true"></span></button>{% endif %}  {# Schritt 217 #}
+          {% set kl = namespace(trenner=false) %}
+          <div class="kl-trenner">👤 {{ einst_reiter_name() }}</div>
+          {% for g in einst_bereiche() %}
+          {% if g.eltern and not kl.trenner %}<div class="kl-trenner">🏠 Allgemein – für alle</div>{% set kl.trenner = true %}{% endif %}
+          <div class="kl-gruppe">{{ g.name }}</div>
+          {% for s in g.seiten %}
+          <a href="{{ s.pfad }}"{% if s.pfad == "/system" %} style="background:var(--farbe-gefahr); color:#fff; font-weight:bold;"{% endif %}>{% if s.nr %}<b class="kl-nr">{{ s.nr }}</b> {% endif %}{{ s.symbol }} {{ s.name }}</a>
+          {% endfor %}
+          {% endfor %}
+        </div>
+      </details>
+      <button type="button" id="wmKnopf" onclick="wmOeffnen()" title="Schnellmenü" aria-label="Schnellmenü">⌄</button>{# Schritt 231 #}
+      <a href="/logout" class="nav-symbol" title="Abmelden" aria-label="Abmelden">🚪</a>
+    {% else %}
+      <span class="kreis-platz" id="kreisPlatz"><span class="melde-hinweis">Melde dich an:</span></span>  <!-- Schritt 98 -->
+    {% endif %}
+  </nav>
+</header>
+{% include "neu_hg_einbinden.html" %}  {# test003: animierte Hintergründe #}
+{% include "neu_nachricht_hinweis.html" %}  {# test003: neue Nachrichten #}
+{% include "wischmenue.html" %}{# Schritt 231: herunterziehbares Menü #}
+<style>
+  .anmelde-fehler { background: #fde8e8; color: #b3261e; border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; font-weight: bold; font-size: .95rem; }
+</style>
+<style>
+  .kreise { display: flex; gap: 18px; justify-content: center; padding: 10px 12px 2px; flex-wrap: wrap; }
+  .kreis-box { text-align: center; font-size: .8rem; }
+  .kreis { width: 56px; height: 56px; border-radius: 50%; border: 4px solid #999; background: #fff; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; margin: 0 auto 2px; transition: filter .4s; }
+  .kreis img { width: 100%; height: 100%; object-fit: cover; }
+  .kreis.inaktiv > *, .kreis-box.inaktiv small { filter: grayscale(1); opacity: .65; }  /* Schritt 89: Rand bleibt farbig */
+</style>
+<div class="kreise" id="kreiseZeile">
+  {% for k in kreise %}
+  {% if k.ich %}{# test003: freier Platz der angemeldeten Person (sie steht oben links) #}
+  <a href="#" onclick="schonAngemeldet(); return false;" data-ph-pid="{{ k.id }}" class="kreis-box platzhalter-box" title="Du bist angemeldet – dein Bild ist oben links" style="display:block; text-decoration:none; color:inherit;">
+    <div class="kreis platzhalter-kreis" style="border-color:{{ k.farbe }}"><span class="ph-emoji">{{ k.platzhalter }}</span>{% if k.bild %}<img class="ph-foto" src="/bild/{{ k.id }}?v={{ k.bild }}" alt="">{% endif %}<span class="ph-stempel">angemeldet</span></div>
+    <small>{{ k.name }}</small>
+  </a>
+  {% else %}
+  <a data-ph="{{ k.platzhalter }}" {% if current_user.is_authenticated and current_user.id == k.id %}href="#" onclick="schonAngemeldet(); return false;"{% else %}href="/login?p={{ k.id }}"{% endif %} data-pid="{{ k.id }}" class="kreis-box {{ 'aktiv' if k.aktiv else 'inaktiv' }}" style="display:block; text-decoration:none; color:inherit;">
+    <div class="kreis {{ 'aktiv' if k.aktiv else 'inaktiv' }}" style="border-color:{{ k.farbe }}">
+      {% if k.bild %}<img src="/bild/{{ k.id }}?v={{ k.bild }}" alt="">{% else %}<img src="{{ capi_bild(k.id) }}" alt="">{% endif %}
+    </div>
+    <small>{{ k.name }}</small>
+  </a>
+  {% endif %}
+  {% endfor %}
+</div>
+{% if bereich_an("beloni") %}
+{# test003 (Wunsch 17.11.): Beloni und Podest rechts neben den Kindern – Kreise mit drehendem Regenbogen-Rand #}
+<div id="spassKreise" hidden>
+  <a href="/beloni" class="spass-box{% if request.path.startswith('/beloni') %} aktiv{% endif %}" title="Beloni – Belohnungen einlösen">
+    <div class="spass-kreis"><span class="spass-emoji">🎁</span></div><small>Beloni</small></a>
+  {# 20.11.2026 (Wunsch): Podest steht jetzt als Kachel unten im Kalender – nicht mehr in der Leiste #}
+</div>
+<style>
+  .spass-box { display: block; text-align: center; text-decoration: none; color: #fff; font-size: .6rem; }
+  .spass-box small { color: #fff; font-size: .72rem; line-height: 1; display: block; }
+  .spass-kreis { position: relative; width: 50px; height: 50px; margin: 0 auto 2px; border-radius: 50%; display: flex;
+                 align-items: center; justify-content: center; font-size: 1.6rem; background: #fff; isolation: isolate; }
+  .spass-kreis::before { content: ""; position: absolute; inset: -3px; border-radius: 50%; z-index: -1;
+                         background: conic-gradient(#ff3b3b, #ff9f1a, #ffe11a, #3ddc4a, #1ab8ff, #6a5cff, #e04bff, #ff3b3b);
+                         animation: spassDreh 4s linear infinite; }
+  .spass-kreis::after { content: ""; position: absolute; inset: 1px; border-radius: 50%; background: #fff; z-index: -1; }
+  .spass-kreis.s2::before { animation-duration: 5.5s; animation-direction: reverse; }
+  .spass-emoji { display: inline-block; line-height: 1; animation: spassHuepf 3.2s ease-in-out infinite; }
+  .spass-kreis.s2 .spass-emoji { animation-delay: -1.6s; }
+  .spass-box:active .spass-kreis { transform: scale(.92); }
+  .spass-box.aktiv .spass-kreis { box-shadow: 0 0 0 3px rgba(255,255,255,.8); }
+  @keyframes spassDreh { to { transform: rotate(360deg); } }
+  @keyframes spassHuepf { 0%, 70%, 100% { transform: translateY(0) rotate(0); } 76% { transform: translateY(-6px) rotate(-10deg) scale(1.08); }
+                          84% { transform: translateY(0) rotate(8deg); } 90% { transform: translateY(-2px) rotate(-4deg); } }
+  @media (max-width: 600px) { .spass-kreis { width: 34px; height: 34px; font-size: 1rem; } .spass-box small { font-size: .5rem; } }
+  html.kiosk-sparsam .spass-kreis::before { animation-timing-function: steps(80); }
+</style>
+{% endif %}
+<style>
+  /* test003: Platzhalter auf dem freien Platz – gestrichelt, Emoji wackelt ein bisschen */
+  .kreis.platzhalter-kreis { border-style: dashed !important; background: rgba(255,255,255,.35) !important; }
+  .platzhalter-box small { opacity: .55; }
+  /* 19.11.2026 (Wunsch): im runden Feld bei der angemeldeten Person das normale Bild (statt Emoji) und quer darüber
+     ein Stempel „angemeldet“ wie bei den Countdowns */
+  /* 19.11.: überall (Leiste oben und rundes Feld) das eigene Foto mit Stempel statt Emoji */
+  .platzhalter-kreis:has(.ph-foto) { border-style: solid !important; background: #fff !important; position: relative; }
+  .platzhalter-kreis:has(.ph-foto) .ph-emoji { display: none; }
+  .ph-foto { display: block; width: 100%; height: 100%; object-fit: cover; }
+  #famRund .ph-foto { filter: saturate(1.25) contrast(1.06) brightness(1.04); }
+  .ph-stempel { display: none; }
+  .platzhalter-kreis .ph-stempel { display: block; position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) rotate(-14deg);
+                         font: 800 .5rem/1 "Segoe UI", Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #fff;
+                         padding: 2px 4px; border: 1px solid rgba(255,255,255,.9); border-radius: 4px; background: rgba(0,0,0,.4);
+                         white-space: nowrap; pointer-events: none; }
+  .platzhalter-box small { opacity: 1 !important; }
+  #famRund .ph-stempel { display: block; position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) rotate(-14deg);
+                         font: 800 .72rem/1 "Segoe UI", Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #fff;
+                         padding: 4px 8px; border: 2px solid rgba(255,255,255,.9); border-radius: 6px; background: rgba(0,0,0,.35);
+                         text-shadow: 0 1px 2px rgba(0,0,0,.5); white-space: nowrap; pointer-events: none; }
+  #famRund .platzhalter-box small { opacity: 1; }
+  .ph-emoji { display: inline-block; line-height: 1; animation: phWackel 2.6s ease-in-out infinite; }
+  .kreis-platz .ph-emoji { font-size: 1.25rem; }
+  @keyframes phWackel { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-14deg) scale(1.08); }
+                        30% { transform: rotate(12deg); } 45% { transform: rotate(-6deg); } 60% { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .ph-emoji { animation: none; } }
+</style>
+<style>
+  /* Schritt 153: Uhr mittig, Kreise fest links und rechts daneben in der Leiste */
+  .kopf-zentrum { position: absolute; left: 0; right: 0; top: 0; margin: 0 auto; width: max-content; height: 72px;  /* Schritt 156: Leiste höher */
+                  display: flex; align-items: center; gap: 16px; z-index: 3; }
+  .kopf-zentrum .kreise-seite { display: flex; gap: 16px; align-items: center; padding: 0; flex-wrap: nowrap; }
+  .kopf-zentrum .kreis { width: 50px; height: 50px; border-width: 3px; font-size: 1.6rem; margin: 0 auto 2px; }  /* Schritt 156 */
+  .kopf-zentrum .kreis-box { font-size: .6rem; margin: 0; }
+  .kopf-zentrum .kreis-box small { color: #fff; font-size: .72rem; line-height: 1; display: block; }
+  .kopf-zentrum .kopf-uhr { margin: 0 4px; }
+  #kreisPlatz { display: none !important; }   /* "Melde dich an:" entfällt, die Kreise stehen ja schon oben */
+  @media (max-width: 800px) { .kopf-zentrum { position: static; width: auto; height: auto; flex-wrap: wrap; justify-content: center; } }
+  /* test003: Handy – Kopf in einer Reihe, kleinere Kreise und Uhr, kleines Kalenderbild */
+  @media (max-width: 600px) {
+    header, header.kopf-gross { padding: 4px 8px !important; gap: 4px; }
+    header > div:first-child strong { font-size: 0; padding-left: 0 !important; }
+    header > div:first-child strong img { position: static !important; height: 44px !important; width: 44px !important; }
+    .kopf-zentrum { flex-wrap: nowrap !important; gap: 4px !important; }
+    .kopf-zentrum .kreise { gap: 4px !important; padding: 0 !important; flex-wrap: nowrap !important; }
+    .kopf-zentrum .kreis { width: 34px !important; height: 34px !important; border-width: 3px !important; font-size: 1rem !important; }
+    .kopf-zentrum .kreis-box small { font-size: .5rem !important; max-width: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .kopf-zentrum .kreis-box { min-width: 0; }
+    .kopf-uhr #uhr { font-size: 1.5rem !important; }
+  }
+  @media (max-width: 800px) {   /* test003: untere Leiste am Handy – feste Breite je Knopf, Beschriftung abgekürzt */
+    .schiene .sch-punkt { flex: 0 0 62px; width: 62px; }
+    .schiene .sch-punkt small { display: block; max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .58rem; }
+    .es-form select, .es-form input { max-width: 100%; }   /* Essensplan: Auswahl passt in die Karte */
+    .es-form select { width: 100% !important; }
+  }
+</style>
+<script src="{{ basis_js('23_kreise_sofort_die') }}"></script>
+{# ===== PROBE 18.11.2026 (Wunsch): obere Leiste weg – großer Kreis oben links, Familie in einem runden Feld =====
+   Ein- und ausschalten je Gerät: Adresse mit ?kopf=kreis bzw. ?kopf=leiste (wird im Gerät gemerkt).
+   Ohne Einschalten bleibt alles wie bisher. #}
+<script>
+  (function () {
+    var art = (location.search.match(/[?&]kopf=(kreis|leiste)/) || [])[1];
+    try { if (art) { localStorage.setItem("kopfArt", art); } else { art = localStorage.getItem("kopfArt"); } } catch (e) {}
+    // 18.11.2026 (Wunsch): am Kiosk (Bildschirm am Kalender-Rechner) immer die neue Kopfzeile – dort gibt es keine Adresszeile
+    {% if ist_kiosk() or browser_schlicht() %}if (!art) { art = "kreis"; }{% endif %}
+    if (art !== "kreis") { return; }
+    var html = document.documentElement, kopf = document.querySelector("header"), zentrum = document.getElementById("kopfZentrum");
+    if (!kopf) { return; }
+    var leistenFarbe = {{ leiste_farbe() | tojson }};   // Farbe der Leiste (sie ist durch „kopf-kreis“ schon durchsichtig)
+    html.style.setProperty("--leiste-farbe", leistenFarbe);       // Rand der runden Symbole links
+    html.classList.add("kopf-kreis");
+    html.style.setProperty("--kopf-h", "0px");
+    // Rundes Feld bauen; der Ring trägt die Klasse „kreise“, damit Anmeldung und Animationen die Kreise weiter finden
+    var feld = document.createElement("div"); feld.id = "famRund";
+    var rund = document.createElement("div"); rund.className = "rund"; rund.style.background = leistenFarbe;
+    // 20.11.2026 (Wunsch): bei jedem Öffnen fällt der Kreis von oben herein, dreht sich dabei und bleibt jedes Mal
+    // ein bisschen anders schräg stehen (zufällig zwischen -9° und +9°)
+    function wuerfeln() {
+      // 23.11.2026 (Wunsch „mehr Spin, mal links, mal rechts herum“): 1 bis 2½ Umdrehungen, Richtung zufällig
+      rund.style.setProperty("--ds", ((Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 540)).toFixed(1) + "deg");
+      rund.style.setProperty("--de", (Math.random() * 18 - 9).toFixed(1) + "deg");
+    }
+    wuerfeln();
+    new MutationObserver(function () { if (!feld.classList.contains("offen")) { wuerfeln(); } })
+      .observe(feld, { attributes: true, attributeFilter: ["class"] });   // beim Schließen schon fürs nächste Mal würfeln
+    var mitte = document.createElement("div"); mitte.className = "mitte";
+    mitte.innerHTML = "👋 Wer bist du?<small>Tippe auf dein Bild</small>";
+    var ring = document.createElement("div"); ring.className = "kreise";
+    var boxen = zentrum ? Array.prototype.slice.call(zentrum.querySelectorAll(".kreis-box")) : [];   // nur die Familie
+    var spass = zentrum ? Array.prototype.slice.call(zentrum.querySelectorAll(".spass-box")) : [];  // Beloni, Podest
+    boxen.forEach(function (bx, i) {
+      var w = -Math.PI / 2 + 2 * Math.PI * i / Math.max(boxen.length, 1);
+      bx.style.left = (50 + 28 * Math.cos(w)) + "%"; bx.style.top = (50 + 27 * Math.sin(w)) + "%";
+      ring.appendChild(bx);
+    });
+    rund.appendChild(mitte); rund.appendChild(ring); feld.appendChild(rund); document.body.appendChild(feld);
+    {% if anm_an("anm_qr") %}   // 23.11.2026: „Mit Handy anmelden“ direkt unter dem Kreis
+    var qrz = document.createElement("div"); qrz.className = "rund-qr";
+    qrz.innerHTML = '<button type="button" class="qr-knopf">📱 Mit Handy anmelden</button>';
+    qrz.firstChild.addEventListener("click", function (e) { e.stopPropagation(); if (window.qrAnmelden) { window.qrAnmelden(); } });
+    rund.appendChild(qrz);
+    {% endif %}
+    // 23.11.2026: Schrift rund um den Kreis (dreht sich beim Hereinfallen mit)
+    var NS = "http://www.w3.org/2000/svg", schrift = document.createElementNS(NS, "svg");
+    schrift.setAttribute("class", "rund-schrift"); schrift.setAttribute("viewBox", "-64 -64 128 128");
+    // oben immer „Wer bist du?“, unten der jeweilige Hinweis (PIN, Handy) – nie übereinander
+    // 23.11.2026 (Wunsch „Schrift bewegt bunt“): Regenbogen-Verlauf, der langsam um den Kreis wandert
+    schrift.innerHTML = '<defs><path id="rundBogen" d="M -55,0 A 55,55 0 0 1 55,0"/><path id="rundBogenU" d="M -60,0 A 60,60 0 0 0 60,0"/>' +
+                        '<linearGradient id="rundVerlauf" gradientUnits="userSpaceOnUse" x1="-64" y1="0" x2="64" y2="0">' +
+                        '<stop offset="0" stop-color="#ff5252"/><stop offset=".2" stop-color="#ffb300"/><stop offset=".4" stop-color="#ffee58"/>' +
+                        '<stop offset=".6" stop-color="#69f0ae"/><stop offset=".8" stop-color="#40c4ff"/><stop offset="1" stop-color="#e040fb"/>' +
+                        '<animateTransform attributeName="gradientTransform" type="rotate" from="0" to="360" dur="9s" repeatCount="indefinite"/>' +
+                        '</linearGradient></defs>' +
+                        '<text><textPath href="#rundBogen" startOffset="50%" text-anchor="middle">Wer bist du?  ·  Tippe auf dein Bild</textPath></text>' +
+                        '<text><textPath class="unten" href="#rundBogenU" startOffset="50%" text-anchor="middle"></textPath></text>';
+    var bogen = schrift.querySelector("textPath.unten");
+    function schriftSetzen(t) { bogen.textContent = t; }
+    schriftSetzen("");
+    rund.appendChild(schrift);
+    // 23.11.2026: PIN-Tastatur bzw. QR-Code aus der Mitte des Kreises (statt eigener Karte)
+    var PIN = {{ pin_info()|tojson }};
+    var panel = document.createElement("div"); panel.className = "rund-panel"; rund.appendChild(panel);
+    var qrUhr = null, qrFrage = null;
+    function panelZu() {
+      clearInterval(qrUhr); clearInterval(qrFrage);
+      panel.classList.remove("auf"); rund.classList.remove("panel-auf");
+      schriftSetzen("");
+      setTimeout(function () { if (!panel.classList.contains("auf")) { panel.innerHTML = ""; } }, 400);
+    }
+    function panelAuf() {
+      var zu = document.createElement("button"); zu.type = "button"; zu.className = "rp-zu"; zu.textContent = "✕"; zu.setAttribute("aria-label", "Zurück");
+      zu.addEventListener("click", function (e) { e.stopPropagation(); panelZu(); });
+      panel.firstChild.appendChild(zu);
+      rund.classList.add("panel-auf");
+      requestAnimationFrame(function () { panel.classList.add("auf"); });
+    }
+    function pinZeigen(box) {
+      var pid = box.dataset.pid, L = PIN[pid] || 0, kr = box.querySelector(".kreis"), nm = box.querySelector("small");
+      var f = document.createElement("form"); f.method = "post"; f.action = "/login"; f.className = "rund-pin";
+      var kopf = document.createElement("div"); kopf.className = "rp-kopf";
+      var bild = document.createElement("span"); bild.className = "rp-bild"; bild.innerHTML = kr ? kr.innerHTML : "🙂";
+      if (kr) { bild.style.setProperty("--f", getComputedStyle(kr).borderTopColor); }
+      var name = document.createElement("b"); name.textContent = nm ? nm.textContent : "";
+      kopf.appendChild(bild); kopf.appendChild(name); f.appendChild(kopf);
+      var tasten = '<input type="hidden" name="person_id" value="' + pid + '"><input type="hidden" name="pin" value="">' +
+        '<div class="ziffern-tasten klein" data-felder="pin" data-titel="PIN" data-stufe="0" data-max="8"' + (L ? ' data-laenge="' + L + '"' : '') + '>' +
+        '<div class="zt-titel">PIN</div><div class="zt-anzeige">' + new Array((L || 4) + 1).join("<i></i>") + '</div><div class="zt-feld">';
+      for (var z = 1; z <= 9; z++) { tasten += '<button type="button" data-z="' + z + '">' + z + '</button>'; }
+      tasten += '<button type="button" data-k="weg" class="zt-weg" aria-label="Löschen">⌫</button><button type="button" data-z="0">0</button>' +
+        (L ? '<span class="zt-leer"></span>' : '<button type="button" data-k="ok" class="zt-ok" aria-label="Fertig">✓</button>') +
+        '</div></div><button type="submit" hidden>Anmelden</button>';
+      f.insertAdjacentHTML("beforeend", tasten);
+      panel.innerHTML = ""; panel.appendChild(f);
+      schriftSetzen((nm ? nm.textContent : "") + ", deine PIN bitte");
+      panelAuf();
+    }
+    function qrZeigen() {
+      var box = document.createElement("div"); box.className = "rund-qrbox";
+      box.innerHTML = '<b>📱 Mit Handy anmelden</b><div class="rq-bild" style="margin:6px 0;">⏳</div><small class="rq-rest" style="color:#666;"></small>';
+      panel.innerHTML = ""; panel.appendChild(box);
+      schriftSetzen("Mit dem eigenen Handy scannen  ·  dort bestätigen");
+      panelAuf();
+      fetch("/login/qr/neu", { method: "POST", credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ok) { box.querySelector(".rq-bild").textContent = "⚠️ " + (j.fehler || "Geht gerade nicht."); return; }
+        box.querySelector(".rq-bild").innerHTML = j.svg;
+        var qs = box.querySelector(".rq-bild svg");   // 23.11.: ohne viewBox wurde der Code beim Verkleinern abgeschnitten
+        if (qs && !qs.getAttribute("viewBox")) { qs.setAttribute("viewBox", "0 0 " + (parseFloat(qs.getAttribute("width")) || 260) + " " + (parseFloat(qs.getAttribute("height")) || 260)); }
+        var bis = Date.now() + j.sekunden * 1000;
+        qrUhr = setInterval(function () {
+          var r = Math.max(0, Math.round((bis - Date.now()) / 1000));
+          box.querySelector(".rq-rest").textContent = r ? "noch " + r + " s gültig" : "abgelaufen – ✕ und neu";
+        }, 1000);
+        qrFrage = setInterval(function () {
+          fetch("/login/qr/" + j.token + "/stand", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (x) {
+            if (x.fertig) { clearInterval(qrFrage); box.querySelector(".rq-bild").innerHTML = '<div style="font-size:3rem;">✅</div><b>Hallo ' + (x.name || "") + '!</b>';
+                            setTimeout(function () { location.href = x.weiter || "/"; }, 600); }
+            else if (x.abgelaufen) { clearInterval(qrFrage); }
+          }).catch(function () {});
+        }, 2000);
+      }).catch(function () { box.querySelector(".rq-bild").textContent = "⚠️ Keine Verbindung."; });
+    }
+    // Gesicht im Kreis antippen: vor allen anderen Klick-Behandlungen abfangen (window, Fangphase)
+    window.addEventListener("click", function (e) {
+      var box = e.target.closest && e.target.closest("#famRund .kreise .kreis-box[data-pid]");
+      if (!box || box.classList.contains("platzhalter-box") || !(box.dataset.pid in PIN) || !feld.classList.contains("offen")) { return; }
+      e.preventDefault(); e.stopImmediatePropagation();
+      pinZeigen(box);
+    }, true);
+    var qrKnopf = rund.querySelector(".rund-qr .qr-knopf");
+    if (qrKnopf) { qrKnopf.addEventListener("click", function (e) { e.stopImmediatePropagation(); qrZeigen(); }, true); }
+    // 23.11.2026: Anmeldeseite ohne gewählte Person → der Kreis ist DER Anmeldebildschirm (bleibt offen)
+    var aufLogin = location.pathname === "/login" && !/[?&]p=/.test(location.search) && !document.getElementById("grossesBild");
+    if (aufLogin) { html.classList.add("login-rund"); feld.dataset.fest = "1"; requestAnimationFrame(function () { feld.classList.add("offen"); }); }
+    if (aufLogin) {   // Anmeldekarte wieder zu (abgebrochen)? Dann kommt der Kreis zurück – die Seite bleibt nie leer
+      setInterval(function () {
+        if (!feld.classList.contains("offen") && !document.getElementById("anmeldeSchicht") && !document.getElementById("qrSchicht")) {
+          wuerfeln(); feld.classList.add("offen");
+        }
+      }, 600);
+    }
+    // G2b/G2c (29.11.2026): Hinweise unten am Schriftbogen – „Karte nicht erkannt …“ (Kreis geht dafür auf, Gesichter
+    // antippen) und die Meldung nach falscher PIN (die kleine PIN-Tastatur im Kreis hat keine Titelzeile)
+    window.rundSchrift = function (t) { schriftSetzen(t || ""); };
+    window.rundHinweis = function (t) {
+      panelZu(); if (!feld.classList.contains("offen")) { wuerfeln(); feld.classList.add("offen"); }
+      schriftSetzen(t || "");
+      return true;
+    };
+    function zu(immer) { if (feld.dataset.fest && !immer) { return; } panelZu(); feld.classList.remove("offen"); }
+    feld.addEventListener("click", function (e) { if (e.target === feld) { zu(); } });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") { zu(); } });
+    // ein Tipp auf eine Person: die Anmeldekarte öffnet sich wie bisher (der Klick wird dort schon früh abgefangen),
+    // deshalb das Feld beim Loslassen kurz danach schließen
+    ring.addEventListener("pointerup", function (e) {
+      if (e.target.closest(".kreis-box, .spass-box")) { setTimeout(function () { if (!rund.classList.contains("panel-auf")) { zu(true); } }, 60); }
+    });
+    // großer Kreis oben links öffnet das Feld
+    var gross = kopf.querySelector("div:first-child strong");
+    if (gross) { gross.title = "Familie – antippen"; gross.addEventListener("click", function (e) { e.preventDefault(); feld.classList.add("offen"); }); }
+    // 27.11.2026 (Papa: Gesicht über der Spalte → alte Karte statt drehendem Kreis): Kreis öffnen, PIN der Person gleich drin
+    window.rundPin = function (pid) {
+      var box = ring.querySelector('.kreis-box[data-pid="' + pid + '"]');
+      if (!box || box.classList.contains("platzhalter-box") || !(pid in PIN)) { return false; }
+      wuerfeln(); feld.classList.add("offen"); pinZeigen(box);
+      return true;
+    };
+    // Uhr (mit Wetter und Datum) unter „Einstellungen“ in die Leiste
+    // (die Leiste steht weiter unten im Seitenaufbau – erst verschieben, wenn sie da ist)
+    function uhrVerschieben() {
+      var uhr = kopf.querySelector(".kopf-uhr"), einst = document.getElementById("schieneEinst");
+      if (uhr && einst) { einst.insertAdjacentElement("afterend", uhr); }
+      // Beloni und Podest in die Leiste, vor die Lücke über „Abmelden“
+      var luecke = document.querySelector(".schiene .sch-luecke");
+      spass.forEach(function (x) { if (luecke) { luecke.parentNode.insertBefore(x, luecke); } else { x.remove(); } });
+    }
+    // 21.11.2026 (Zucken nach der PIN-Anmeldung): gleich nach der Leiste aufrufen (Skript direkt hinter </nav>),
+    // sonst zeigt der Browser ein Bild ohne Uhr/Beloni und „Abmelden“/„Einstellungen“ springen danach 56 px hoch.
+    window.uhrVerschieben = uhrVerschieben;
+    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", uhrVerschieben); } else { uhrVerschieben(); }
+  })();
+</script>
+{% if current_user.is_authenticated %}
+{# Schritt 94: Hinweis "schon angemeldet" beim Tippen auf den eigenen Kreis #}
+<style>
+  #schonAn { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+             background: rgba(0,0,0,.25); z-index: 300; }
+  #schonAn .box { background: #fff; border-radius: 20px; padding: 24px 32px; text-align: center;
+                  box-shadow: 0 10px 30px rgba(0,0,0,.3); font-size: 1.3rem; }
+  #schonAn .grinsen { font-size: 4.5rem; display: inline-block; animation: grinsHuepf .6s ease-in-out 2; }
+  @keyframes grinsHuepf { 0%, 100% { transform: translateY(0) rotate(0); }
+                          30% { transform: translateY(-14px) rotate(-8deg); }
+                          60% { transform: translateY(0) rotate(8deg); } }
+</style>
+<div id="schonAn" onclick="this.style.display='none'">
+  <div class="box">
+    <div id="grinsLottie" style="width:170px; height:170px; margin:0 auto; display:none;"></div>  <!-- Schritt 95 -->
+    <div class="grinsen">😁</div>
+    <div><b>Du bist schon angemeldet, {{ current_user.name }}!</b></div>
+  </div>
+</div>
+{% if not browser_schlicht() %}<script src="/static/lottie/lottie.min.js" defer></script>{% endif %}  <!-- Schritt 95: Abspieler (20.11.: nur am Kiosk – im schnellen Browser 164 KB gespart) -->
+<script src="{{ basis_js('24_zeigt_den_hinweis') }}"></script>
+{% endif %}
+{% set einst = einst_navigation() %}  {# Schritt 173/174 #}
+{% if current_user.is_authenticated %}
+{% set lage = menue_lage() %}{% set rechts = lage in ("rechts", "feld_rechts") %}{% set unten = lage == "unten" %}{% set feld = lage in ("feld_links", "feld_rechts") %}
+{% set links = lage != "oben" %}{# test003: links = „es gibt eine Leiste“ (links, rechts, unten oder als Feld) #}
+{# Schritt 174: senkrechte Leiste mit den Symbolen #}
+{% if links %}
+<nav class="schiene" aria-label="Menü" style="background: {{ leiste_farbe() }};" data-lage="{{ 'feld' if feld else ('unten' if unten else ('rechts' if rechts else 'links')) }}"
+     data-klassen="mit-schiene{{ ' schiene-rechts' if rechts and not feld }}{{ ' schiene-unten' if unten }}{{ ' schiene-feld' if feld }}{{ ' feld-rechts' if feld and rechts }}">  {# Schritt 176: Farbe wie oben #}
+  <a href="/" class="sch-punkt" title="Start – heute"><span><i class="kal-blatt" aria-hidden="true"><b data-kal="tag">{{ ["Mo","Di","Mi","Do","Fr","Sa","So"][heute_datum().weekday()] }}</b><em data-kal="zahl">{{ heute_datum().day }}</em></i></span><small>Start</small></a>  {# test003: Kalenderblatt mit heutigem Tag #}
+  {% if ist_handy() %}<a href="/handy" class="sch-punkt" title="Handy-Ansicht"><span>📱</span><small>Handy</small></a>{% endif %}  {# Schritt 201 #}
+  {% if current_user.ist_eltern %}
+  {% set pl = planen_liste() %}{# test003: Termine, Aufgaben, Urlaub, Vorschläge in einem Knopf – Wunsch 17.11.: gleich nach Start #}
+  <button type="button" class="sch-punkt planen-knopf{% if pl.aktiv %} aktiv{% endif %}" title="Termine, Aufgaben, Urlaub, Vorschläge" onclick="planenAuf(this, event)">
+    <span>📋{% if pl.zahl %}<i class="planen-zahl">{{ pl.zahl }}</i>{% endif %}</span><small>Planen</small></button>
+  {% else %}{# 19.11.2026 (Wunsch): Kinder sehen das Symbol (Leiste bleibt gleich), aber ohne Funktion – „NO“ quer drüber #}
+  <button type="button" class="sch-punkt sch-gesperrt" title="Nur für Mama und Papa" onclick="schGesperrt(this)">
+    <span>📋<i class="sch-no" aria-hidden="true">NO</i></span><small>Planen</small></button>
+  {% endif %}
+  {# test003 (Wunsch): Essen und Einkauf in einem Knopf mit kleinem Schiebe-Untermenü #}
+  <button type="button" class="sch-punkt planen-knopf{% if request.path.startswith(('/essen', '/einkauf', '/rezept')) %} aktiv{% endif %}" title="Essen &amp; Einkauf" onclick="untermenueAuf(this, event, 'kuecheFenster')">
+    <span>🍽</span><small>Küche</small></button>
+  {% set nl = neu_leiste() %}
+  {% for x in nl if x.pfad != "/vorschlaege" %}<a href="{{ x.pfad }}" class="sch-punkt{% if x.aktiv %} aktiv{% endif %}" title="{{ x.name }}"><span>{{ x.symbol }}{% if x.zahl %}<i class="planen-zahl">{{ x.zahl }}</i>{% endif %}</span><small>{{ x.name }}</small></a>{% endfor %}  {# test003: neue Funktionen #}
+  <a href="/countdowns" class="sch-punkt" title="Countdowns"><span>⏳</span><small>Countdowns</small></a>
+  {# 19.11.: „Vorschläge“ (nur Kinder) ans Ende – die Symbole darüber stehen dann überall gleich #}
+  {% for x in nl if x.pfad == "/vorschlaege" %}<a href="{{ x.pfad }}" class="sch-punkt{% if x.aktiv %} aktiv{% endif %}" title="{{ x.name }}"><span>{{ x.symbol }}{% if x.zahl %}<i class="planen-zahl">{{ x.zahl }}</i>{% endif %}</span><small>{{ x.name }}</small></a>{% endfor %}
+  {# Beloni und Podest (17.11.): als lustige Kreise oben neben den Kindern #}
+  <div class="sch-luecke"></div>
+  {# Schritt 244: Abmelden steht über den Einstellungen #}
+  <a href="/logout" class="sch-punkt" title="Abmelden"><span>🚪</span><small>Abmelden</small></a>
+  <button type="button" class="sch-punkt{% if einst %} aktiv{% endif %}" id="schieneEinst" title="Einstellungen"><span>⚙️</span><small>Einstellungen</small></button>
+</nav>
+<script src="{{ basis_js('25_skript') }}"></script>{# 21.11.2026: vor dem ersten Bild #}
+{% if feld %}{# test003: Menü als Feld in der Ecke – Antippen klappt das Menü auf #}
+<button type="button" id="menueFeld" aria-label="Menü" title="Menü" style="background: {{ leiste_farbe() }}; color:#fff;"
+        onclick="event.stopPropagation(); document.body.classList.toggle('feld-offen');">☰</button>
+<script src="{{ basis_js('26_ausserhalb_antippen_schliesst') }}"></script>
+{% endif %}
+{% endif %}
+{# Schritt 174: angedocktes Einstellungs-Fenster (auf Einstellungsseiten fest offen) #}
+{% if current_user.is_authenticated %}
+{% if current_user.ist_eltern %}{% set pl = planen_liste() %}
+<div id="planenFenster" class="planen-fenster" hidden>  {# test003: Auswahl des Planen-Knopfs #}
+  {% for e in pl.eintraege %}<a href="{{ e.pfad }}"{% if e.aktiv %} class="aktiv"{% endif %}><span>{{ e.symbol }}</span>{{ e.name }}</a>{% endfor %}
+</div>
+{% endif %}
+<div id="kuecheFenster" class="planen-fenster" hidden>  {# test003: Auswahl des Küche-Knopfs #}
+  <a href="/essen"{% if request.path.startswith(('/essen', '/rezept')) %} class="aktiv"{% endif %}><span>🍽</span>Essen</a>
+  <a href="/einkauf"{% if request.path.startswith('/einkauf') %} class="aktiv"{% endif %}><span>🛒</span>Einkauf</a>
+</div>
+<style>
+  .planen-knopf { background: none; border: none; cursor: pointer; font: inherit; }
+  /* 19.11.2026: gesperrtes Symbol bei Kindern – blass, mit rotem „NO“ quer drüber */
+  .sch-gesperrt { background: none; border: none; cursor: not-allowed; font: inherit; }
+  .sch-gesperrt > span:first-child { position: relative; filter: grayscale(1); opacity: .6; }
+  .sch-no { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-20deg); font: 900 .78rem/1 "Segoe UI", Arial, sans-serif;
+            font-style: normal; letter-spacing: .08em; color: #e53935; border: 2px solid #e53935; border-radius: 5px; padding: 1px 4px;
+            background: rgba(255,255,255,.85); pointer-events: none; }
+  .planen-knopf span, .schiene .sch-punkt > span:first-child { position: relative; }
+  .planen-zahl { position: absolute; top: -6px; right: -12px; background: var(--farbe-gefahr); color: #fff; font-style: normal; font-size: .62rem;
+                 font-weight: bold; border-radius: 9px; padding: 1px 5px; line-height: 1.3; }
+  .planen-fenster { position: fixed; z-index: 400; background: #fff; border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.28);
+                    padding: 6px; min-width: 200px; }
+  .planen-fenster a { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; color: #222;
+                      text-decoration: none; font-size: 1.1rem; font-weight: bold; }
+  .planen-fenster a span { font-size: 1.6rem; }
+  .planen-fenster a:hover, .planen-fenster a.aktiv { background: var(--farbe-haupt-hell); }
+  .planen-fenster:not([hidden]) { animation: untermenueRein .18s ease-out; }   /* klein hereinschieben */
+  @keyframes untermenueRein { from { opacity: 0; transform: translateX(-10px) scale(.96); } }
+</style>
+<script src="{{ basis_js('27_kleines_schiebe_untermenue') }}"></script>
+{% endif %}
+<aside class="einst-panel{% if einst %} fest offen{% endif %}{% if not links %} ohne-schiene{% endif %}" id="einstPanel" aria-label="Einstellungen">
+  <div class="ep-kopf">⚙️ Einstellungen</div>
+  {# test003: Suche über alle Einstellungen und ihre Unterpunkte #}
+  <div class="ep-suche"><input type="search" id="epSuche" placeholder="🔎 Einstellung suchen …" autocomplete="off" aria-label="Einstellung suchen"></div>
+  <div id="epTreffer" hidden></div>
+  <script type="application/json" id="epIndex">{{ einst_suchindex()|tojson }}</script>
+  {% if current_user.ist_eltern %}<button type="button" class="turbo-zeile{% if turbo_an() %} an{% endif %}" onclick="turboUmschalten()" title="Turbo-Modus: keine Animationen, schlicht und schnell">
+    <span>⚡ Turbo-Modus</span><span class="turbo-schalter" aria-hidden="true"></span></button>{% endif %}  {# Schritt 217 #}
+  {% set rt = namespace(alle=false) %}
+  <div class="en-reiter ich">👤 {{ einst_reiter_name() }}<small>gilt nur für dich</small></div>
+  {% for g in einst_bereiche() %}
+  {% if g.eltern and not rt.alle %}<div class="en-reiter alle">🏠 Allgemein<small>gilt für die ganze Familie</small></div>{% set rt.alle = true %}{% endif %}
+  {# Schritt 244: nur die Überschrift ist zu sehen, Antippen klappt die Seiten des Bereichs auf #}
+  {% set hier = g.seiten|selectattr("aktiv")|list %}
+  {% set ist_system = "System" in g.name %}
+  {% if ist_system %}<div class="en-schwarz" aria-hidden="true"></div>{% endif %}{# 22.11.2026: klare Abtrennung vor System & Wartung #}
+  <div class="en-block{% if hier %} auf{% endif %} {{ 'g-alle' if g.eltern else 'g-ich' }}{% if ist_system %} g-system{% endif %}">
+  <button type="button" class="en-gruppe" aria-expanded="{{ 'true' if hier else 'false' }}"><span>{{ g.name }}</span><span class="en-pfeil" aria-hidden="true">›</span></button>
+  <div class="en-seiten">
+  {% for s in g.seiten %}
+  <a href="{{ s.pfad }}" class="en-seite{% if s.aktiv %} aktiv{% endif %}{% if s.pfad == '/system' %} gefahr{% endif %}">{% if s.nr %}<b class="en-nr">{{ s.nr }}</b>{% endif %}<span>{{ s.symbol }}</span> {{ s.name }}</a>
+  {% if s.aktiv %}<div class="en-unter" id="einstUnter"></div>{% endif %}
+  {% endfor %}
+  </div>
+  </div>
+  {% endfor %}
+</aside>
+<style>
+  /* 18.11.2026: zwei Reiter – persönlich und für alle */
+  #einstPanel .en-reiter { margin: 10px 10px 4px; padding: 8px 12px; border-radius: 10px; font-weight: bold; font-size: 1rem; }
+  #einstPanel .en-reiter small { display: block; font-weight: normal; font-size: .72rem; opacity: .8; }
+  #einstPanel .en-reiter.ich { background: #fff3e0; color: #8a4b00; }
+  #einstPanel .en-reiter.alle { background: #e3f2fd; color: #0d47a1; margin-top: 16px; }
+  /* Schritt 244: Bereiche im Einstellungs-Fenster zum Auf- und Zuklappen */
+  #einstPanel .en-gruppe { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px;
+                           margin: 0; padding: 10px 16px; border: none; border-top: 1px solid #eef0f4; background: none;
+                           cursor: pointer; font: inherit; font-size: .95rem; font-weight: bold; color: #333; text-align: left; }
+  #einstPanel .en-gruppe:hover { background: #f5f7fb; }
+  #einstPanel .en-pfeil { font-size: 1.3rem; line-height: 1; color: #9aa0b0; transition: transform .15s; }
+  #einstPanel .en-block.auf .en-gruppe { color: #1f4fbf; }
+  #einstPanel .en-block.auf .en-pfeil { transform: rotate(90deg); color: #1f4fbf; }
+  #einstPanel .en-seiten { display: none; padding-bottom: 6px; }
+  #einstPanel .en-block.auf .en-seiten { display: block; animation: enAuf .12s ease-out; }
+  #einstPanel .en-seiten .en-seite { padding-left: 26px; }
+  /* 22.11.2026 (Wunsch): Bereiche farbig hinterlegt, kräftige Trennstriche, „- “ vor jedem Unterpunkt,
+     schwarzer Balken vor „System & Wartung“ */
+  #einstPanel .en-block { margin: 6px 8px; border-radius: 10px; overflow: hidden; border: 2px solid #b9c0d4; }
+  #einstPanel .en-block .en-gruppe { border-top: none; }
+  #einstPanel .en-block.g-ich .en-gruppe { background: #ffe3bf; color: #6b3a00; }
+  #einstPanel .en-block.g-alle .en-gruppe { background: #d3e5ff; color: #0d3a8a; }
+  #einstPanel .en-block.g-system .en-gruppe { background: #e2e2e8; color: #222; }
+  #einstPanel .en-block .en-gruppe:hover { filter: brightness(.95); }
+  #einstPanel .en-block.auf .en-gruppe { border-bottom: 2px solid #b9c0d4; }
+  #einstPanel .en-block .en-seiten { background: #fff; padding-bottom: 0; }
+  #einstPanel .en-seiten .en-seite { border-top: 1px solid #e3e6ee; }
+  #einstPanel .en-seiten .en-seite:first-child { border-top: none; }
+  #einstPanel .en-seiten .en-seite::before { content: "-"; font-weight: bold; color: #555; }
+  /* 29.11.2026 (Papa: „Menü nummerieren“): Nummer statt Strich */
+  #einstPanel .en-seiten .en-seite:has(.en-nr)::before { content: none; }
+  .en-nr, .kl-nr { min-width: 2.2em; font-weight: bold; color: #4a5470; font-variant-numeric: tabular-nums; }
+  #einstPanel .en-unter a::before { content: "- "; font-weight: bold; color: #777; }
+  #einstPanel .en-schwarz { height: 8px; background: #000; margin: 18px 8px 10px; border-radius: 4px; }
+  @keyframes enAuf { from { opacity: 0; } to { opacity: 1; } }
+</style>
+<script src="{{ basis_js('28_bereiche_auf_und') }}"></script>
+<style>.en-seite.gefahr { color: var(--farbe-gefahr) !important; font-weight: bold; }  /* Schritt 200 */</style>
+<style>  /* test003: Suche in den Einstellungen */
+  .ep-suche { padding: 4px 12px 8px; }
+  .ep-suche input { margin: 0; padding: 9px 12px; border-radius: 20px; border: 2px solid #dfe3ee; font-size: .95rem; }
+  .ep-suche input:focus { border-color: var(--farbe-haupt); outline: none; }
+  #epTreffer a { display: block; padding: 8px 16px; color: #222; text-decoration: none; border-left: 4px solid transparent; }
+  #epTreffer a:hover, #epTreffer a.erst { background: var(--farbe-haupt-hell); border-left-color: var(--farbe-haupt); }
+  #epTreffer small { display: block; color: #8a8fa3; font-size: .75rem; }
+  #epTreffer mark { background: #fff3a0; padding: 0 1px; border-radius: 3px; }
+  #epTreffer .ep-leer { padding: 10px 16px; color: #888; font-size: .9rem; }
+  .such-ziel { animation: suchZiel 2.4s ease-out; border-radius: 8px; }
+  @keyframes suchZiel { 0%, 40% { background: #fff3a0; box-shadow: 0 0 0 6px #fff3a0; } 100% { background: transparent; box-shadow: none; } }
+</style>
+<script src="{{ basis_js('29_suche_den_einstellungen') }}"></script>
+<script>
+  // Schritt 174: Klassen am <body> setzen, bevor etwas gezeichnet wird (Platz für Leiste/Fenster)
+  document.body.classList.toggle("mit-schiene", {{ 'true' if links else 'false' }});
+  document.body.classList.toggle("schiene-rechts", {{ 'true' if rechts and not feld else 'false' }});  // test003
+  document.body.classList.toggle("schiene-unten", {{ 'true' if unten else 'false' }});
+  document.body.classList.toggle("schiene-feld", {{ 'true' if feld else 'false' }});
+  document.body.classList.toggle("feld-rechts", {{ 'true' if feld and rechts else 'false' }});
+  document.body.classList.toggle("panel-fest", {{ 'true' if einst else 'false' }});
+  // 19.11.2026: abgemeldet ein Symbol angetippt? Nach dem Anmelden direkt dorthin
+  try {
+    var zielNA = sessionStorage.getItem("zielNachAnmeldung");
+    if (zielNA) { sessionStorage.removeItem("zielNachAnmeldung"); if (zielNA !== location.pathname && zielNA.charAt(0) === "/") { setTimeout(function () { location.assign(zielNA); }, 60); } }
+  } catch (x) {}
+  window.schGesperrt = function (k) {   // Kinder: gesperrtes Symbol – nur kurz wackeln
+    if (k.animate) { k.animate([{ transform: "translateX(0)" }, { transform: "translateX(-5px)" }, { transform: "translateX(5px)" }, { transform: "translateX(0)" }], { duration: 300 }); }
+  };
+  // Schritt 243: merken, ob links eine Leiste steht (für die Seite nach dem Abmelden)
+  try { localStorage.setItem("schienePlatz", "{{ ('0' if (unten or feld) else ('r' if rechts else '1')) if links else '0' }}"); } catch (e) {}
+</script>
+{% else %}
+{% if ist_kiosk() %}
+{# 19.11.2026 (Wunsch „alles so stehen lassen, wenn man aus dem Bildschirmschoner kommt“): auch abgemeldet steht die
+   Leiste mit allen Symbolen. Antippen öffnet „Wer bist du?“; nach dem Anmelden geht es direkt zum angetippten Bereich. #}
+<nav class="schiene schiene-gast" aria-label="Menü" style="background: {{ leiste_farbe() }};" data-lage="links" data-klassen="mit-schiene">
+  <a href="/" class="sch-punkt" title="Start – heute"><span><i class="kal-blatt" aria-hidden="true"><b data-kal="tag">{{ ["Mo","Di","Mi","Do","Fr","Sa","So"][heute_datum().weekday()] }}</b><em data-kal="zahl">{{ heute_datum().day }}</em></i></span><small>Start</small></a>
+  <a href="/termine" class="sch-punkt" data-gast title="Planen"><span>📋</span><small>Planen</small></a>
+  <a href="/essen" class="sch-punkt" data-gast title="Küche"><span>🍽</span><small>Küche</small></a>
+  <a href="/nachrichten" class="sch-punkt" data-gast title="Nachrichten"><span>💬</span><small>Nachrichten</small></a>
+  {% if bereich_an("musik") %}<a href="/musik" class="sch-punkt" data-gast title="Musik"><span>🎵</span><small>Musik</small></a>{% endif %}
+  <a href="/countdowns" class="sch-punkt" data-gast title="Countdowns"><span>⏳</span><small>Countdowns</small></a>
+  <div class="sch-luecke"></div>
+  <a href="/login" class="sch-punkt" data-gast title="Anmelden"><span>🔑</span><small>Anmelden</small></a>
+  <a href="/meine-ansicht" class="sch-punkt" data-gast id="schieneEinst" title="Einstellungen"><span>⚙️</span><small>Einstellungen</small></a>
+</nav>
+<script src="{{ basis_js('30_skript') }}"></script>{# 21.11.2026: vor dem ersten Bild #}
+<script src="{{ basis_js('31_skript') }}"></script>
+{% endif %}
+<script>
+  // Schritt 243: abgemeldet - Platz der Leiste freihalten, damit der Kalender nicht nach links rutscht
+  try { var sp = localStorage.getItem("schienePlatz");
+        {% if ist_kiosk() %}if (sp === null) { sp = "1"; }   // 19.11.: Kiosk – Platz immer freihalten (kein Sprung nach dem Anmelden){% endif %}
+        if (sp === "1" || sp === "r") { document.body.classList.add("schiene-platz"); }
+        if (sp === "r") { document.body.classList.add("schiene-rechts"); } } catch (e) {}
+</script>
+{% endif %}
+{# 23.11.2026: Musik-Spieler im Grundgerüst – spielt beim Seitenwechsel weiter, ohne „Hülle“ (siehe static/spieler.js) #}
+<script src="/static/spieler.js?v=4"></script>
+<script src="/static/nachlauf.js?v=2"></script>   {# 24.11.2026: Ziehen mit Schwung am Kiosk – überall #}
+<script src="{{ basis_js('32_hier_inhalt_der') }}"></script>
+<main{% if einst %} class="einst-layout"{% endif %}>
+  {% if einst %}<div class="einst-inhalt">{% endif %}
+  {% with meldungen = get_flashed_messages() %}
+    {% for m in meldungen %}<div class="meldung">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block inhalt %}{% endblock %}
+  {% if einst %}</div>{% endif %}
+</main>
+<script src="{{ basis_js('33_skript') }}"></script>
+{% if current_user.is_authenticated %}
+<script>
+  (function () {
+    var GESAMT = {{ abmelde_zeit() }};  // Schritt 113: persönlich 30-120 s
+    var rest = GESAMT;
+    var anzeige = document.getElementById("timeoutAnzeige");
+    function zeigen() {
+      var m = Math.floor(rest / 60);
+      var s = rest % 60;
+      // Schritt 103: Time Timer - roter Ausschnitt = verbleibende Zeit, läuft zur 12 hin ab
+      var w = Math.max(0, Math.min(1, rest / GESAMT)) * 360, r = 15, rot = "";
+      if (w >= 359.9) { rot = '<circle cx="18" cy="18" r="15" fill="#e53935"/>'; }
+      else if (w > 0) {
+        var b = -w * Math.PI / 180, x = 18 + r * Math.sin(b), y = 18 - r * Math.cos(b);
+        rot = '<path d="M18 18 L18 3 A15 15 0 ' + (w > 180 ? 1 : 0) + ' 0 ' + x.toFixed(2) + " " + y.toFixed(2) + ' Z" fill="#e53935"/>';
+      }
+      var striche = "";
+      for (var i = 0; i < 12; i++) { striche += '<line x1="18" y1="2" x2="18" y2="' + (i % 3 ? 4 : 5.5) + '" stroke="#555" stroke-width="1" transform="rotate(' + (i * 30) + ' 18 18)"/>'; }
+      anzeige.innerHTML = '<svg width="38" height="38" viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="#fff"/>' +
+        rot + striche + '<circle cx="18" cy="18" r="2.6" fill="#666"/></svg>';
+      anzeige.title = "Abmeldung in " + m + ":" + (s < 10 ? "0" : "") + s;
+      anzeige.classList.toggle("knapp", rest <= 30);  // letzte 30 Sekunden: roter Rand
+      if (window.zeichneKopfRing) { window.zeichneKopfRing(rest, GESAMT, "#e53935"); }  // Schritt 133: roter Bogen
+    }
+    function zuruecksetzen() { rest = GESAMT; zeigen(); }
+    var mx = null, my = null;
+    document.addEventListener("mousemove", function (e) {
+      if (mx === null) { mx = e.clientX; my = e.clientY; return; }
+      if (Math.abs(e.clientX - mx) + Math.abs(e.clientY - my) < 4) { return; }
+      mx = e.clientX; my = e.clientY;
+      zuruecksetzen();
+    }, {passive: true});
+    ["mousedown", "touchstart", "keydown", "scroll", "click"].forEach(function (e) {
+      document.addEventListener(e, zuruecksetzen, {passive: true});
+    });
+    setInterval(function () {
+      // test003 (Wunsch 16.11.: „nach dem Abmelden und Bildschirmschoner war die Musik aus“): Diese Seite trägt den
+      // Musik-Spieler (Hülle) und bekommt selbst keine Berührungen mit – sie meldet sich nie ab. Der Kalender im Rahmen
+      // darüber meldet sich ganz normal ab.
+      if (window.FS_HUELLE) { rest = GESAMT; return; }
+      rest = window.RUHE ? GESAMT - RUHE.sek() : rest - 1;   // 24.11.2026: gemeinsame Ruhe-Uhr
+      if (rest <= 0) {
+        var sc = document.getElementById("schoner");
+        if (sc && sc.style.display === "block") {
+          if (!window.__stumm) {
+            window.__stumm = true;
+            fetch("/logout", {credentials: "same-origin"}).catch(function () {});
+          }
+          return;
+        }
+        if (window.__abmelden) { return; }  // Schritt 131: nur einmal
+        window.__abmelden = true;
+        // Schritt 132/234: der Time Timer blendet aus, dann abmelden - der Rest bleibt ruhig stehen
+        var tt = document.getElementById("timeoutAnzeige");
+        if (tt && tt.animate && tt.style.display !== "none") {  // Schritt 133
+          tt.animate([{ opacity: 1 }, { opacity: 0 }],
+                     { duration: 300, easing: "ease-in", fill: "forwards" });
+          setTimeout(rausSchieben, 200);
+        } else { rausSchieben(); }
+        // Schritt 151: Kalender rutscht nach unten weg, der abgemeldete Kalender kommt danach von oben
+        function rausSchieben() {  // Schritt 209: sanft abmelden (nur die linke Leiste gleitet hinaus)
+          if (window.sanftAbmelden) { window.sanftAbmelden(); } else { window.location.href = "/logout"; }
+        }
+        return;
+      }
+      zeigen();
+    }, 1000);
+    function ping() { fetch("/ping", {method: "POST"}).catch(function () {}); }
+    ping();
+    setInterval(ping, 45000);
+    zeigen();
+  })();
+</script>
+{% endif %}
+<script src="{{ basis_js('34_skript') }}"></script>
+<style>
+  #erinnerungen { position: fixed; top: 0; left: 0; right: 0; z-index: 10050; display: flex; flex-direction: column; gap: 6px; padding: 6px; pointer-events: none; }
+  .erinnerung { pointer-events: auto; display: flex; align-items: center; gap: 14px; background: #fff; border-left: 10px solid var(--farbe-haupt); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.35); padding: 12px 16px; font-size: 1.25rem; max-width: 900px; width: 100%; margin: 0 auto; box-sizing: border-box; animation: erinWackeln .5s ease-in-out 3; }
+  .erinnerung.wichtig { background: #fdecea; }
+  .erinnerung .erin-text { flex: 1; }
+  .erinnerung small { display: block; color: #555; font-size: .95rem; margin-top: 2px; }
+  .erinnerung button { width: auto; margin: 0; padding: 12px 16px; white-space: nowrap; }
+  @keyframes erinWackeln { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+</style>
+<div id="erinnerungen"></div>
+<script src="{{ basis_js('35_skript') }}"></script>
+<script src="/static/waehler.js?v=8"></script>
+<script src="/static/erinnerung_wahl.js?v=1"></script>  <!-- 22.11.: Erinnerung „Zum Beginn“ + eigene Minuten -->
+{# Schritt 96: animierte Emojis + Emoji-Auswahl #}
+<style>
+  img.ae { width: 1.25em; height: 1.25em; vertical-align: -0.28em; object-fit: contain; }
+  dialog#emojiWahl { border: none; border-radius: 16px; padding: 14px; width: min(560px, 94vw);
+                     max-height: 80vh; box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+  dialog#emojiWahl::backdrop { background: rgba(0,0,0,.4); }
+  #emojiWahl h4 { margin: 12px 0 4px; color: #555; }
+  #emojiWahl .ew-raster { display: flex; flex-wrap: wrap; gap: 4px; }
+  #emojiWahl .ew-raster button { width: 52px; height: 52px; margin: 0; padding: 0; font-size: 1.9rem;
+                                  background: var(--flaeche); border-radius: 10px; color: inherit; }
+  #emojiWahl .ew-raster button:hover { background: #dfe8ff; }
+  button.ew-knopf { width: auto; margin: 0 0 6px; padding: 6px 12px; background: var(--farbe-haupt-hell); color: #333;
+                    border: 1px solid #ccd; font-weight: normal; }
+</style>
+<script>
+  window.ANIM_EMOJI = {{ 'true' if anim_emoji_an() and not turbo_an() else 'false' }};  // Schritt 216: Turbo = unbewegt
+  window.EMOJI_MODI = {{ emoji_modi()|tojson }};  // Schritt 97: Stufe je Bereich
+  // Emoji-Gruppen für das Auswahl-Fenster
+  var EMOJI_GRUPPEN = [
+    ["Gesichter", "😀 😃 😄 😁 😆 😅 🤣 😂 🙂 😉 😊 😇 🥰 😍 🤩 😘 😋 😜 🤪 😎 🥳 🤗 🤔 😴 🥺 😭 😱 🤯 😡 🤠"],
+    ["Personen", "👶 👦 👧 👨 👩 👴 👵 🧙 🦸 🧚 👻 🤖 👽"],
+    ["Tiere", "🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦄 🐝 🦋 🐢 🐬 🐳 🦖"],
+    ["Essen", "🍕 🍔 🍟 🌭 🍝 🍜 🍣 🍦 🍩 🍪 🎂 🍰 🍫 🍿 🍓 🍉 🍎 🥨 🥞 🧇"],
+    ["Sport & Spiel", "⚽ 🏀 🏈 🎾 🏐 🤾 🚴 🏊 ⛷️ 🎮 🎲 🧩 🎨 🎸 🎤 📚"],
+    ["Reisen & Orte", "✈️ 🚗 🚌 🚂 🚀 ⛵ 🏖️ 🏝️ 🏕️ ⛰️ 🏰 🎡 🌍 🗼"],
+    ["Feiern & Natur", "🎉 🎊 🎁 🎈 🎄 🎃 ⭐ 🌟 ✨ 🔥 🌈 ☀️ ❄️ 🌸 🌻 💖 ❤️ 👍 👏 💪 🙌 🏆 🥇"]
+  ];
+
+  (function () {
+    // ---------- 1) Emojis auf der Seite gegen animierte Bilder tauschen ----------
+    var RE = /\p{Extended_Pictographic}(?:️|[\u{1F3FB}-\u{1F3FF}])?(?:‍\p{Extended_Pictographic}(?:️|[\u{1F3FB}-\u{1F3FF}])?)*/gu;
+    // hier wird nichts getauscht (Eingaben, Code, Titel)
+    var NICHT = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, OPTION: 1, TITLE: 1, NOSCRIPT: 1 };
+
+    function code(e) {  // "👨‍👩" -> "1f468_200d_1f469" (ohne Variantenzeichen fe0f)
+      return Array.from(e).map(function (c) { return c.codePointAt(0).toString(16); })
+                  .filter(function (h) { return h !== "fe0f"; }).join("_");
+    }
+    var KAPUTT = {};  // Codes ohne Animation: nicht immer wieder neu laden
+    function bild(e) {
+      var c = code(e), img = document.createElement("img");
+      img.className = "ae"; img.alt = e; img.draggable = false;
+      img.dataset.c = c;   // test003 (17.11.): Kiosk „sanft“ – stehendes oder bewegtes Bild je nach Phase
+      img.src = (window.RUHIG || (window.KIOSK_SPARSAM && window.__emojiRuhe) ? "/emoji/still/" : "/emoji/") + c + ".webp";
+      img.onerror = function () {  // keine Animation -> normales Emoji, als "fertig" markiert
+        KAPUTT[c] = 1;
+        var s = document.createElement("span"); s.className = "kein-anim"; s.textContent = e;
+        img.replaceWith(s);
+      };
+      return img;
+    }
+    // Schritt 97: Bereich eines Elements bestimmen
+    function bereich(el) {
+      var b = el.closest("[data-emoji-bereich]");
+      if (b) { return b.getAttribute("data-emoji-bereich"); }
+      if (el.closest("#emojiWahl")) { return "auswahl"; }
+      if (el.closest("dialog, #schonAn")) { return "fenster"; }
+      if (el.closest("nav")) { return "menue"; }
+      if (el.closest(".kreise")) { return "kreise"; }
+      if (el.closest("header")) { return "kopf"; }
+      var p = location.pathname;
+      if (p === "/" || p.indexOf("/woche") === 0) { return "woche"; }
+      if (p.indexOf("/countdowns") === 0) { return "countdowns"; }
+      if (p.indexOf("/termine") === 0) { return "termine"; }
+      if (p.indexOf("/aufgaben") === 0) { return "aufgaben"; }
+      if (p.indexOf("/urlaub") === 0) { return "urlaub"; }
+      if (/^\/(beloni|punkte|podest)/.test(p)) { return "beloni"; }
+      return "einstellungen";
+    }
+    function stufe(el) {
+      var b = bereich(el);
+      if (b === "auswahl") { return window.ANIM_EMOJI ? "bewegt" : "normal"; }
+      var s = (window.EMOJI_MODI || {})[b] || "bewegt";
+      if (s === "bewegt" && !window.ANIM_EMOJI) { s = "normal"; }  // persönlich ausgeschaltet
+      return s;
+    }
+    function tauschen(knoten) {
+      var text = knoten.nodeValue;
+      RE.lastIndex = 0;
+      if (!RE.test(text)) { return; }
+      var el = knoten.parentElement, s = stufe(el);
+      if (s === "normal") { return; }
+      if (s === "aus") {
+        var ohne = text.replace(RE, "").replace(/️|⃣/g, "");
+        // Knopf/Feld nur aus Emoji? Dann bleibt es sichtbar (sonst nicht mehr bedienbar)
+        var rest = el.textContent.replace(RE, "").replace(/️|⃣/g, "").trim();
+        if (!rest) { return; }
+        knoten.nodeValue = ohne.replace(/^ +/, "");
+        return;
+      }
+      var teil = document.createDocumentFragment(), pos = 0, m;
+      RE.lastIndex = 0;
+      while ((m = RE.exec(text))) {
+        if (m.index > pos) { teil.appendChild(document.createTextNode(text.slice(pos, m.index))); }
+        if (KAPUTT[code(m[0])]) {
+          var s2 = document.createElement("span"); s2.className = "kein-anim"; s2.textContent = m[0];
+          teil.appendChild(s2);
+        } else { teil.appendChild(bild(m[0])); }
+        pos = m.index + m[0].length;
+      }
+      if (pos < text.length) { teil.appendChild(document.createTextNode(text.slice(pos))); }
+      knoten.replaceWith(teil);
+    }
+    function erlaubt(knoten) {
+      var el = knoten.parentElement;
+      return el && !NICHT[el.tagName] && !el.closest(".kein-anim, [contenteditable]");
+    }
+    function bearbeiten(wurzel) {
+      if (!wurzel) { return; }
+      if (wurzel.nodeType === 3) { if (erlaubt(wurzel)) { tauschen(wurzel); } return; }
+      if (wurzel.nodeType !== 1 || NICHT[wurzel.tagName]) { return; }
+      var gang = document.createTreeWalker(wurzel, NodeFilter.SHOW_TEXT), liste = [], n;
+      while ((n = gang.nextNode())) { if (erlaubt(n)) { liste.push(n); } }
+      liste.forEach(tauschen);
+    }
+    // test003 (17.11.): Kiosk „sanft“ – Emojis bewegen sich beim Erscheinen 8 s und dann alle 3 Minuten 6 s
+    // (nur die sichtbaren), sonst stehendes Bild. Ständig bewegte Emojis kosteten am Pi rund zwei Drittel des Grafikchips.
+    if (window.KIOSK_SPARSAM) {
+      var phase = function (ruhe) {
+        window.__emojiRuhe = ruhe;
+        document.querySelectorAll("img.ae[data-c]").forEach(function (i) {
+          if (!ruhe) { var r = i.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || !r.width) { return; } }
+          var ziel = (ruhe ? "/emoji/still/" : "/emoji/") + i.dataset.c + ".webp";
+          if (i.getAttribute("src") !== ziel) { i.setAttribute("src", ziel); }
+        });
+      };
+      setTimeout(function () { phase(true); }, 8000);
+      setInterval(function () { if (document.hidden) { return; } phase(false); setTimeout(function () { phase(true); }, 6000); }, 180000);
+    }
+    // Immer starten: auch "keine Emojis" muss angewendet werden
+    bearbeiten(document.body);
+    new MutationObserver(function (aenderungen) {
+      aenderungen.forEach(function (a) {
+        if (a.type === "characterData") { bearbeiten(a.target); }
+        a.addedNodes.forEach(bearbeiten);
+      });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+
+    // ---------- 2) Auswahl-Fenster neben jedem Emoji-Feld ----------
+    var fenster = null, ziel = null;
+    function fensterBauen() {
+      fenster = document.createElement("dialog");
+      fenster.id = "emojiWahl";
+      var html = "<div style='display:flex; justify-content:space-between; align-items:center;'>" +
+                 "<b>Emoji auswählen</b><button type='button' class='ew-zu' style='width:auto; margin:0;'>✖</button></div>";
+      EMOJI_GRUPPEN.forEach(function (g) {
+        html += "<h4>" + g[0] + "</h4><div class='ew-raster'>";
+        g[1].split(" ").forEach(function (e) { html += "<button type='button' data-e='" + e + "'>" + e + "</button>"; });
+        html += "</div>";
+      });
+      fenster.innerHTML = html;
+      document.body.appendChild(fenster);
+      fenster.addEventListener("click", function (ev) {
+        if (ev.target === fenster || ev.target.closest(".ew-zu")) { fenster.close(); return; }
+        var b = ev.target.closest("button[data-e]");
+        if (b && ziel) {
+          ziel.value = b.dataset.e;  // gewähltes Emoji ins Feld schreiben
+          ziel.dispatchEvent(new Event("input", { bubbles: true }));
+          ziel.dispatchEvent(new Event("change", { bubbles: true }));
+          fenster.close();
+        }
+      });
+    }
+    document.querySelectorAll('input[name="emoji"]').forEach(function (feld) {
+      // test003: waehler.js hat das Feld schon zu „Emoji ändern“ umgebaut (verstecktes Feld) – keinen zweiten Knopf
+      if (feld.type === "hidden") { return; }
+      var k = document.createElement("button");
+      k.type = "button"; k.className = "ew-knopf"; k.textContent = "😀 Auswählen";
+      k.addEventListener("click", function () {
+        if (!fenster) { fensterBauen(); }
+        ziel = feld;
+        fenster.showModal();
+      });
+      feld.insertAdjacentElement("afterend", k);
+    });
+  })();
+</script>
+{# Schritt 98: Kreise in die Leiste rutschen lassen (abgemeldet) / Rolltor (nach Anmeldung) #}
+{% if not current_user.is_authenticated %}
+<script src="{{ basis_js('36_alte_plaetze_merken') }}"></script>
+{% else %}
+<script src="{{ basis_js('37_skript') }}"></script>
+{% set _rt = session.pop("rolltor", None) %}{# Schritt 99: kein eigenes Rolltor mehr #}
+{% endif %}
+{# Schritt 130/234: Seitenwechsel über Leiste/Krone - ohne Wegleiten, nur Überblenden #}
+<script src="{{ basis_js('38_beim_seitenwechsel_bleibt') }}"></script>
+{# Schritt 122: Leiste baut sich nach dem Bildschirmschoner von links und rechts auf #}
+<script src="{{ basis_js('39_skript') }}"></script>
+{# Schritt 120/234: Menü wird nach der Anmeldung kurz eingeblendet #}
+<script src="{{ basis_js('40_das_menue_erscheint') }}"></script>
+{# Schritt 111: kleiner Kreis fliegt zum großen Bild der Anmeldeseite #}
+<script src="{{ basis_js('41_beim_antippen_eines') }}"></script>
+{# Schritt 99: Anmeldeseite rollt nach erfolgreicher Anmeldung nach unten weg #}
+<script src="{{ basis_js('42_nach_der_anmeldung') }}"></script>
+{# Schritt 144: Übergang beim Wechsel des Kopfbildes (Anmelden / Abmelden) + "Melde dich an" mittig #}
+<style>
+  .kreis-platz { align-items: center !important; }                 /* Hinweis und Kreise auf einer Mitte */
+  .melde-hinweis { line-height: 1 !important; padding-bottom: 14px; } /* Namen unter den Kreisen ausgleichen */
+  /* altes Bild: wird größer, unscharf und verschwindet */
+  .kopf-weg { pointer-events: none; z-index: 2 !important; animation: kopfWeg 1.3s ease-in-out forwards; }
+  @keyframes kopfWeg { 0% { opacity: 1; transform: scale(1); filter: blur(0); }
+                       100% { opacity: 0; transform: scale(1.35); filter: blur(8px); } }
+  /* neues Bild: dreht sich sanft herein */
+  .kopf-neu { animation: kopfNeu 1.3s ease-out both; }
+  @keyframes kopfNeu { 0% { opacity: 0; transform: scale(.6) rotate(-25deg); }
+                       60% { opacity: 1; transform: scale(1.06) rotate(4deg); }
+                       100% { opacity: 1; transform: none; } }
+</style>
+<script src="{{ basis_js('43_bildtausch_oben_links') }}"></script>
+<script src="{{ basis_js('44_nach_der_anmeldung') }}"></script>
+{# Schritt 151: gilt jetzt auch abgemeldet #}
+<script src="{{ basis_js('45_angemeldet_auf_einen') }}"></script>
+{% if ist_kiosk() %}
+{# 20.11.2026: Am Kiosk keine fremden Seiten öffnen (dort gibt es keinen Zurück-Knopf) – stattdessen QR-Code fürs Handy #}
+<dialog id="fremdLink" style="border:none; border-radius:18px; padding:20px 22px; max-width:340px; text-align:center;">
+  <b style="font-size:1.1rem;">📱 Am Handy öffnen</b>
+  <p style="margin:6px 0 10px; color:#555; font-size:.92rem;">Diese Seite liegt im Internet und öffnet sich hier am Kalender nicht.
+    Einfach den Code mit der Handy-Kamera scannen:</p>
+  <div id="fremdLinkQr" style="display:flex; justify-content:center; margin:6px 0 10px;"></div>
+  <small id="fremdLinkText" style="display:block; color:#888; word-break:break-all; margin-bottom:12px;"></small>
+  <button type="button" onclick="this.closest('dialog').close()" style="width:auto; margin:0; padding:10px 22px;">✓ Schließen</button>
+</dialog>
+<script src="{{ basis_js('46_sicherheitsnetz_auch_per') }}"></script>
+{% endif %}
+{# 21.11.2026 (Wunsch): Anmeldung nur mit PIN – große Zahlentastatur (ziffern_tasten.html), für alle Karten (auch die
+   eingeblendete; deren Skripte laufen nicht, deshalb wird hier zentral für das ganze Dokument zugehört). #}
+<style>
+  /* 21.11.: groß mit gutem Abstand (Wunsch) – Tasten 88 px hoch, 18 px Abstand */
+  .ziffern-tasten { margin: 6px auto 4px; max-width: 390px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .zt-titel { font-weight: bold; color: #555; margin-bottom: 8px; font-size: 1.1rem; }
+  .zt-anzeige { display: flex; justify-content: center; gap: 16px; height: 30px; align-items: center; margin-bottom: 16px; }
+  .zt-anzeige i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #8a93a8; box-sizing: border-box; display: block; }
+  .zt-anzeige i.an { background: var(--farbe-haupt); border-color: var(--farbe-haupt); }
+  .zt-feld { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .zt-feld button { height: 88px; margin: 0; padding: 0; width: auto; border-radius: 20px; background: #eef1f7; color: #223;
+                    font: 700 2.4rem system-ui, sans-serif; box-shadow: 0 3px 0 #c9cfdc; }
+  @media (max-width: 480px) { .zt-feld { gap: 12px; } .zt-feld button { height: 70px; font-size: 2rem; } }
+  .zt-feld button:active { background: #c9d8ff; transform: translateY(2px); box-shadow: none; }
+  .zt-feld .zt-weg { background: #dde3ef; font-size: 1.6rem; }
+  .zt-feld .zt-ok { background: #43a047; color: #fff; }
+  .zt-feld .zt-leer { display: block; }   /* 23.11.: Platzhalter statt ✓ (PIN-Länge bekannt) */
+  .ziffern-tasten.falsch .zt-anzeige { animation: ztWackeln .38s; }
+  .ziffern-tasten.falsch .zt-anzeige i { border-color: #e53935; }
+  @keyframes ztWackeln { 25% { transform: translateX(-10px); } 50% { transform: translateX(10px); } 75% { transform: translateX(-6px); } }
+  @media (prefers-reduced-motion: reduce) { .ziffern-tasten.falsch .zt-anzeige { animation: none; } }   /* G2c */
+</style>
+<script>
+  (function () {
+    var MIN = 4, MAX = 6;
+    function teile(tasten) {
+      var form = tasten.closest("form"), felder = (tasten.dataset.felder || "pin").split(","), st = +tasten.dataset.stufe || 0;
+      return { form: form, feld: form && form.querySelector('input[name="' + felder[st] + '"]'), letzte: st >= felder.length - 1, stufe: st };
+    }
+    function titelSetzen(tasten) {
+      var tt = (tasten.dataset.titel || "PIN eingeben").split("|");
+      tasten.querySelector(".zt-titel").textContent = tt[+tasten.dataset.stufe || 0] || tt[tt.length - 1];
+    }
+    function zeigen(tasten) {
+      var t = teile(tasten), n = t.feld ? t.feld.value.length : 0, a = tasten.querySelector(".zt-anzeige");
+      var soll = +tasten.dataset.laenge || Math.max(MIN, n), html = "";   // 23.11.: bekannte Länge = genau so viele Punkte
+      for (var i = 0; i < soll; i++) { html += i < n ? '<i class="an"></i>' : "<i></i>"; }
+      a.innerHTML = html;
+    }
+    function falsch(tasten, text) {
+      tasten.classList.remove("falsch"); void tasten.offsetWidth; tasten.classList.add("falsch");
+      if (text) { tasten.querySelector(".zt-titel").textContent = text; }
+    }
+    // 23.11.2026: Zahlen mischen (Schalter unter System → Anmeldung) – bei jeder neuen Tastatur und nach jedem Fehlversuch
+    window.PIN_MISCHEN = {{ 'true' if anm_an('anm_pin_mischen') else 'false' }};
+    window.zifferMischen = function (tasten) {
+      if (!window.PIN_MISCHEN || !tasten) { return; }
+      var kn = Array.prototype.slice.call(tasten.querySelectorAll(".zt-feld button[data-z]"));
+      var z = "0123456789".split("");
+      for (var i = z.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = z[i]; z[i] = z[j]; z[j] = t; }
+      kn.forEach(function (b, i) { b.dataset.z = z[i]; b.textContent = z[i]; });
+    };
+    function alleMischen(wurzel) { (wurzel.querySelectorAll ? wurzel.querySelectorAll(".ziffern-tasten") : []).forEach(window.zifferMischen); }
+    if (window.PIN_MISCHEN) {
+      if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", function () { alleMischen(document); }); } else { alleMischen(document); }
+      new MutationObserver(function (l) { l.forEach(function (m) { m.addedNodes.forEach(function (n) {
+        if (n.nodeType === 1) { if (n.classList && n.classList.contains("ziffern-tasten")) { window.zifferMischen(n); } else { alleMischen(n); } }
+      }); }); }).observe(document.documentElement, { childList: true, subtree: true });
+    }
+    // von außen: nach falscher PIN alles leeren (eingeblendete Karte)
+    window.ziffernLeeren = function (form, text) {
+      var tasten = form && form.querySelector(".ziffern-tasten");
+      if (!tasten) { return; }
+      (tasten.dataset.felder || "pin").split(",").forEach(function (n) { var f = form.querySelector('input[name="' + n + '"]'); if (f) { f.value = ""; } });
+      tasten.dataset.stufe = "0"; titelSetzen(tasten); zeigen(tasten); falsch(tasten, text);
+      window.zifferMischen(tasten);   // 23.11.: nach Fehlversuch neu mischen
+    };
+    // 29.11.2026: von außen (Kartenleser, 04_anmelden_per_handy.js): PIN ohne Fehler-Anzeige leeren
+    window.ziffernNeu = function (tasten) {
+      var form = tasten && tasten.closest("form");
+      if (!form) { return; }
+      (tasten.dataset.felder || "pin").split(",").forEach(function (n) { var f = form.querySelector('input[name="' + n + '"]'); if (f) { f.value = ""; } });
+      tasten.dataset.stufe = "0"; tasten.classList.remove("falsch"); titelSetzen(tasten); zeigen(tasten);
+    };
+    function taste(tasten, z, k) {
+      var t = teile(tasten);
+      if (!t.feld) { return; }
+      tasten.classList.remove("falsch");
+      if (k === "weg") { t.feld.value = t.feld.value.slice(0, -1); zeigen(tasten); return; }
+      if (k === "ok") {
+        if (t.feld.value.length < MIN) { falsch(tasten, "Bitte " + MIN + " bis " + MAX + " Ziffern"); return; }
+        if (!t.letzte) {   // nächstes Feld (z. B. neue PIN, dann zur Kontrolle noch einmal)
+          tasten.dataset.stufe = String(t.stufe + 1); titelSetzen(tasten); zeigen(tasten); return;
+        }
+        var kn = t.form.querySelector('button[type="submit"]');
+        if (t.form.requestSubmit) { t.form.requestSubmit(kn || undefined); } else { t.form.submit(); }
+        return;
+      }
+      if (t.feld.value.length >= (+tasten.dataset.max || MAX)) { falsch(tasten); return; }   // Anmeldung: alte PINs bis 8
+      t.feld.value += z; zeigen(tasten);
+      // 23.11.2026: bekannte Länge erreicht → von selbst abschicken (kurz warten, damit der letzte Punkt sichtbar wird)
+      var L = +tasten.dataset.laenge;
+      if (L && t.letzte && t.feld.value.length === L && !tasten.dataset.sendet) {
+        tasten.dataset.sendet = "1";
+        setTimeout(function () {
+          delete tasten.dataset.sendet;
+          var kn = t.form.querySelector('button[type="submit"]');
+          if (t.form.requestSubmit) { t.form.requestSubmit(kn || undefined); } else { t.form.submit(); }
+        }, 140);
+      }
+    }
+    // 23.11.2026: Anmelde- und PIN-Seite (nicht die eingeblendete Karte, die hat ihr eigenes): im Hintergrund prüfen –
+    // falsch → ganze Karte schüttelt sich, Punkte leeren sich; richtig → weiter
+    document.addEventListener("submit", function (e) {
+      var form = e.target, tasten = form && form.querySelector && form.querySelector(".ziffern-tasten");
+      var imKreis = !!(form.closest && form.closest("#famRund"));   // 23.11.: PIN-Tastatur aus dem grünen Kreis
+      if (!tasten || (!tasten.dataset.laenge && !imKreis) || form.closest("#anmeldeSchicht") || !window.fetch || e.defaultPrevented) { return; }
+      e.preventDefault();
+      fetch(form.getAttribute("action") || location.href, { method: "POST", body: new FormData(form), credentials: "same-origin" })
+        .then(function (r) {
+          var pfad = new URL(r.url).pathname;
+          if (imKreis ? pfad.indexOf("/login") === 0 : pfad === location.pathname) {
+            var karte = (imKreis && form.closest(".rund")) || form.closest(".login-karte, .karte") || form;
+            var ruhig = document.documentElement.classList.contains("turbo") || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+            if (karte.animate && !ruhig) { karte.animate([{ transform: "translateX(0)" }, { transform: "translateX(-16px)" }, { transform: "translateX(16px)" },
+                                                { transform: "translateX(-10px)" }, { transform: "translateX(6px)" }, { transform: "translateX(0)" }], { duration: 450 }); }
+            return r.text().then(function (t) {
+              // G2c (29.11.2026): die Meldung des Kalenders steht jetzt über den Punkten (für Kinder freundlicher;
+              // Texte nur in app.fehl_text/sperr_text)
+              var srv = "";
+              try { var mel = new DOMParser().parseFromString(t, "text/html").querySelector(".meldung"); srv = mel ? mel.textContent.trim() : ""; } catch (x) { srv = ""; }
+              var zuViele = srv ? /Zu viele|Kurze Pause/.test(srv) : (/zu viele|gesperrt|warten/i.test(t) && !/Die PIN stimmt nicht|Falsche PIN/.test(t));
+              window.ziffernLeeren(form, srv || (zuViele ? "Zu viele Versuche – bitte warten" : "Falsch – noch einmal"));
+              if (imKreis && srv && window.rundSchrift) { window.rundSchrift(srv); }   // Kreis: Text am Bogen
+            });
+          }
+          location.href = r.url;
+        }).catch(function () { form.submit(); });
+    }, true);
+    document.addEventListener("pointerdown", function (e) {
+      var b = e.target.closest && e.target.closest(".ziffern-tasten button");
+      if (!b) { return; }
+      e.preventDefault();
+      taste(b.closest(".ziffern-tasten"), b.dataset.z || "", b.dataset.k);
+    }, true);
+    document.addEventListener("click", function (e) {   // Tastatur-Bedienung (Enter/Leertaste auf einem Knopf)
+      var b = e.target.closest && e.target.closest(".ziffern-tasten button");
+      if (b && e.detail === 0) { taste(b.closest(".ziffern-tasten"), b.dataset.z || "", b.dataset.k); }
+    }, true);
+    // echte Tastatur: Ziffern, Löschen, Enter gehen an die sichtbare Zahlentastatur
+    document.addEventListener("keydown", function (e) {
+      var a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "hidden") { return; }
+      var alle = Array.prototype.filter.call(document.querySelectorAll(".ziffern-tasten"), function (x) { return x.offsetParent; });
+      var tasten = alle[alle.length - 1];   // die oberste (eingeblendete Karte liegt zuletzt im Dokument)
+      if (!tasten) { return; }
+      if (/^[0-9]$/.test(e.key)) { taste(tasten, e.key); e.preventDefault(); }
+      else if (e.key === "Backspace") { taste(tasten, "", "weg"); e.preventDefault(); }
+      else if (e.key === "Enter") { taste(tasten, "", "ok"); e.preventDefault(); }
+    });
+  })();
+</script>
+{# 19.11.2026 (Wunsch): Anmeldung mit Muster (9 Punkte) und eingebauter Tastatur – für alle Karten (auch die eingeblendete) #}
+<style>
+  .muster-feld { width: 240px; max-width: 100%; margin: 4px auto 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .muster-feld svg { width: 100%; height: auto; display: block; background: var(--flaeche); border-radius: 18px; }
+  .mf-punkt { fill: #c9d2e6; transition: fill .12s, r .12s; }
+  .mf-punkt.an { fill: var(--farbe-haupt); r: 22; }
+  .mf-linie, .mf-zug { fill: none; stroke: var(--farbe-haupt); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+  .muster-feld.falsch .mf-punkt.an { fill: #e53935; } .muster-feld.falsch .mf-linie { stroke: #e53935; }
+  .muster-feld.gut .mf-punkt.an { fill: #43a047; } .muster-feld.gut .mf-linie { stroke: #43a047; }
+  .mf-text { font-size: .85rem; color: #666; margin-top: 4px; min-height: 1.2em; }
+  form.mit-muster:not(.pw-zeigen) .pw-bereich { display: none; }
+  form.mit-muster.pw-zeigen .muster-feld, form.mit-muster.pw-zeigen .muster-pw-knopf { display: none; }
+  .muster-pw-knopf { width: auto !important; background: none !important; color: var(--farbe-haupt) !important; box-shadow: none !important; font-size: .9rem; padding: 4px !important; }
+  .anmelde-tasten { margin-top: 10px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .at-reihe { display: flex; gap: 4px; margin-bottom: 4px; justify-content: center; }
+  .at-reihe button { flex: 1 1 0; min-width: 0; height: 40px; margin: 0; padding: 0; border-radius: 8px; background: #eef1f7; color: #223;
+                     font: 600 1rem sans-serif; box-shadow: 0 1px 0 #c9cfdc; width: auto; }
+  .at-reihe button:active { background: #c9d8ff; transform: translateY(1px); }
+  .at-reihe .at-breit { flex: 1.5 1 0; background: #dde3ef; }
+  .at-reihe .at-ok { flex: 4 1 0; background: var(--farbe-haupt); color: #fff; }
+  .anmelde-tasten.gross button[data-t] { text-transform: uppercase; }
+  .anmelde-tasten.gross [data-k="shift"] { background: var(--farbe-haupt); color: #fff; }
+</style>
+<script src="{{ basis_js('47_eingebaute_tastatur_tippen') }}"></script>
+{# Schritt 213: Anmeldekarte gleitet über den stehenden Kalender; das angetippte Bild fliegt auf die Karte #}
+<style>
+  #anmeldeSchicht { position: fixed; inset: 0; z-index: 400; display: flex; justify-content: center; align-items: flex-start;
+                    padding-top: 96px; background: rgba(0,0,0,0); transition: background .35s; }
+  #anmeldeSchicht.offen { background: rgba(0,0,0,.28); }
+  #anmeldeSchicht .login-karte { width: 350px; max-width: calc(100vw - 32px); margin: 0; box-sizing: border-box; text-align: center;
+                                 box-shadow: 0 12px 34px rgba(0,0,0,.35); }
+  /* 21.11.2026 (Wunsch „9er-Feld schön groß mit gutem Abstand“): mit Zahlentastatur ist die Karte breiter und sitzt höher */
+  #anmeldeSchicht:has(.ziffern-tasten) { padding-top: 40px; }
+  #anmeldeSchicht .login-karte:has(.ziffern-tasten) { width: 460px; }
+</style>
+<script src="{{ basis_js('48_skript') }}"></script>
+<script>
+  // test003 (Wunsch): Trichtereffekt („Genie“) – der Kreis wird in waagerechte Streifen geschnitten; die unteren werden
+  // zuerst durch einen schmalen Trichterhals gesaugt und gehen am Ziel wieder in voller Größe auf.
+  // kreis = Element, das fliegt; von/nach = Rechtecke (getBoundingClientRect); fertig wird immer aufgerufen.
+  // test003 (Wunsch 16.11.): Art wählbar unter Gestaltung → Für die Familie – „gleiten“ (Standard), „solitaer“, „trichter“
+  window.ANMELDE_ANIMATION = "{{ anmelde_animation() }}";
+  function flugKopie(kreis, r) {   // fliegende Kopie des Kreises an der Stelle r
+    var k = kreis.cloneNode(true);
+    k.removeAttribute("id"); k.classList.remove("inaktiv");
+    k.style.cssText += ";position:fixed;margin:0;z-index:450;pointer-events:none;box-sizing:border-box;visibility:visible;transform-origin:0 0;" +
+      "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px;";
+    document.body.appendChild(k);
+    return k;
+  }
+  function gleitFlug(kreis, von, nach, fertig) {   // einfach hinübergleiten (mit leichtem Bogen), Größe passt sich an
+    var k = flugKopie(kreis, von), dx = nach.left - von.left, dy = nach.top - von.top, s = nach.width / von.width;
+    k.animate([
+      { transform: "none" },
+      { transform: "translate(" + dx * 0.5 + "px," + (dy * 0.5 - 30) + "px) scale(" + (1 + (s - 1) * 0.5) + ")", offset: 0.55 },
+      { transform: "translate(" + dx + "px," + dy + "px) scale(" + s + ")" }
+    ], { duration: 650, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" }).onfinish = function () { if (fertig) { fertig(); } k.remove(); };
+    return true;
+  }
+  function solitaerFlug(kreis, von, nach, fertig) {   // wie beim alten Windows-Solitär: runterfallen, hüpfen, Spur hinterlassen
+    var boden = nach.top, dauer = 1500, schritte = 90, s = nach.width / von.width;
+    if (boden < von.top + 20) { return gleitFlug(kreis, von, nach, fertig); }   // Ziel liegt höher: dann lieber gleiten
+    // Bahn vorausberechnen: Schwerkraft, jeder Aufprall verliert Schwung; am Ende liegt er genau auf dem Ziel
+    var bahn = [], y = von.top, v = -6, g = 1.1, ruhe = false;
+    for (var i = 0; i <= schritte; i++) {
+      if (!ruhe) { v += g; y += v; if (y >= boden) { y = boden; v = -v * 0.55; if (Math.abs(v) < 2.2) { ruhe = true; } } }
+      bahn.push(y);
+    }
+    var bilder = bahn.map(function (yy, i) {
+      var f = i / schritte, x = von.left + (nach.left - von.left) * f, sk = 1 + (s - 1) * f;
+      return { transform: "translate(" + (x - von.left) + "px," + (yy - von.top) + "px) scale(" + sk + ")" };
+    });
+    var k = flugKopie(kreis, von), spur = [];
+    var lauf = k.animate(bilder, { duration: dauer, easing: "linear", fill: "forwards" });
+    var stempel = setInterval(function () {   // die berühmte Spur: Abdrücke entlang der Bahn
+      if (spur.length >= 16) { clearInterval(stempel); return; }
+      var a = k.cloneNode(true);   // Abdruck vom fliegenden Bild (der Kreis oben ist schon der Platzhalter)
+      a.style.transform = getComputedStyle(k).transform; a.style.zIndex = 449;
+      document.body.appendChild(a); spur.push(a);
+    }, 80);
+    lauf.onfinish = function () {
+      clearInterval(stempel);
+      if (fertig) { fertig(); }
+      k.remove();
+      spur.forEach(function (a, i) {
+        a.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: i * 25, fill: "forwards" }).onfinish = function () { a.remove(); };
+      });
+    };
+    return true;
+  }
+  window.genieFlug = function (kreis, von, nach, fertig) {
+    var ruhig = (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) ||
+                document.documentElement.classList.contains("turbo");
+    if (ruhig || !kreis || !document.body.animate || !von.width || !nach.width) { if (fertig) { fertig(); } return false; }
+    if (window.ANMELDE_ANIMATION === "solitaer") { return solitaerFlug(kreis, von, nach, fertig); }
+    if (window.ANMELDE_ANIMATION !== "trichter") { return gleitFlug(kreis, von, nach, fertig); }
+    var N = 24, hq = von.height / N, hz = nach.height / N, streifen = [], zahl = 0;
+    var halsX = (von.left + von.width / 2 + nach.left + nach.width / 2) / 2, wm = Math.min(von.width, nach.width) * 0.22;
+    for (var i = 0; i < N; i++) {
+      var s = document.createElement("div");
+      s.className = "genie-streifen";
+      s.style.cssText = "position:fixed;margin:0;z-index:450;overflow:hidden;pointer-events:none;transform-origin:0 0;" +
+        "left:" + von.left + "px;top:" + (von.top + i * hq) + "px;width:" + von.width + "px;height:" + (hq + 1.5) + "px;";
+      var k = kreis.cloneNode(true);
+      k.removeAttribute("id");
+      k.classList.remove("inaktiv");   // im Flug farbig, nicht grau
+      k.style.cssText += ";position:absolute;margin:0;left:0;top:" + (-i * hq) + "px;width:" + von.width +
+        "px;height:" + von.height + "px;box-sizing:border-box;visibility:visible;";
+      s.appendChild(k);
+      document.body.appendChild(s);
+      streifen.push(s);
+      var y0 = von.top + i * hq, yz = nach.top + i * hz, ym = (y0 + yz) / 2;
+      var lage = function (x, y, w, h) {
+        return "translate(" + (x - von.left) + "px," + (y - y0) + "px) scale(" + (w / von.width) + "," + (h / hq) + ")";
+      };
+      s.animate([
+        { transform: "none" },
+        { transform: lage(halsX - wm / 2, ym, wm, (hq + hz) * 1.6), offset: 0.5 },   // Trichterhals: ganz schmal
+        { transform: lage(nach.left, yz, nach.width, hz) }                          // am Ziel wieder rund
+      ], { duration: 620, delay: (N - 1 - i) * 12, easing: "cubic-bezier(.5,0,.3,1)", fill: "forwards" }).onfinish = function () {
+        if (++zahl < N) { return; }
+        if (fertig) { fertig(); }
+        streifen.forEach(function (x) { x.remove(); });
+      };
+    }
+    return true;
+  };
+  // An der Stelle des Kreises oben erscheint der Platzhalter (Emoji einstellbar unter „Meine Ansicht“).
+  // Gibt eine Funktion zurück, die den Kreis wiederherstellt (z. B. bei „Abbrechen“).
+  window.kreisPlatzhalter = function (a) {
+    var kreis = a && a.querySelector(".kreis");
+    if (!kreis) { return function () {}; }
+    var alt = { html: kreis.innerHTML, kc: kreis.className, ac: a.className };
+    kreis.classList.add("platzhalter-kreis");
+    kreis.classList.remove("inaktiv"); a.classList.remove("inaktiv");
+    kreis.innerHTML = '<span class="ph-emoji"></span>';
+    kreis.firstChild.textContent = a.dataset.ph || "🤪";
+    a.classList.add("platzhalter-box");
+    if (kreis.animate) {
+      kreis.animate([{ transform: "scale(0)", opacity: 0 }, { transform: "scale(1.15)", opacity: 1, offset: 0.7 }, { transform: "none", opacity: 1 }],
+                    { duration: 420, delay: 250, easing: "ease-out", fill: "backwards" });
+    }
+    return function () { kreis.innerHTML = alt.html; kreis.className = alt.kc; a.className = alt.ac; };
+  };
+</script>
+<script src="{{ basis_js('49_karte_einer_person') }}"></script>
+<style>
+  /* Schritt 226: Schreibmaschine - Strich hinter dem getippten Text blinkt, verschwindet am Ende */
+  .tipp-fertig { border-right: 2px solid currentColor; animation: tippBlink .6s steps(1) infinite; }
+  .tipp-fertig.aus { border-right-color: transparent; animation: none; }
+  @keyframes tippBlink { 50% { border-right-color: transparent; } }
+  /* Schritt 217: Turbo-Schalter ganz oben in den Einstellungen */
+  .turbo-zeile { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin: 0 !important;
+                 padding: 10px 16px !important; background: #fff8e1 !important; color: #222 !important; border: none; border-bottom: 1px solid #eee;
+                 font-weight: bold; font-size: .95rem; cursor: pointer; text-align: left; border-radius: 0; box-shadow: none; }
+  .turbo-schalter { position: relative; width: 42px; height: 24px; border-radius: 12px; background: #bbb; flex: 0 0 42px; transition: background .2s; }
+  .turbo-schalter::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+                           transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .turbo-zeile.an .turbo-schalter { background: #f0a020; }
+  .turbo-zeile.an .turbo-schalter::after { left: 21px; }
+</style>
+<script src="{{ basis_js('50_text_buchstabe_fuer') }}"></script>
+<script>
+  // Schritt 220: iPad zur Handy-/Tablet-Ansicht (außer man hat die große Ansicht gewählt)
+  try {
+    if (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && !sessionStorage.getItem("grossGewaehlt") &&
+        (location.pathname === "/" || location.pathname === "/woche") && {{ 'true' if current_user.is_authenticated else 'false' }}) {
+      location.replace("/handy");
+    }
+  } catch (e) {}
+</script>
+{# Schritt 157: Symbole in der Leiste + Konfetti beim Abhaken #}
+<style>
+  header nav a.nav-symbol { font-size: 1.7rem; line-height: 1; margin-left: 14px; display: inline-block;
+                            transition: transform .15s; text-decoration: none; }
+  header nav a.nav-symbol:hover, header nav a.nav-symbol:active { transform: scale(1.18); }
+  #konfetti { position: fixed; inset: 0; pointer-events: none; z-index: 9999; }
+  header nav .nav-eltern { margin-left: 12px; padding-left: 4px; border-left: 2px solid rgba(255,255,255,.55); white-space: nowrap; }  /* Schritt 158: Eltern-Schnellzugriff abgesetzt */
+</style>
+<script>
+  // Schritt 157: Konfetti aus dem angetippten Haken; danach wird die Aufgabe ganz normal gespeichert
+  (function () {
+    var FARBEN = ["#ff5252", "#ffb300", "#43a047", "#1e88e5", "#8e24aa", "#ff80ab", "#00bcd4", "#ffeb3b"];
+    function konfetti(x, y, fertig) {
+      var c = document.createElement("canvas"), ctx = c.getContext("2d");
+      c.id = "konfetti"; c.width = innerWidth; c.height = innerHeight;
+      var dl = document.querySelector("dialog[open]");   // test003: auch über einem offenen Fenster sichtbar …
+      (dl || document.body).appendChild(c);
+      if (dl) { dl.addEventListener("close", function () { if (c.isConnected) { document.body.appendChild(c); } }, { once: true }); }  // … und es fliegt weiter, wenn es zugeht
+      var teile = [];
+      for (var i = 0; i < MENGE.konfetti; i++) {           // Teilchen fliegen fächerförmig nach oben (Menge je Stufe)
+        var winkel = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.3, tempo = 7 + Math.random() * 12;
+        teile.push({ x: x, y: y, vx: Math.cos(winkel) * tempo, vy: Math.sin(winkel) * tempo,
+                     g: 0.22 + Math.random() * 0.12, w: 6 + Math.random() * 7, h: 4 + Math.random() * 5,
+                     r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.4,
+                     f: FARBEN[i % FARBEN.length], rund: Math.random() < 0.3 });
+      }
+      var start = null, DAUER = 1900;
+      function bild(t) {
+        if (start === null) { start = t; }
+        var p = (t - start) / DAUER;
+        ctx.clearRect(0, 0, c.width, c.height);
+        teile.forEach(function (s) {
+          s.vy += s.g; s.vx *= 0.99; s.x += s.vx; s.y += s.vy; s.r += s.vr;   // Schwerkraft, Luftwiderstand, Drehung
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, 1 - Math.max(0, p - 0.7) / 0.3);      // am Ende ausblenden
+          ctx.translate(s.x, s.y); ctx.rotate(s.r); ctx.fillStyle = s.f;
+          if (s.rund) { ctx.beginPath(); ctx.arc(0, 0, s.h / 1.6, 0, Math.PI * 2); ctx.fill(); }
+          else { ctx.fillRect(-s.w / 2, -s.h / 2, s.w, s.h * Math.abs(Math.cos(s.r * 2))); }  // flattern
+          ctx.restore();
+        });
+        if (p < 1) { requestAnimationFrame(bild); } else { c.remove(); fertig(); }
+      }
+      requestAnimationFrame(bild);
+    }
+    // ---- Schritt 161: Feuerwerk - Raketen steigen vom Haken auf und zerplatzen bunt ----
+    function feuerwerk(x, y, fertig) {
+      var c = document.createElement("canvas"), ctx = c.getContext("2d");
+      c.id = "konfetti"; c.width = innerWidth; c.height = innerHeight;
+      var dl = document.querySelector("dialog[open]");   // test003: auch über einem offenen Fenster sichtbar …
+      (dl || document.body).appendChild(c);
+      if (dl) { dl.addEventListener("close", function () { if (c.isConnected) { document.body.appendChild(c); } }, { once: true }); }  // … und es fliegt weiter, wenn es zugeht
+      var raketen = [], funken = [], t0 = performance.now();
+      for (var i = 0; i < MENGE.raketen; i++) {          // Raketen nacheinander starten
+        raketen.push({ start: i * 260, x: x, y: y, zx: innerWidth * (0.12 + Math.random() * 0.76),
+                       zy: innerHeight * (0.1 + Math.random() * 0.3), dauer: 650 + Math.random() * 250,
+                       farbe: Math.floor(Math.random() * 360), geplatzt: false });
+      }
+      function platzen(r) {                             // Kugel aus Funken in zwei Farben
+        var n = MENGE.funken;
+        for (var k = 0; k < n; k++) {
+          var w = (k / n) * Math.PI * 2 + Math.random() * 0.2, v = 2.2 + Math.random() * 3.6;
+          funken.push({ x: r.zx, y: r.zy, vx: Math.cos(w) * v, vy: Math.sin(w) * v, leben: 1,
+                        abbau: 0.010 + Math.random() * 0.012, farbe: (r.farbe + (k % 2) * 40) % 360 });
+        }
+      }
+      function bild(jetzt) {
+        var t = jetzt - t0, laeuft = false;
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.globalCompositeOperation = "lighter";      // Funken leuchten, wo sie sich überlagern
+        raketen.forEach(function (r) {
+          if (r.geplatzt || t < r.start) { if (!r.geplatzt) { laeuft = true; } return; }
+          laeuft = true;
+          var p = Math.min(1, (t - r.start) / r.dauer), e = 1 - Math.pow(1 - p, 2);   // wird oben langsamer
+          var px = r.x + (r.zx - r.x) * e, py = r.y + (r.zy - r.y) * e;
+          for (var s = 0; s < 6; s++) {                 // leuchtender Schweif
+            var q = Math.max(0, e - s * 0.02);
+            ctx.fillStyle = "hsla(" + r.farbe + ",100%,70%," + (1 - s / 6) + ")";
+            ctx.beginPath(); ctx.arc(r.x + (r.zx - r.x) * q, r.y + (r.zy - r.y) * q, 2.6 - s * 0.3, 0, Math.PI * 2); ctx.fill();
+          }
+          if (p >= 1) { r.geplatzt = true; platzen(r); }
+        });
+        funken.forEach(function (f) {
+          if (f.leben <= 0) { return; }
+          laeuft = true;
+          f.vx *= 0.985; f.vy = f.vy * 0.985 + 0.05; f.x += f.vx; f.y += f.vy; f.leben -= f.abbau;  // Schwerkraft + Luft
+          ctx.fillStyle = "hsla(" + f.farbe + ",100%,62%," + Math.max(0, f.leben) + ")";
+          ctx.beginPath(); ctx.arc(f.x, f.y, 2.2, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.globalCompositeOperation = "source-over";
+        if (laeuft && t < 6000) { requestAnimationFrame(bild); } else { c.remove(); fertig(); }
+      }
+      requestAnimationFrame(bild);
+      return Math.min(2200, MENGE.raketen * 260 + 900);  // danach darf gespeichert werden (Feuerwerk läuft weiter)
+    }
+    // ---- Schritt 161: welche Feier, wie stark? (persönliche Einstellung) ----
+    var FEIER = {{ feier()|tojson }};
+    var MENGE = { klein:  { konfetti: 70,  raketen: 2, funken: 45 },
+                  mittel: { konfetti: 170, raketen: 4, funken: 70 },
+                  gross:  { konfetti: 320, raketen: 7, funken: 95 } }[FEIER.stufe] || { konfetti: 170, raketen: 4, funken: 70 };
+    function feiern(x, y, fertig) {
+      // test003 (Wunsch): Konfetti/Feuerwerk startet genau dort, wo getippt wurde
+      var k = window.__letzterKlick;
+      if (k && Date.now() - k.t < 4000) { x = k.x; y = k.y; }
+      if (FEIER.stufe === "aus") { fertig(); return; }
+      var art = FEIER.art === "zufall" ? (Math.random() < 0.5 ? "konfetti" : "feuerwerk") : FEIER.art;
+      if (art === "feuerwerk") {
+        var gespeichert = false, weiter = function () { if (!gespeichert) { gespeichert = true; fertig(); } };
+        setTimeout(weiter, feuerwerk(x, y, function () {}) + 600);  // Raketen erst sichtbar aufsteigen lassen
+      } else {
+        konfetti(x, y, fertig);
+      }
+    }
+    // test003: letzte Tipp-/Klickstelle merken (Startpunkt für Konfetti und Feuerwerk)
+    document.addEventListener("pointerdown", function (e) {
+      window.__letzterKlick = { x: e.clientX, y: e.clientY, t: Date.now() };
+    }, { capture: true, passive: true });
+    // test003 (Wunsch): Konfetti/Feuerwerk auch beim Abhaken ohne Neuladen (Zerplatzen) – nur der Effekt
+    window.feiernEffekt = function (x, y) { feiern(x, y, function () {}); };
+    // jedes Formular, das eine Aufgabe als erledigt meldet, abfangen
+    document.addEventListener("submit", function (ev) {
+      var f = ev.target;
+      if (!f || !/\/aufgaben\/\d+\/erledigt$/.test(f.getAttribute("action") || "") || f.dataset.konfetti) { return; }
+      ev.preventDefault();
+      f.dataset.konfetti = "1";
+      var knopf = f.querySelector("button"), r = (knopf || f).getBoundingClientRect();
+      if (knopf) { knopf.disabled = true; knopf.textContent = FEIER.stufe === "aus" ? "✔" : "🎉"; }
+      feiern(r.left + r.width / 2, r.top + r.height / 2, function () { f.submit(); });  // Schritt 161
+    }, true);
+  })();
+</script>
+{# Schritt 159: nach einer Weile ohne Bedienung zurück zur Startseite #}
+{# 19.11.: immer eingebunden – ob man schon auf der Startseite ist, wird laufend geprüft (Seitenwechsel ohne Neuladen) #}
+{% if true %}
+<script>
+  (function () {
+    var SEK = {{ zurueck_start() }};               // 0 = aus (persönliche Einstellung)
+    if (!SEK) { return; }
+    var rest = SEK;
+    function zuruecksetzen() { rest = SEK; }
+    ["mousedown", "touchstart", "keydown", "scroll", "wheel", "input"].forEach(function (e) {
+      document.addEventListener(e, zuruecksetzen, { passive: true, capture: true });
+    });
+    var mx = null, my = null;
+    document.addEventListener("mousemove", function (e) {   // nur echte Bewegung zählt
+      if (mx !== null && Math.abs(e.clientX - mx) + Math.abs(e.clientY - my) >= 4) { zuruecksetzen(); }
+      mx = e.clientX; my = e.clientY;
+    }, { passive: true });
+    setInterval(function () {
+      if (window.FS_HUELLE || window.HA_OFFEN) { zuruecksetzen(); return; }   // 21.11.: HA-Ansicht hat eigene Rückkehr-Zeit   // test003: Seite trägt den Spieler (Musik läuft weiter) – nie wegschicken
+      if (["/woche", "/", "/einrichtung"].indexOf(location.pathname) >= 0) { zuruecksetzen(); return; }   // schon auf der Startseite
+      if (document.querySelector("dialog[open]")) { zuruecksetzen(); return; }  // offenes Fenster: warten
+      if (rest > 1e8) { return; }                   // schon ausgelöst
+      rest = window.RUHE ? SEK - RUHE.sek() : rest - 1;   // 24.11.2026: gemeinsame Ruhe-Uhr
+      if (rest > 0) { return; }
+      rest = 1e9;                                   // nur einmal auslösen
+      if (window.wegGleiten) { window.wegGleiten(function () { location.href = "/woche"; }); }  // gleitend wie beim Menü
+      else { location.href = "/woche"; }
+    }, 1000);
+  })();
+</script>
+{% endif %}
+<script src="{{ basis_js('51_namen_fuer_die') }}"></script>
+{# Schritt 206: Diagnose der Seitenwechsel (Schritt 164) entfernt #}
+<script src="{{ basis_js('52_sanft_abmelden_leiste') }}"></script>
+<script src="{{ basis_js('53_abmelden_per_knopf') }}"></script>
+<script src="{{ basis_js('54_deckel_weggleiten_lassen') }}"></script>
+{# Schritt 172: Uhr in der Leiste auf allen Seiten #}
+<style>
+  .kopf-uhr { display: flex; align-items: center; gap: 14px; color: #fff; }
+  .kopf-uhr #uhr { font-size: 2.3rem; font-weight: bold; color: #fff; line-height: 1; }
+  /* test003 (Wunsch): Uhrzeit oben bunt – laufender Regenbogen wie beim Bildschirmschoner */
+  .kopf-uhr #uhr { background: linear-gradient(90deg, #ff3b3b, #ff9f1a, #ffe11a, #3ddc4a, #1ab8ff, #6a5cff, #e04bff, #ff3b3b);
+                   background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important;
+                   animation: kopfRegenbogen 6s linear infinite; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+  /* test003 (17.11.): statt den Verlauf zu verschieben (jedes Bild neu malen) dreht die Grafikeinheit den Farbton */
+  /* nur hue-rotate in der Animation – mit Schatten darin rechnet sonst wieder der Hauptprozess (gemessen 17.11.) */
+  @keyframes kopfRegenbogen { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
+  @keyframes kopfRegenbogenCd { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
+  .kopf-uhr { filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }   /* Schatten der Uhr fest auf dem Kasten darum */
+  @keyframes kopfRegenbogenFlach { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .kopf-uhr #uhr { animation: none; } }
+</style>
+<style>  /* test003 (Wunsch): „Heute“ klein unter der Uhr oben, Schrift im laufenden Regenbogen (nur wo ein Kalender ist) */
+  body:not(:has(#skPlan)) #zuHeuteKnopf { display: none !important; }
+  .kopf-uhr { position: relative; }
+  #zuHeuteKnopf { position: absolute; left: 50%; top: calc(100% - 2px); transform: translateX(-50%); z-index: 5; width: auto; margin: 0;
+                  padding: 1px 9px; border: none; border-radius: 9px; background: rgba(0,0,0,.28); cursor: pointer; white-space: nowrap;
+                  font: 800 .78rem/1.25 sans-serif; letter-spacing: .02em; box-shadow: none; transition: box-shadow .2s; }
+  #zuHeuteKnopf.an { box-shadow: 0 0 0 2px rgba(255,255,255,.75); }   /* weggescrollt: weißer Rand */
+  #zuHeuteKnopf span { background: linear-gradient(90deg, #ff3b3b, #ff9f1a, #ffe11a, #3ddc4a, #1ab8ff, #6a5cff, #e04bff, #ff3b3b);
+                       background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+                       animation: kopfRegenbogen 6s linear infinite; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+  @media (prefers-reduced-motion: reduce) { #zuHeuteKnopf span { animation: none; } }
+  /* Kalenderblatt „zurück zu heute“ unten links im Plan (nur sichtbar, wenn weggescrollt) */
+  #zuHeuteBlatt { position: fixed; z-index: 120; width: 54px; height: 56px; margin: 0; padding: 0; border: none; border-radius: 10px;
+                  background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.35); display: flex; flex-direction: column; overflow: hidden;
+                  cursor: pointer; opacity: 0; pointer-events: none; transform: scale(.8); transition: opacity .2s, transform .2s; }
+  #zuHeuteBlatt.an { opacity: 1; pointer-events: auto; transform: none; }
+  #zuHeuteBlatt .zh-tag { background: #e53935; color: #fff; font: 700 .72rem sans-serif; padding: 3px 0; text-align: center; }
+  #zuHeuteBlatt .zh-zahl { flex: 1; display: flex; align-items: center; justify-content: center; font: 800 1.45rem sans-serif; color: #222; }
+  #zuHeuteBlatt:hover { transform: scale(1.06); }
+  body:not(:has(#skPlan)) #zuHeuteBlatt { display: none !important; }
+</style>
+<script src="{{ basis_js('55_skript') }}"></script>
+{# Schritt 154: Wetter neben der Uhr #}
+<style>
+  .kopf-wetter { color: #fff; font-weight: bold; font-size: 1.05rem; white-space: nowrap; cursor: pointer; line-height: 1.1;
+                 background: rgba(255,255,255,.18); border-radius: 18px; padding: 5px 12px; }
+  .kopf-wetter small { font-weight: normal; opacity: .9; font-size: .8rem; }
+  #wetterFenster { position: fixed; z-index: 400; top: 78px; left: 50%; transform: translateX(-50%); display: none;
+                   background: #fff; color: #222; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.3); padding: 14px 18px; min-width: 280px; }
+  #wetterFenster h4 { margin: 0 0 8px; }
+  .wt-tag { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #eee; }
+  .wt-tag .wt-emoji { font-size: 2rem; }
+  .wt-stunden { display: flex; gap: 10px; overflow-x: auto; padding: 6px 0; font-size: .8rem; text-align: center; }
+  .wt-stunden div { min-width: 40px; }
+</style>
+<div id="wetterFenster" role="dialog" aria-label="Wetter"></div>
+<script src="{{ basis_js('56_wetter_laden_und') }}"></script>
+<script src="{{ basis_js('57_text_einer_ueberschrift') }}"></script>
+<script src="{{ basis_js('58_oeffnet_schliesst_das') }}"></script>
+<script src="{{ basis_js('59_einstellungsseiten_wechseln_ohne') }}"></script>
+<script src="{{ basis_js('60_bildschirm_tastatur_ganz') }}"></script>
+<script src="{{ basis_js('61_zahlraeder_fuer_maus') }}"></script>
+{# Schritt 193: überfällige Aufgaben - böses Emoji am Bild, nerviges Banner fürs Kind, dringliche Kacheln #}
+{% set _ms = mahn_stufen() %}
+<style>
+  .chip.mahn-1 { background: #fff6d6 !important; animation: mahnWackeln 4s ease-in-out infinite; }
+  .chip.mahn-2 { background: #ffe2c2 !important; border-color: #f8961e !important; position: relative; }
+  .chip.mahn-2::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+                        box-shadow: 0 0 0 6px rgba(248,150,30,.4); opacity: 0; animation: mahnLeuchten 1.6s ease-in-out infinite; }
+  @keyframes mahnLeuchten { 50% { opacity: 1; } }
+  .chip.mahn-3 { background: #ffd0d4 !important; border-color: #e63946 !important; animation: mahnWackelnStark 1.3s ease-in-out infinite; }
+  .chip.mahn-3::after { content: " 😡"; }
+  @keyframes mahnWackeln { 0%, 88%, 100% { transform: rotate(0); } 92% { transform: rotate(-2deg); } 96% { transform: rotate(2deg); } }
+  @keyframes mahnPuls { 0%, 100% { box-shadow: 0 0 0 0 rgba(248,150,30,0); } 50% { box-shadow: 0 0 0 6px rgba(248,150,30,.4); } }
+  @keyframes mahnWackelnStark { 0%, 55%, 100% { transform: rotate(0); } 62% { transform: rotate(-4deg) scale(1.04); }
+                                69% { transform: rotate(4deg) scale(1.04); } 76% { transform: rotate(-3deg); } 83% { transform: rotate(3deg); } 90% { transform: rotate(0); } }
+  .kreis-box[data-pid] { position: relative; }
+  .mahn-gesicht { position: absolute; top: -8px; right: -6px; width: 28px; height: 28px; z-index: 5; pointer-events: none;
+                  filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); font-size: 22px; line-height: 28px; }
+  .mahn-gesicht.s3 { width: 32px; height: 32px; animation: mahnWackelnStark 1.4s ease-in-out infinite; }
+  #mahnBanner { position: fixed; left: 50%; top: 90px; transform: translateX(-50%); z-index: 9000; width: min(560px, 92vw);
+                display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 16px; color: #222;
+                box-shadow: 0 10px 30px rgba(0,0,0,.35); animation: mahnRein .5s cubic-bezier(.2,.9,.3,1.2); }
+  #mahnBanner.s2 { background: #fff3e0; border: 3px solid #f8961e; }
+  #mahnBanner.s3 { background: #ffebee; border: 3px solid #e63946; }
+  #mahnBanner.s3.wackel { animation: mahnBannerWackeln .7s ease-in-out; }
+  #mahnBanner img { width: 64px; height: 64px; flex: 0 0 64px; }
+  #mahnBanner .mb-text { flex: 1; font-size: .95rem; }
+  #mahnBanner button { width: auto; margin: 0; padding: 8px 12px; }
+  @keyframes mahnRein { from { transform: translate(-50%, -140%); } }
+  @keyframes mahnBannerWackeln { 0%, 100% { transform: translateX(-50%); } 20% { transform: translateX(calc(-50% - 12px)) rotate(-2deg); }
+                                 40% { transform: translateX(calc(-50% + 12px)) rotate(2deg); } 60% { transform: translateX(calc(-50% - 8px)); } 80% { transform: translateX(calc(-50% + 8px)); } }
+</style>
+<script>
+  (function () {
+    var STUFE = {{ _ms.personen|tojson }};   // {Person-ID: höchste Mahnstufe}
+    // 😠 (Stufe 2) bzw. 😡 (Stufe 3) an das Bild der Person in der Leiste
+    function gesicht(st) {
+      var img = document.createElement("img");
+      img.className = "mahn-gesicht s" + st; img.alt = st >= 3 ? "😡" : "😠";
+      img.src = "/emoji/" + (st >= 3 ? "1f621" : "1f620") + ".webp";
+      img.onerror = function () { var s = document.createElement("span"); s.className = img.className; s.textContent = img.alt; img.replaceWith(s); };
+      return img;
+    }
+    function anbringen() {
+      document.querySelectorAll(".kreis-box[data-pid]").forEach(function (k) {
+        var st = STUFE[k.dataset.pid] || 0;
+        if (st >= 2 && !k.querySelector(".mahn-gesicht")) { k.appendChild(gesicht(st)); }
+      });
+    }
+    anbringen();
+    setTimeout(anbringen, 1500);   // die Leiste wird teils erst per Skript aufgebaut
+  })();
+</script>
+{% if current_user.is_authenticated and not current_user.ist_eltern %}
+{% set _meine = [] %}{% for m in mahn_liste() %}{% if m.person_id == current_user.id and m.stufe >= 2 %}{% set _ = _meine.append(m) %}{% endif %}{% endfor %}
+{% if _meine %}{% set _st = _meine|map(attribute="stufe")|max %}
+<template id="mahnVorlage">
+  <div id="mahnBanner" class="s{{ _st }}">
+    <img src="/emoji/{{ '1f621' if _st >= 3 else '1f620' }}.webp" alt="{{ '😡' if _st >= 3 else '😠' }}" onerror="this.outerHTML='<span style=&quot;font-size:52px&quot;>{{ '😡' if _st >= 3 else '😠' }}</span>'">
+    <div class="mb-text"><b>{% if _st >= 3 %}Hallo {{ current_user.name }}!!! Jetzt aber wirklich:{% else %}Hey {{ current_user.name }}, da wartet noch was:{% endif %}</b><br>
+      {% for m in _meine %}• {{ m.titel }} <small>(seit {{ m.ueber_text }})</small><br>{% endfor %}</div>
+    <button type="button" class="mb-zu">✅ Mach ich!</button>
+  </div>
+</template>
+<script>
+  // Schritt 193: Banner fürs Kind - kommt nach dem Wegklicken wieder (Stufe 2: nach 15 Min., Stufe 3: nach 3 Min.)
+  (function () {
+    var STUFE = {{ _st }}, PAUSE = (STUFE >= 3 ? 3 : 15) * 60 * 1000, KEY = "mahnRuhe{{ current_user.id }}";
+    function ruhe() { try { return Date.now() < Number(sessionStorage.getItem(KEY) || 0); } catch (e) { return false; } }
+    function zeigen() {
+      if (ruhe() || document.getElementById("mahnBanner")) { return; }
+      var v = document.getElementById("mahnVorlage");
+      document.body.appendChild(v.content.cloneNode(true));
+      var b = document.getElementById("mahnBanner");
+      b.querySelector(".mb-zu").addEventListener("click", function () {
+        try { sessionStorage.setItem(KEY, String(Date.now() + PAUSE)); } catch (e) {}
+        b.style.transition = "transform .4s ease-in, opacity .4s"; b.style.transform = "translate(-50%, -160%)"; b.style.opacity = "0";
+        setTimeout(function () { b.remove(); }, 450);
+      });
+      if (STUFE >= 3) {   // Stufe 3: immer wieder wackeln
+        setInterval(function () { b.classList.remove("wackel"); void b.offsetWidth; b.classList.add("wackel"); }, 6000);
+      }
+    }
+    setTimeout(zeigen, 1200);
+    setInterval(zeigen, 30000);
+  })();
+</script>
+{% endif %}{% endif %}
+<script src="{{ basis_js('62_kalenderblatt_start_mitternacht') }}"></script>
+{% if current_user.is_authenticated and current_user.ist_eltern %}
+<script>
+  // test003 (Wunsch 16.11.): Steht beim Eintragen eines Termins eine Flugnummer im Titel und ist noch nicht entschieden,
+  // ob der Flugdaten-Dienst genutzt wird: erst fragen. Ja -> nach dem Speichern zur Einrichtung.
+  window.FLUG_DIENST = "{{ flug_dienst() }}";
+  window.flugEntscheiden = function (antwort) {
+    window.FLUG_DIENST = antwort;
+    return fetch("/flug/entscheidung", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                                         body: JSON.stringify({ antwort: antwort }) }).then(function (r) { return r.json(); })
+      .then(function (d) { if (d && d.weiter) { location.href = d.weiter; } }).catch(function () {});
+  };
+  (function () {
+    var FLUG = /\b([A-Z]{2}|[A-Z][0-9]|[0-9][A-Z])\s?([0-9]{1,4})\b/;
+    function istTerminForm(f) {
+      return f.querySelector('input[name="titel"]') && (f.id === "etForm" || location.pathname.indexOf("/termine") === 0);
+    }
+    function fragen(nr) {
+      return new Promise(function (fertig) {
+        var d = document.createElement("dialog");
+        d.style.cssText = "border:none;border-radius:16px;padding:18px;max-width:420px;box-shadow:0 10px 30px rgba(0,0,0,.35);";
+        d.innerHTML = "<h3 style='margin:0 0 8px;'>✈️ Flugnummer erkannt</h3><p style='margin:0 0 12px;'></p>" +
+          "<div style='display:flex;gap:8px;'><button type='button' data-a='ja'>Ja, einrichten</button><button type='button' data-a='nein' style='background:#888;'>Nein</button></div>";
+        d.querySelector("p").textContent = "„" + nr + "“ sieht nach einer Flugnummer aus. Sollen echte Flugdaten (Verspätung, Gate, Terminal) " +
+          "angezeigt werden? Dafür wird einmal ein kostenloser Zugang eingerichtet.";
+        d.addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { d.close(); d.remove(); fertig(b.dataset.a); } });
+        d.addEventListener("cancel", function () { d.remove(); fertig(null); });
+        document.body.appendChild(d); d.showModal();
+      });
+    }
+    document.addEventListener("submit", function (e) {
+      var f = e.target;
+      if (window.FLUG_DIENST !== "fragen" || f._flugGefragt || !istTerminForm(f)) { return; }
+      var m = FLUG.exec(f.querySelector('input[name="titel"]').value || "");
+      if (!m) { return; }
+      e.preventDefault(); e.stopImmediatePropagation();
+      f._flugGefragt = true;
+      fragen(m[1] + " " + m[2]).then(function (a) {
+        if (a) {
+          window.FLUG_DIENST = a;
+          fetch("/flug/entscheidung", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                                       body: JSON.stringify({ antwort: a }) }).then(function (r) { return r.json(); })
+            .then(function (d) { if (d && d.weiter) { try { sessionStorage.setItem("flugEinrichten", JSON.stringify({ ziel: d.weiter, zeit: Date.now() })); } catch (x) {} } })
+            .catch(function () {}).then(function () { f.requestSubmit ? f.requestSubmit() : f.submit(); });
+        } else { f.requestSubmit ? f.requestSubmit() : f.submit(); }
+      });
+    }, true);
+    // nach dem Speichern: zur Einrichtung, falls „Ja“ gesagt wurde
+    // (nur kurz gültig: wurde das Absenden z. B. wegen eines fehlenden Datums angehalten, später nicht überraschend umleiten)
+    var weiter = null; try { weiter = JSON.parse(sessionStorage.getItem("flugEinrichten") || "null"); sessionStorage.removeItem("flugEinrichten"); } catch (x) {}
+    if (weiter && weiter.ziel && Date.now() - weiter.zeit < 30000) { setTimeout(function () { location.href = weiter.ziel; }, 600); }
+  })();
+</script>
+{% endif %}
+{% if current_user.is_authenticated %}
+<style>
+  .tv-liste { position: absolute; left: 0; right: 0; top: 100%; z-index: 3000; margin-top: 2px; background: #fff; border-radius: 10px;
+              box-shadow: 0 8px 22px rgba(0,0,0,.22); overflow: hidden; font-size: .95rem; }
+  .tv-liste button { display: flex; width: 100%; margin: 0; padding: 9px 12px; border: none; border-radius: 0; background: #fff; color: #222;
+                     text-align: left; font-weight: normal; box-shadow: none; gap: 8px; align-items: center; }
+  .tv-liste button:hover, .tv-liste button.an { background: var(--farbe-haupt-hell); }
+  .tv-liste small { margin-left: auto; color: #889; }
+  .tv-liste .tv-kopf { padding: 5px 12px; font-size: .78rem; color: #889; background: #f6f8fc; }
+</style>
+<script src="{{ basis_js('63_beim_tippen_eines') }}"></script>
+{% endif %}
+{% if current_user.is_authenticated %}
+<script src="/static/loeschen_frage.js?v=1"></script>{# 24.11.2026: Rückfrage „Termin löschen“ als gemeinsamer Baustein #}
+{% endif %}
+<div id="seitenEnde" hidden></div>
+<script src="{{ basis_js('64_auswahl_einstellungen_speichern') }}"></script>
+{# 20.11.2026 (Wunsch): am Kiosk ganz leicht unten rechts Rechner-Modell + IP-Adressen (welcher NUC läuft gerade?) #}
+{% if ist_kiosk() %}
+<div id="rechnerAdresse" aria-hidden="true" style="position:fixed; right:8px; bottom:3px; z-index:2147483000; pointer-events:none;
+     font: 10px/1.2 system-ui, sans-serif; color:#888; opacity:.45; letter-spacing:.02em; display:flex; align-items:center; gap:5px;">
+  {#- 20.11.2026: davor Warmwasser-Temperatur als Zahl im dünnen Kreis – fehlt, wenn die Heizung nicht erreichbar ist #}
+  <span>{{ rechner_adressen() }}</span></div>
+{# 21.11.2026 (Wunsch): Kreise neben der Tastatur → eingeblendete Seite zum Bedienen: 🏠 Home Assistant („Mein Zuhause“),
+   🧩 eigene Web-App. Der angetippte Kreis wird an derselben Stelle zum Zurück-Knopf ↩; nach der eingestellten Zeit
+   kommt der Kalender von selbst wieder. HA läuft über den HA-Umweg (localhost:8124, nur am NUC). Der Rahmen-Name
+   „kalender:<Pfad>“ sagt dem Umweg, welche HA-Seiten erlaubt sind. Einstellungen: Wochenansicht (nur Eltern). #}
+{# 24.11.2026 (Wunsch): Knopf „Monitor aus“ – unten rechts links neben den Kreisen (🩺 🏠 🌙), auch im Bildschirmschoner
+   sichtbar. Der Monitor bleibt aus, bis jemand auf den Bildschirm tippt (/monitor-wach). #}
+{% set kreise_n = kiosk_kreise() | length %}
+<button type="button" id="monitorAusKnopf" title="Monitor ausschalten (Antippen weckt ihn)" aria-label="Monitor ausschalten"
+        style="--nr: {{ kreise_n + 1 }};"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>
+        <path d="M12 7v3.2"/><path d="M9.6 8.4a3 3 0 1 0 4.8 0"/></svg></button>
+<style>
+  #monitorAusKnopf { position: fixed; right: calc(14px + var(--nr) * 56px); bottom: 26px; z-index: 10050; width: 46px; height: 46px;
+                     border: none; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; padding: 0; margin: 0;
+                     display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: .35; box-shadow: none;
+                     transition: opacity .2s, transform .2s; }
+  #monitorAusKnopf:hover, #monitorAusKnopf:active { opacity: .9; transform: scale(1.08); }
+  html.schoner-an #monitorAusKnopf { opacity: .25; }   /* im Schoner so zurückhaltend wie dessen Knöpfe */
+  body.schiene-feld.feld-rechts #monitorAusKnopf { right: calc(96px + var(--nr) * 56px); bottom: 28px; }
+</style>
+<script src="{{ basis_js('65_kurz_warten_bis') }}"></script>
+{# 24.11.2026 (Wunsch): „📱 Aufs Handy“ – QR-Code mit der gerade gezeigten Seite; mit der Handy-Kamera scannen #}
+<button type="button" id="aufsHandyKnopf" title="Diese Seite aufs Handy (QR-Code)" aria-label="Diese Seite aufs Handy" style="--nr: {{ kreise_n + 2 }};">📱</button>
+<dialog id="aufsHandyFenster" style="max-width:min(560px,92vw); text-align:center; border-radius:18px; padding:22px;">
+  <h2 style="margin:0 0 6px;">📱 Aufs Handy</h2>
+  <p style="margin:0 0 12px;">Mit der <b>Handy-Kamera</b> (oder im Kalender am Handy: <b>📷 QR scannen</b>) diesen Code scannen –<br>die Seite öffnet sich direkt auf dem Handy.</p>
+  <div id="aufsHandyQr" style="display:inline-block; background:#fff; padding:6px; border-radius:10px; min-height:200px;">⏳</div>
+  <p id="aufsHandyUrl" style="margin:10px 0 0; font-size:.85rem; color:#666; word-break:break-all;"></p>
+  <p style="margin:8px 0 0; font-size:.85rem; color:#666;">Tipp: auf dem Handy „Zum Home-Bildschirm“ wählen – dann ist der Kalender wie eine App da.</p>
+  <button type="button" onclick="this.closest('dialog').close()" style="margin-top:12px; width:auto;">✕ Schließen</button>
+</dialog>
+<style>
+  #aufsHandyKnopf { position: fixed; right: calc(14px + var(--nr) * 56px); bottom: 26px; z-index: 9600; width: 46px; height: 46px; border: none;
+                    border-radius: 50%; background: rgba(255,255,255,.18); font-size: 1.4rem; line-height: 46px; padding: 0; margin: 0;
+                    cursor: pointer; opacity: .35; box-shadow: none; transition: opacity .2s, transform .2s; }
+  #aufsHandyKnopf:hover, #aufsHandyKnopf:active { opacity: .9; transform: scale(1.08); }
+  html.schoner-an #aufsHandyKnopf { display: none; }
+  body.schiene-feld.feld-rechts #aufsHandyKnopf { right: calc(96px + var(--nr) * 56px); bottom: 28px; }
+  #aufsHandyQr svg { display: block; width: min(320px, 70vw); height: auto; }
+</style>
+<script src="{{ basis_js('66_nach_min_von') }}"></script>
+{% set kreise = kiosk_kreise() %}{% if kreise %}
+{% for k in kreise %}<button type="button" class="kiosk-kreis" id="{{ k.art }}Knopf" style="--nr: {{ loop.index }};" title="{{ k.titel }}" aria-label="{{ k.titel }}"
+  data-url="{{ k.url }}" data-sek="{{ k.sek }}" data-name="{{ k.name }}" data-symbol="{{ k.symbol }}">{{ k.symbol }}</button>
+{% endfor %}<div id="haHuelle" hidden><iframe id="haRahmen" title="Eingeblendete Seite" allow="fullscreen"></iframe></div>
+<style>
+  .kiosk-kreis { position: fixed; right: calc(14px + var(--nr) * 56px); bottom: 26px; z-index: 9600; width: 46px; height: 46px; border: none;
+                 border-radius: 50%; background: rgba(255,255,255,.18); font-size: 1.4rem; line-height: 46px; padding: 0; margin: 0;
+                 cursor: pointer; opacity: .35; box-shadow: none; }
+  .kiosk-kreis.offen { opacity: 1; background: var(--farbe-haupt); color: #fff; font-size: 1.6rem; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+  #haHuelle { position: fixed; inset: 0; z-index: 9590; background: #111; }
+  #haHuelle[hidden] { display: none; }
+  #haRahmen { width: 100%; height: 100%; border: 0; display: block; background: #111; }
+  body.schiene-feld.feld-rechts .kiosk-kreis { right: calc(96px + var(--nr) * 56px); bottom: 28px; }
+</style>
+<script src="{{ basis_js('67_seite_ganz_schliessen') }}"></script>
+{% endif %}
+{% endif %}
+{# 26.11.2026: 🔊 Sprache & Töne – Ansagen mit Animation (bereich_sprache.py, static/sprache.js) #}
+<script src="/static/sprache.js?v=11"></script>
+{# 29.11.2026: 👀 Bewegungsmelder (Wandbildschirm → Bewegungsmelder): Bewegung weckt den Monitor, Ruhe schaltet ihn aus #}
+{% set _bw = bewegung_einst() %}{% if _bw.an and _bw.sensor %}
+<script>(function () {
+  if (window.__bewegungLaeuft || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) { return; }
+  window.__bewegungLaeuft = true;
+  var MIN = {{ _bw.minuten }}, letzteAktion = Date.now(), aus = false, geweckt = 0;
+  ["pointerdown", "keydown"].forEach(function (n) { document.addEventListener(n, function () { letzteAktion = Date.now(); aus = false; }, true); });
+  setInterval(function () {
+    fetch("/wandbildschirm/bewegung.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || d.fehler || d.aus) { return; }
+      if (d.bewegung) {
+        letzteAktion = Date.now();
+        if (aus || Date.now() - geweckt > 60000) { geweckt = Date.now(); aus = false; fetch("/monitor-wach", { method: "POST" }).catch(function () {}); }
+        return;
+      }
+      var ruhe = Math.min(Date.now() - letzteAktion, d.seit * 1000);
+      if (!aus && ruhe >= MIN * 60000) { aus = true; fetch("/monitor/aus", { method: "POST" }).catch(function () {}); }
+    }).catch(function () {});
+  }, 4000);
+})();</script>{% endif %}
+<script>window.SPRACHE_NAMEN = {{ sprache_namen|tojson }};
+{% if sprache_hallo() %}setTimeout(function () { window.SPRACHE && SPRACHE.anlass("anmeldung"); }, 700);{% endif %}</script>
+</body>
+</html>

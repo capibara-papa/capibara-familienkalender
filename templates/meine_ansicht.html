@@ -1,0 +1,867 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Schritt 80: persönliche Einstellungen der Wochenansicht #}
+<div class="karte kopf-karte">
+  {# 22.11.2026 (Wunsch „alles für die Familie in ein eigenes Menü“): statt zwei Reitern zwei Seiten –
+     /meine-ansicht (nur für mich) und /gestaltung-familie (für alle, nur Eltern) #}
+  {% set nur_familie = request.path == "/gestaltung-familie" %}
+  {% if nur_familie %}
+  <h2>🎨 Gestaltung für alle</h2>
+  <p>Diese Einstellungen gelten für die ganze Familie und den Kiosk ohne Anmeldung.</p>
+  {% else %}
+  <h2>🎨 Gestaltung</h2>
+  <p>Diese Einstellungen gelten nur für dich, wenn du angemeldet bist. Der Kiosk ohne Anmeldung nutzt den Standard von Mama und Papa.
+    {% if current_user.ist_eltern %}Was für alle gilt (Leiste, Hintergrund, Kalender-Bild, Darstellung …), steht unter
+    <a href="/gestaltung-familie">🖥 Wandbildschirm → Gestaltung für alle</a>.{% endif %}</p>
+  <script>   // alte Sprungmarken der Familien-Teile führen auf die neue Seite
+    if (/^#(kalenderbild|darstellung|leistenfarbe|hintergrund|gbkachel)$/.test(location.hash)) { location.replace("/gestaltung-familie" + location.hash); }
+  </script>
+  {% endif %}
+</div>
+{# Audit 26.11.2026 (U5): Hilfe überall #}
+{% if nur_familie %}{% with hid="h_gestaltung_familie", titel="Gestaltung für alle", punkte=["Hier stellen Mama und Papa ein, wie der Kalender für alle aussieht: Leiste, Hintergrund, Kalender-Bild, Geburtstags-Kachel, Darstellung.", "Das gilt auch für den Wandbildschirm ohne Anmeldung.", "Jeder kann unter „Gestaltung“ für sich selbst etwas anderes wählen."] %}{% include "neu_hilfe.html" %}{% endwith %}{% endif %}
+
+{# Schritt 89: eigene Personenfarbe, jeder wählt selbst #}
+{# 21.11.2026 (Wunsch „Beispiele überall“): kleine Beispiele unter jeder Einstellung – zeigen, wie es aussieht #}
+{% from "figuren.html" import zappel_maenner, kampf_maenner, sticki_welt, wabbel_welt, figuren_stil %}
+<style>
+  .bsp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 2px; padding: 8px 12px; border-radius: 12px;
+         background: #f6f8fc; border: 1px dashed #c5cbe0; font-size: .9rem; color: #444; }
+  .bsp-t { font-size: .7rem; font-weight: bold; color: #8a4b00; background: #fff3e0; border-radius: 8px; padding: 2px 8px; text-transform: uppercase; letter-spacing: .04em; }
+  .bsp-termin { display: inline-block; padding: 4px 10px; border-left: 4px solid #999; border-radius: 6px; background: #fff; font-weight: bold; color: #222; }
+  .bsp-termin small { font-weight: normal; color: #666; margin-right: 6px; }
+  .bsp-kreis { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #999; background: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+  .bsp-hops { display: inline-block; animation: bspHops 1s ease-in-out infinite; }
+  @keyframes bspHops { 50% { transform: translateY(-5px) rotate(-8deg); } }
+  .bsp-tag { position: relative; display: inline-flex; flex-direction: column; justify-content: flex-start; width: 92px; height: 54px; padding: 4px 6px;
+             border-radius: 10px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12); font-size: .72rem; color: #333; box-sizing: border-box; vertical-align: middle; }
+  .bsp-tag b { font-size: .75rem; }
+  .bsp-bild { position: relative; width: 96px; height: 58px; border-radius: 8px; background: #1d2333; display: inline-block; overflow: hidden; }
+  .bsp-bild i { position: absolute; background: var(--farbe-haupt); border-radius: 3px; }
+  .bsp-bild.lage-links i { left: 3px; top: 3px; bottom: 3px; width: 10px; }
+  .bsp-bild.lage-rechts i { right: 3px; top: 3px; bottom: 3px; width: 10px; }
+  .bsp-bild.lage-unten i { left: 3px; right: 3px; bottom: 3px; height: 10px; }
+  .bsp-bild.lage-oben i { left: 3px; right: 3px; top: 3px; height: 10px; }
+  .bsp-bild.lage-feld_links i { left: 3px; bottom: 3px; width: 22px; height: 18px; }
+  .bsp-bild.lage-feld_rechts i { right: 3px; bottom: 3px; width: 22px; height: 18px; }
+  .bsp-kopf { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 12px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .bsp-kopf b { font-size: 1.1rem; }
+  .bsp-kopf small { display: block; line-height: 1.25; color: #555; }
+  .bsp-zelle { position: relative; width: 120px; height: 44px; border-radius: 10px; background: #2b3040; display: inline-block; vertical-align: middle; }
+  .bsp-zelle small { position: absolute; left: 6px; top: 4px; color: #cfd6ea; font-size: .68rem; }
+  .bsp-rahmen-atmen { animation: bspAtmen 3s ease-in-out infinite; }
+  .bsp-rahmen-puls { animation: bspPuls 1.6s ease-out infinite; }
+  .bsp-rahmen-farbe { animation: bspFarbe 6s linear infinite; }
+  .bsp-rahmen-regenbogen { animation: bspFarbe 3s linear infinite; }
+  @keyframes bspAtmen { 50% { outline-offset: 5px; } }
+  @keyframes bspPuls { 0% { outline-offset: 2px; } 60% { outline-offset: 7px; outline-color: transparent; } 100% { outline-offset: 2px; } }
+  @keyframes bspFarbe { 0% { outline-color: #e53935; } 33% { outline-color: #43a047; } 66% { outline-color: #1e88e5; } 100% { outline-color: #e53935; } }
+  {{ figuren_stil() }}
+</style>
+{% if not nur_familie %}
+<div class="karte">
+  <h3>🖍 Meine Farbe</h3>
+  <p><small>In dieser Farbe erscheinen deine Termine und Aufgaben im Kalender und dein Kreis oben.</small></p>
+  <form method="post" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <input type="hidden" name="aktion" value="meine_farbe">
+    <input type="color" name="wert" value="{{ current_user.farbe }}" style="width:70px; height:44px; margin:0; padding:2px;">
+    <button type="submit" style="width:auto; margin:0;">💾 Speichern</button>
+  </form>
+  {# Farben der anderen, damit nicht zwei dieselbe nehmen #}
+  <p style="margin:12px 0 0;"><small>Farben der anderen:</small><br>
+    {% for p in personen if p.id != current_user.id %}
+    <span style="display:inline-flex; align-items:center; gap:5px; margin:6px 14px 0 0;"><span class="punkt" style="background:{{ p.farbe }}"></span>{{ p.emoji }} {{ p.name }}</span>
+    {% endfor %}
+    <span style="display:inline-flex; align-items:center; gap:5px; margin:6px 14px 0 0;"><span class="punkt" style="background:#999"></span>Ganze Familie</span>
+  </p>
+  <div class="bsp"><span class="bsp-t">Beispiel</span>
+    <span class="bsp-termin" style="border-left-color:{{ current_user.farbe }}; background:color-mix(in srgb, {{ current_user.farbe }} 16%, #fff);"><small>16:45</small>Fußballtraining</span>
+    <span class="bsp-kreis" style="border-color:{{ current_user.farbe }}">{{ current_user.emoji }}</span> <small>so sehen deine Termine und dein Kreis aus</small></div>
+</div>
+
+{# Schritt 113: eigene Zeit bis zur automatischen Abmeldung (Zahlrad) #}
+<div class="karte">
+  <h3>✨ Bewegte Emojis für mich</h3>
+  <p><small>Ruckelt dein Gerät, kannst du die bewegten Emojis für dich ausschalten. Welche Bereiche überhaupt Emojis zeigen, legen die Eltern unter 🖥 Wandbildschirm → Gestaltung für alle → 🖥 Darstellung fest.</small></p>
+  {% set pers = anim_emoji_pers() %}
+  <form method="post" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+    <input type="hidden" name="aktion" value="anim_emoji">
+    <button type="submit" name="wert" value="std" style="width:auto; margin:0;{% if pers != '0' %} outline:3px solid var(--farbe-gut);{% endif %}">✨ An</button>
+    <button type="submit" name="wert" value="0" style="width:auto; margin:0; background:#777;{% if pers == '0' %} outline:3px solid var(--farbe-gut);{% endif %}">Aus</button>
+  </form>
+  <div class="bsp"><span class="bsp-t">Beispiel</span><span class="bsp-hops">🎉</span> <small>„An“: Emojis bewegen sich</small> · <span>🎉</span> <small>„Aus“: sie stehen still</small></div>
+</div>
+
+{% endif %}{# Ende „Meine Farbe“ / bewegte Emojis #}
+{# 19.11.2026 (Wunsch): „Mein Platzhalter oben“ entfernt – am eigenen Platz steht jetzt das eigene Foto mit Stempel „angemeldet“ #}
+
+{% if current_user.ist_eltern and nur_familie %}
+{# Schritt 103: Teil nur für Eltern - Kinder sehen ihn nicht und dürfen ihn nicht ändern #}
+<div id="tabFamilie">  {# Schritt 119 #}
+{# Schritt 107: Farbe der Leiste (nur Eltern) #}
+<div class="karte" id="leistenfarbe" style="border-left:6px solid #f0a020; border-radius:0 12px 12px 0;">
+  <h3>🎨 Farbe der Leiste oben <span style="display:inline-block; font-size:.75rem; padding:3px 10px; border-radius:12px; background:#e3f2fd; color:#0d47a1; vertical-align:middle;">🏠 für alle · nur Eltern</span></h3>
+  <p><small>Beim Ziehen am Farbwähler ändert sich die Leiste oben sofort zur Probe. Gespeichert wird erst mit „Speichern“.</small></p>
+  <form method="post" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <input type="hidden" name="aktion" value="leiste_farbe">
+    <input type="color" name="wert" id="leisteFarbe" value="{{ leiste_farbe() }}" style="width:70px; height:44px; margin:0; padding:2px;">
+    <button type="submit" style="width:auto; margin:0;">💾 Speichern</button>
+    <button type="submit" name="standard" value="1" style="width:auto; margin:0; background:#888;">↺ Standard-Blau</button>
+  </form>
+  <script>
+    (function () {  // Live-Vorschau: Leiste oben und Beispiel-Leiste einfärben
+      var f = document.getElementById("leisteFarbe");
+      f.addEventListener("input", function () {
+        var h = document.querySelector("header"); if (h) { h.style.background = f.value; }
+        var v = document.getElementById("leisteVorschau"); if (v) { v.style.background = f.value; }
+      });
+    })();
+  </script>
+</div>
+
+{# Schritt 125: Hintergrund aller Seiten (nur Eltern) #}
+{% set hg = hintergrund() %}
+<div class="karte" id="hintergrund" style="border-left:6px solid #f0a020; border-radius:0 12px 12px 0;">
+  <h3>🌄 Hintergrund <span style="display:inline-block; font-size:.75rem; padding:3px 10px; border-radius:12px; background:#e3f2fd; color:#0d47a1; vertical-align:middle;">🏠 für alle · nur Eltern</span></h3>
+  <p><small>Farbe und auf Wunsch ein Foto für den Hintergrund aller Seiten. Der Schleier hellt das Foto auf, damit alles gut lesbar bleibt. Änderungen siehst du sofort in der Beispielansicht und auf dieser Seite, gespeichert wird erst mit „Speichern“.</small></p>
+  <style>
+    .hg-vorschau { height: 170px; border-radius: 12px; border: 1px solid #ccd; overflow: hidden; margin-bottom: 10px;
+                   background-size: cover; background-position: center; }
+    .hg-leiste { height: 28px; color: #fff; font-weight: bold; font-size: .85rem; display: flex; align-items: center; padding: 0 10px; }
+    .hg-karten { display: flex; gap: 8px; padding: 12px; }
+    .hg-karten div { flex: 1; height: 100px; background: #fff; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+  </style>
+  <div class="hg-vorschau" id="hgVorschau" style="{{ hintergrund_stil()|replace('background-attachment: fixed;', '') }}">
+    <div class="hg-leiste" id="hgLeiste" style="background:{{ leiste_farbe() }};">🏠 Familienkalender</div>
+    <div class="hg-karten"><div></div><div></div><div></div><div></div></div>
+  </div>
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="aktion" value="hintergrund">
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <label style="margin:0;">Farbe</label>
+      <input type="color" name="wert" id="hgFarbe" value="{{ hg.farbe }}" style="width:70px; height:44px; margin:0; padding:2px;">
+    </div>
+    <label>Foto (freiwillig)</label>
+    <input type="file" name="bild" id="hgBild" accept="image/*">
+    {% if hg.bild %}<label><input type="checkbox" name="bild_weg" value="1" id="hgWeg" style="width:auto"> Foto entfernen</label>{% endif %}
+    <label>Schleier über dem Foto: <b id="hgSchWert">{{ hg.schleier }}</b> %</label>
+    <input type="range" name="schleier" id="hgSchleier" min="0" max="85" step="5" value="{{ hg.schleier }}">
+    <button type="submit">💾 Hintergrund speichern</button>
+    <button type="submit" name="standard" value="1" style="background:#888;">↺ Wie am Anfang</button>
+  </form>
+  <script>
+    (function () {  // Live-Vorschau: Beispielansicht und diese Seite
+      var farbe = document.getElementById("hgFarbe"), bild = document.getElementById("hgBild");
+      var sch = document.getElementById("hgSchleier"), weg = document.getElementById("hgWeg");
+      var vorschau = document.getElementById("hgVorschau");
+      var altesBild = {{ ("'/hintergrund-bild?v=" ~ hg.bild ~ "'") if hg.bild else "null" }}, neuesBild = null;
+      function anwenden() {
+        var url = neuesBild || ((weg && weg.checked) ? null : altesBild), s = sch.value / 100;
+        document.getElementById("hgSchWert").textContent = sch.value;
+        [document.body, vorschau].forEach(function (z) {
+          z.style.backgroundColor = farbe.value;
+          if (url) {
+            z.style.backgroundImage = "linear-gradient(rgba(255,255,255," + s + "),rgba(255,255,255," + s + ")),url('" + url + "')";
+            z.style.backgroundSize = "cover"; z.style.backgroundPosition = "center";
+          } else { z.style.backgroundImage = "none"; }
+        });
+      }
+      bild.addEventListener("change", function () {
+        neuesBild = bild.files && bild.files[0] ? URL.createObjectURL(bild.files[0]) : null;
+        anwenden();
+      });
+      [farbe, sch].forEach(function (e) { e.addEventListener("input", anwenden); });
+      if (weg) { weg.addEventListener("change", anwenden); }
+      // Leistenfarbe aus der Karte darüber auch in der Beispielansicht zeigen
+      var lf = document.getElementById("leisteFarbe");
+      if (lf) { lf.addEventListener("input", function () { document.getElementById("hgLeiste").style.background = lf.value; }); }
+    })();
+  </script>
+</div>
+
+<div class="karte" id="kalenderbild" style="border-left:6px solid #f0a020; border-radius:0 12px 12px 0;">
+  <h3>🏠 Bild des Familienkalenders <span style="display:inline-block; font-size:.75rem; padding:3px 10px; border-radius:12px; background:#e3f2fd; color:#0d47a1; vertical-align:middle;">🏠 für alle · nur Eltern</span></h3>
+  <p><small>Ersetzt das 🏠 oben links in der blauen Leiste. Am besten ein quadratisches Bild, gerne mit durchsichtigem Hintergrund.</small></p>
+  <div id="leisteVorschauZeile" style="display:flex; align-items:flex-start; gap:12px; margin-bottom:{{ ([8, kopfbild_stil().groesse - 42]|max) if kalender_bild() else 8 }}px;">
+    <span>Jetzt:</span>
+    <span id="leisteVorschau" style="background:{{ leiste_farbe() }}; color:#fff; border-radius:10px; position:relative; height:54px; box-sizing:border-box; padding:0 12px 0 {{ (kopfbild_stil().groesse + 20) if kalender_bild() else 12 }}px; display:inline-flex; align-items:center; gap:8px; font-weight:bold; vertical-align:top;">
+      {% if kalender_bild() %}<img src="/kopfbild?v={{ kalender_bild() }}" alt="" style="height:{{ kopfbild_stil().groesse }}px; width:{{ kopfbild_stil().groesse }}px; object-fit:cover; border-radius:{{ '50%' if kopfbild_stil().form == 'rund' else '8px' }}; border:2px solid #fff; box-sizing:border-box; position:absolute; left:12px; top:{{ [4, (54 - kopfbild_stil().groesse) // 2]|max }}px; z-index:1;">{% else %}🏠{% endif %} Familienkalender</span>
+  </div>
+  {# Schritt 106: Form und Größe mit Live-Vorschau #}
+  {% set ks = kopfbild_stil() %}
+  <form method="post" style="margin:4px 0 16px;">
+    <input type="hidden" name="aktion" value="kopfbild_stil">
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
+      <span>Form:</span>
+      <label class="dm-wahl"><input type="radio" name="form" value="rund" {% if ks.form == 'rund' %}checked{% endif %}> ⚪ rund</label>
+      <label class="dm-wahl"><input type="radio" name="form" value="eckig" {% if ks.form == 'eckig' %}checked{% endif %}> ⬛ eckig</label>
+    </div>
+    <label>Größe: <b id="kbGrWert">{{ ks.groesse }}</b> px</label>
+    <input type="range" name="groesse" id="kbGroesse" min="24" max="90" step="1" value="{{ ks.groesse }}">
+    <button type="submit">💾 Form und Größe speichern</button>
+  </form>
+  <script>
+    (function () {  // Vorschau sofort anpassen (Beispiel-Leiste und echte Leiste oben)
+      var regler = document.getElementById("kbGroesse"), wert = document.getElementById("kbGrWert");
+      function anwenden() {
+        var g = regler.value, rund = document.querySelector('input[name="form"][value="rund"]').checked;
+        wert.textContent = g;
+        document.querySelectorAll('img[src^="/kopfbild"]').forEach(function (b) {
+          b.style.width = g + "px"; b.style.height = g + "px";
+          b.style.top = Math.max(4, Math.floor((54 - g) / 2)) + "px";  // Schritt 108: oben links verankert
+          b.style.borderRadius = rund ? "50%" : "8px";
+        });
+        var t = document.querySelector("header strong");  // Schritt 108: Schriftzug rückt mit
+        if (t && t.querySelector('img[src^="/kopfbild"]')) { t.style.paddingLeft = (+g + 14) + "px"; }
+        var v = document.getElementById("leisteVorschau");
+        if (v && v.querySelector("img")) { v.style.paddingLeft = (+g + 20) + "px"; }
+        var z = document.getElementById("leisteVorschauZeile");
+        if (z) { z.style.marginBottom = Math.max(8, g - 42) + "px"; }
+        var cv = document.getElementById("kbCanvas");
+        if (cv) { cv.style.borderRadius = rund ? "50%" : "18px"; }  // Ausschnitt-Fenster passend
+      }
+      regler.addEventListener("input", anwenden);
+      document.querySelectorAll('input[name="form"]').forEach(function (r) { r.addEventListener("change", anwenden); });
+    })();
+  </script>
+  {# Schritt 104: Bild wählen, dann Ausschnitt festlegen (wie beim Profilbild) #}
+  <label>Bild auswählen, danach Ausschnitt festlegen</label>
+  <input type="file" accept="image/*" onchange="kbZuschnitt(this)">
+  <style>
+    dialog#kbDialog { border: none; border-radius: 16px; padding: 18px; width: min(340px, 94vw); box-shadow: 0 8px 30px rgba(0,0,0,.3); text-align: center; }
+    dialog#kbDialog::backdrop { background: rgba(0,0,0,.45); }
+    #kbCanvas { width: 280px; height: 280px; border-radius: {{ '50%' if kopfbild_stil().form == 'rund' else '18px' }}; border: 4px solid var(--farbe-haupt); touch-action: none; cursor: grab; margin: 12px 0;
+                background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 20px 20px; }  /* Karomuster = durchsichtig */
+  </style>
+  <dialog id="kbDialog">
+    <h3>Ausschnitt für das Kalender-Bild</h3>
+    <small>Bild verschieben und mit dem Regler (oder Mausrad) zoomen.</small>
+    <canvas id="kbCanvas" width="256" height="256"></canvas>
+    <input type="range" id="kbZoom" min="1" max="5" step="0.01" value="1">
+    <button type="button" id="kbSpeichern">💾 Speichern</button>
+    <button type="button" id="kbAbbrechen" style="background:#999;">Abbrechen</button>
+  </dialog>
+  <script>
+    (function () {
+      var G = 256;  // Kantenlänge des fertigen Bildes in Pixeln
+      var dlg = document.getElementById("kbDialog"), cv = document.getElementById("kbCanvas");
+      var ctx = cv.getContext("2d"), zoom = document.getElementById("kbZoom");
+      var bild = null, s = 1, minS = 1, ox = 0, oy = 0, zieht = false, lx = 0, ly = 0;
+      function begrenzen() {  // Bild muss das Quadrat immer ganz füllen
+        var w = bild.naturalWidth * s, h = bild.naturalHeight * s;
+        ox = Math.min(0, Math.max(G - w, ox));
+        oy = Math.min(0, Math.max(G - h, oy));
+      }
+      function zeichnen() {
+        ctx.clearRect(0, 0, G, G);  // durchsichtig lassen
+        ctx.drawImage(bild, ox, oy, bild.naturalWidth * s, bild.naturalHeight * s);
+      }
+      window.kbZuschnitt = function (eingabe) {
+        var datei = eingabe.files && eingabe.files[0];
+        if (!datei) { return; }
+        var b = new Image();
+        b.onload = function () {
+          bild = b;
+          minS = Math.max(G / b.naturalWidth, G / b.naturalHeight);
+          s = minS;
+          ox = (G - b.naturalWidth * s) / 2;
+          oy = (G - b.naturalHeight * s) / 2;
+          zoom.value = 1;
+          zeichnen();
+          dlg.showModal();
+          eingabe.value = "";
+        };
+        b.onerror = function () { alert("Das Bild konnte nicht gelesen werden. Bitte JPG oder PNG verwenden."); eingabe.value = ""; };
+        b.src = URL.createObjectURL(datei);
+      };
+      function zoomen(wert) {  // um die Mitte zoomen
+        var cx = (G / 2 - ox) / s, cy = (G / 2 - oy) / s;
+        s = minS * wert;
+        ox = G / 2 - cx * s;
+        oy = G / 2 - cy * s;
+        begrenzen();
+        zeichnen();
+      }
+      zoom.addEventListener("input", function () { zoomen(parseFloat(zoom.value)); });
+      cv.addEventListener("wheel", function (e) {
+        e.preventDefault();
+        var neu = Math.min(5, Math.max(1, parseFloat(zoom.value) - e.deltaY * 0.002));
+        zoom.value = neu;
+        zoomen(neu);
+      }, { passive: false });
+      // Verschieben mit Maus oder Finger (Anzeige 280 px, Bild 256 px -> umrechnen)
+      cv.addEventListener("pointerdown", function (e) { zieht = true; lx = e.clientX; ly = e.clientY; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; });
+      cv.addEventListener("pointermove", function (e) {
+        if (!zieht) { return; }
+        var f = G / cv.clientWidth;
+        ox += (e.clientX - lx) * f;
+        oy += (e.clientY - ly) * f;
+        lx = e.clientX; ly = e.clientY;
+        begrenzen();
+        zeichnen();
+      });
+      function loslassen() { zieht = false; cv.style.cursor = "grab"; }
+      cv.addEventListener("pointerup", loslassen);
+      cv.addEventListener("pointercancel", loslassen);
+      document.getElementById("kbAbbrechen").addEventListener("click", function () { dlg.close(); });
+      document.getElementById("kbSpeichern").addEventListener("click", function () {
+        cv.toBlob(function (blob) {  // Ausschnitt als PNG an die Gestaltung schicken
+          var f = new FormData();
+          f.append("aktion", "kalender_bild");
+          f.append("bild", blob, "kalender.png");
+          fetch("/meine-ansicht", { method: "POST", body: f, credentials: "same-origin" })
+            .then(function () { location.href = "/gestaltung-familie#kalenderbild"; location.reload(); })
+            .catch(function () { alert("Hochladen fehlgeschlagen."); });
+        }, "image/png");
+      });
+    })();
+  </script>
+  {% if kalender_bild() %}
+  <form method="post">
+    <input type="hidden" name="aktion" value="kalender_bild">
+    <button type="submit" name="bild_weg" value="1" style="background:#888;">↺ Wieder 🏠 anzeigen</button>
+  </form>
+  {% endif %}
+</div>
+
+{# Schritt 197: Geburtstags-Kachel #}
+{% set gst = gb_kachel_stil() %}
+<div class="karte" id="gbkachel" style="border-left:6px solid #f0a020; border-radius:0 12px 12px 0;">
+  <style>
+    .gbk-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 0; border-top: 1px solid #eee; }
+    .gbk-zeile > b { flex: 0 0 70px; }
+    label.gbk-wahl { display: inline-flex !important; align-items: center; gap: 4px; margin: 0 !important;
+                     border: 2px solid #ddd; border-radius: 16px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+    label.gbk-wahl:has(input:checked) { border-color: var(--farbe-haupt); background: var(--farbe-haupt-hell); font-weight: bold; }
+    label.gbk-wahl input { width: auto; margin: 0 !important; }
+  </style>
+  <h3>🎂 Geburtstags-Kachel <span style="display:inline-block; font-size:.75rem; padding:3px 10px; border-radius:12px; background:#e3f2fd; color:#0d47a1; vertical-align:middle;">🏠 für alle · nur Eltern</span></h3>
+  <p><small>Wie Foto und Torte unten in der Geburtstags-Kachel erscheinen. Den Ausschnitt eines Fotos legst du auf der Seite
+    <a href="/geburtstage">Geburtstage</a> beim jeweiligen Eintrag fest.</small></p>
+  <div class="bsp"><span class="bsp-t">Beispiel</span><span class="bsp-tag" style="width:110px; height:58px; background:#fde4ef; align-items:center; justify-content:center; text-align:center;"><span style="font-size:1.2rem;">🎂</span><b>Oma Gerda</b><span>wird 70 · 12 Tage</span></span> <small>Foto und Torte stellst du unten ein</small></div>
+  <form method="post">
+    <input type="hidden" name="aktion" value="gb_kachel">
+    <div class="gbk-zeile"><b>Foto</b><div style="display:flex; flex-wrap:wrap; gap:6px;">
+      {% for k, t in gb_foto_stufen %}<label class="gbk-wahl"><input type="radio" name="gb_foto" value="{{ k }}" {% if gst.foto == k %}checked{% endif %}>{{ t }}</label>{% endfor %}
+    </div></div>
+    <div class="gbk-zeile"><b>Torte 🎂</b><div style="display:flex; flex-wrap:wrap; gap:6px;">
+      {% for k, t in gb_torte_stufen %}<label class="gbk-wahl"><input type="radio" name="gb_torte" value="{{ k }}" {% if gst.torte == k %}checked{% endif %}>{{ t }}</label>{% endfor %}
+    </div></div>
+    <p><small>Bei „füllt die Kachel“ liegt das Foto hinter Torte und Text. „Neben dem Foto“ hält die Torte groß.</small></p>
+    <button type="submit">💾 Speichern</button>
+  </form>
+</div>
+
+{# Schritt 168: Nachtmodus #}
+<div class="karte" id="darstellung" style="border-left:6px solid #f0a020; border-radius:0 12px 12px 0;">
+  <style>
+    .dm-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 0; border-top: 1px solid #eee; }
+    .dm-name { flex: 1 1 180px; }
+    label.dm-wahl { display: inline-flex !important; align-items: center; gap: 4px; margin: 0 !important;
+                    border: 2px solid #ddd; border-radius: 16px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+    label.dm-wahl:has(input:checked) { border-color: var(--farbe-haupt); background: var(--farbe-haupt-hell); font-weight: bold; }
+    label.dm-wahl input { width: auto; margin: 0 !important; }
+  </style>
+  <h3>🖥 Darstellung <span style="display:inline-block; font-size:.75rem; padding:3px 10px; border-radius:12px; background:#e3f2fd; color:#0d47a1; vertical-align:middle;">🏠 für alle · nur Eltern</span></h3>
+  <p><small>Für jeden Bereich: bewegt, normal oder keine. Gilt für alle Geräte und den Kiosk.</small></p>
+  <div class="bsp"><span class="bsp-t">Beispiel</span><span class="bsp-hops">🍕</span> <small>bewegt</small> · <span>🍕</span> <small>normal</small> · <span style="color:#999;">–</span> <small>keine (nur Text)</small></div>
+  {% set modi = emoji_modi() %}
+  <form method="post">
+    <input type="hidden" name="aktion" value="darstellung">
+    {% for key, name, info in emoji_bereiche %}
+    <div class="dm-zeile">
+      <div class="dm-name"><b>{{ name }}</b><br><small style="color:#777;">{{ info }}</small></div>
+      <div>
+        {% for wert, txt in [("bewegt", "✨ bewegt"), ("normal", "🙂 normal"), ("aus", "🚫 keine")] %}
+        <label class="dm-wahl"><input type="radio" name="{{ key }}" value="{{ wert }}" {% if modi[key] == wert %}checked{% endif %}>{{ txt }}</label>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    {# Schritt 124: Stärke des Nachwippens #}
+    <div class="dm-zeile">
+      <div class="dm-name"><b>Nachwippen der Animationen</b><br><small style="color:#777;">beim Hereingleiten von Leiste und Menü</small></div>
+      <div>
+        {% for name, faktor in wackel_stufen %}
+        <label class="dm-wahl"><input type="radio" name="wackeln" value="{{ loop.index0 }}" {% if wackel_stufe() == loop.index0 %}checked{% endif %}>{{ name }}</label>
+        {% endfor %}
+      </div>
+    </div>
+    {# Schritt 196: Wackel-Animationen einzeln #}
+    {% set wan = wackel_an() %}
+    <div class="dm-zeile">
+      <div class="dm-name"><b>Wackel-Animationen</b><br><small style="color:#777;">Häkchen = wackelt, ohne Häkchen = steht still</small></div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;">
+        {% for k, name, info in wackel_schalter %}
+        <label class="dm-wahl" title="{{ info }}"><input type="checkbox" name="wk_{{ k }}" value="1" {% if wan[k] %}checked{% endif %}>{{ name }}</label>
+        {% endfor %}
+      </div>
+    </div>
+    {# Schritt 112: Uhr im Bildschirmschoner #}
+    <div class="dm-zeile">
+      <div class="dm-name"><b>Uhr im Bildschirmschoner</b><br><small style="color:#777;">unten rechts, darunter der Power-Knopf zum Beenden</small></div>
+      <div>
+        <label class="dm-wahl"><input type="radio" name="schoner_uhr" value="digital" {% if schoner_uhr() == 'digital' %}checked{% endif %}>🔢 digital</label>
+        <label class="dm-wahl"><input type="radio" name="schoner_uhr" value="analog" {% if schoner_uhr() == 'analog' %}checked{% endif %}>🕰 analog</label>
+        <label class="dm-wahl"><input type="radio" name="schoner_uhr" value="flip" {% if schoner_uhr() == 'flip' %}checked{% endif %}>🗂 Flip-Uhr</label>
+      </div>
+    </div>
+    {# test003: Bild des Tages (Wikipedia, frei lizenziert) im Bildschirmschoner #}
+    <div class="dm-zeile">
+      <div class="dm-name"><b>Bilder im Bildschirmschoner</b><br><small style="color:#777;">beliebig kombinierbar – freie Bilder von Wikipedia/Wikimedia, immer mit Urheber und Lizenz</small></div>
+      <div>
+        <input type="hidden" name="schoner_quellen_formular" value="1">
+        {% set sq = schoner_quellen() %}
+        {% for k, name in schoner_quellen_alle %}
+        <label class="dm-wahl"><input type="checkbox" name="schoner_quelle" value="{{ k }}" {% if k in sq %}checked{% endif %}>{{ name }}</label>
+        {% endfor %}
+        {# 23.11.2026 (Wunsch): einzelne Bildschirm-Hintergründe auch hier als Bildschirmschoner wählbar #}
+        <div style="margin-top:8px;"><label style="margin:0 0 2px; font-weight:bold;">🎨 Welcher Hintergrund im Schoner?</label>
+          <select name="schoner_hg_paket" id="schonerHgWahl" data-wert="{{ schoner_hg_paket() }}" style="max-width:340px;">
+            <option value="">🔀 alle im Wechsel</option></select>
+          <small style="display:block; color:#777;">Gilt, wenn „🎨 Animierte Hintergründe“ angehakt ist (wählt man hier einen aus, wird es automatisch angehakt).
+            Auch direkt im laufenden Schoner über 🖼 wählbar.</small></div>
+        <script>
+          (function () {
+            var s = document.getElementById("schonerHgWahl");
+            function fuellen() {
+              if (!window.HG || !HG.PAKETE) { return setTimeout(fuellen, 200); }
+              HG.PAKETE.forEach(function (p) {
+                var id = p.id || p[0], name = p.name || p[1];
+                if (!id || /^farbe_/.test(id) || id === "eigene_fotos") { return; }
+                var o = document.createElement("option"); o.value = id; o.textContent = name; s.appendChild(o);
+              });
+              s.value = s.dataset.wert || "";
+            }
+            fuellen();
+          })();
+        </script>
+      </div>
+    </div>
+    {# test003 (Wunsch): Laufband „noch X Aufgaben“ im Schoner – mit Emoji oder Profilfoto #}
+    <div class="dm-zeile">
+      <div class="dm-name"><b>Laufband „offene Aufgaben“ im Schoner</b><br><small style="color:#777;">was vor dem Namen steht</small></div>
+      <div>
+        {% set bb = schoner_band_bild() %}
+        <label class="dm-wahl"><input type="radio" name="schoner_band_bild" value="emoji" {% if bb == 'emoji' %}checked{% endif %}>🙂 Emoji</label>
+        <label class="dm-wahl"><input type="radio" name="schoner_band_bild" value="foto" {% if bb == 'foto' %}checked{% endif %}>📷 Profilfoto (ohne Foto: Emoji)</label>
+      </div>
+    </div>
+    {# test003 (Wunsch 16.11.): Fotos im Bildschirmschoner langsam bewegen (rein/raus zoomen, seitlich wandern) #}
+    <div class="dm-zeile">
+      <div class="dm-name"><b>Bewegung der Fotos im Bildschirmschoner</b><br><small style="color:#777;">langsam hinein/hinaus zoomen und seitlich wandern</small></div>
+      <div>
+        {% set sb = schoner_bewegung() %}
+        {% for w, name in schoner_bewegung_wahl.items() %}
+        <label class="dm-wahl"><input type="radio" name="schoner_bewegung" value="{{ w }}" {% if sb == w %}checked{% endif %}>{{ name }}</label>
+        {% endfor %}
+      </div>
+    </div>
+    {# test003 (Wunsch 16.11.): statt Trichter lieber gleiten – oder fallen und hüpfen wie beim alten Solitär #}
+    <div class="dm-zeile">
+      <div class="dm-name"><b>Animation beim Anmelden</b><br><small style="color:#777;">wie das angetippte Bild zur Anmeldekarte fliegt</small></div>
+      <div>
+        {% set aa = anmelde_animation() %}
+        {% for w, name in anmelde_animationen.items() %}
+        <label class="dm-wahl"><input type="radio" name="anmelde_animation" value="{{ w }}" {% if aa == w %}checked{% endif %}>{{ name }}</label>
+        {% endfor %}
+      </div>
+    </div>
+    {# test003 (Wunsch 16.11.): Weiß auf Weiß ist schlecht lesbar – Schrift der Countdown-Karten wählbar #}
+    <div class="dm-zeile">
+      <div class="dm-name"><b>Schrift auf den Countdown-Karten</b><br><small style="color:#777;">Automatisch: helle Karten dunkle Schrift, dunkle Karten weiße</small></div>
+      <div>
+        {% set cs = cd_schrift() %}
+        {% for w, name in cd_schrift_wahl.items() %}
+        <label class="dm-wahl"><input type="radio" name="cd_schrift" value="{{ w }}" {% if cs == w %}checked{% endif %}>{{ name }}</label>
+        {% endfor %}
+      </div>
+    </div>
+    <button type="submit">💾 Speichern</button>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="submit" name="alle" value="bewegt" style="width:auto; background:#888;">Alle ✨ bewegt</button>
+      <button type="submit" name="alle" value="normal" style="width:auto; background:#888;">Alle 🙂 normal</button>
+      <button type="submit" name="alle" value="aus" style="width:auto; background:#888;">Alle 🚫 keine</button>
+    </div>
+  </form>
+  <p><small>Bei „keine“ bleiben Knöpfe, die nur aus einem Emoji bestehen (z. B. 👑 oder ✏️), sichtbar.
+    Bewegte Emojis: „Noto Animated Emoji“ von Google, Lizenz CC BY 4.0.</small></p>
+</div>
+</div>{# Ende tabFamilie #}
+{% endif %}
+{% if not nur_familie %}
+
+{# Schritt 180: Wochenansicht waagerecht / senkrecht #}
+<div class="karte">
+  <h3>🗂 Wochenansicht</h3>
+  <p><small>Tage untereinander, jede Person hat eine eigene Spalte.</small></p>
+  {# Schritt 190: Einfärben (beide Ansichten) #}
+  <p style="margin:12px 0 4px;"><b>🎨 „Heute“ einfärben</b> <small>(in der Farbe für heute)</small></p>
+  <form method="post" style="display:flex; gap:8px; flex-wrap:wrap;">
+    <input type="hidden" name="aktion" value="heute_fuellung">
+    {% for k, n in [("aus", "aus"), ("leicht", "leicht"), ("kraeftig", "kräftig")] %}
+    <button type="submit" name="wert" value="{{ k }}" style="width:auto; margin:0; padding:8px 12px; {% if heute_fuellung() != k %}background:var(--farbe-rand); color:#333;{% endif %}">{{ n }}</button>
+    {% endfor %}
+  </form>
+  <div class="bsp"><span class="bsp-t">Beispiel</span>
+    {% for k, n, st in [("aus", "aus", 0), ("leicht", "leicht", 14), ("kraeftig", "kräftig", 35)] %}
+    <span class="bsp-tag" style="background:color-mix(in srgb, {{ heute_farbe() }} {{ st }}%, #fff); outline:2px solid {{ heute_farbe() }};{% if heute_fuellung() == k %} box-shadow:0 0 0 5px #c9d8ff;{% endif %}"><b>Heute</b>{{ n }}</span>
+    {% endfor %}</div>
+  <p style="margin:12px 0 4px;"><b>🌈 In Personenfarbe einfärben</b> <small>(Termine; senkrecht auch die Spalten)</small></p>
+  <form method="post" style="display:flex; gap:8px; flex-wrap:wrap;">
+    <input type="hidden" name="aktion" value="pers_farbig">
+    <button type="submit" name="wert" value="1" style="width:auto; margin:0; padding:8px 12px; {% if pers_farbig() != '1' %}background:var(--farbe-rand); color:#333;{% endif %}">an</button>
+    <button type="submit" name="wert" value="0" style="width:auto; margin:0; padding:8px 12px; {% if pers_farbig() != '0' %}background:var(--farbe-rand); color:#333;{% endif %}">aus</button>
+  </form>
+  <div class="bsp"><span class="bsp-t">Beispiel</span>
+    <span class="bsp-termin" style="border-left-color:{{ current_user.farbe }}; background:color-mix(in srgb, {{ current_user.farbe }} 16%, #fff);"><small>an</small>Schwimmen</span>
+    <span class="bsp-termin" style="border-left-color:#bbb;"><small>aus</small>Schwimmen</span></div>
+  {# Schritt 184: Form des Essen-Symbols #}
+  <p style="margin:12px 0 4px;"><b>🍽 Essen-Symbol an den Tagen</b></p>
+  <form method="post" style="display:flex; gap:8px; flex-wrap:wrap;">
+    <input type="hidden" name="aktion" value="essen_form">
+    <button type="submit" name="wert" value="kreis" style="width:auto; margin:0; padding:8px 12px; {% if essen_form() != 'kreis' %}background:var(--farbe-rand); color:#333;{% endif %}">⚪ Kreis</button>
+    <button type="submit" name="wert" value="eckig" style="width:auto; margin:0; padding:8px 12px; {% if essen_form() != 'eckig' %}background:var(--farbe-rand); color:#333;{% endif %}">▭ Rechteck</button>
+  </form>
+  <details style="margin-top:10px;" {% if wochen_ansicht() == 'senkrecht' %}open{% endif %}>
+    <summary style="cursor:pointer; font-weight:bold;">📐 Sichtbereich des Plans</summary>
+    {# 20.11.2026: „Zeilenhöhe“ entfernt – die Tageshöhe passt sich für alle an (wirkungslos geworden) #}
+    {# Schritt 181: Größe des Sichtbereichs #}
+    <p style="margin:12px 0 4px;"><b>↕️ Höhe des Sichtbereichs</b> <small>(der Plan scrollt in sich, die Countdowns bleiben sichtbar)</small></p>
+    <form method="post" style="display:flex; gap:8px; flex-wrap:wrap;">
+      <input type="hidden" name="aktion" value="sk_sicht">
+      {% for k, n in [("auto", "🪄 automatisch"), ("40", "40 %"), ("55", "55 %"), ("70", "70 %"), ("85", "85 %")] %}
+      <button type="submit" name="wert" value="{{ k }}" style="width:auto; margin:0; padding:8px 12px; {% if sk_sicht() != k %}background:var(--farbe-rand); color:#333;{% endif %}">{{ n }}</button>
+      {% endfor %}
+    </form>
+    <p style="margin:12px 0 4px;"><b>↔️ Breite</b></p>
+    <form method="post" style="display:flex; gap:8px; flex-wrap:wrap;">
+      <input type="hidden" name="aktion" value="sk_breite">
+      {% for k, n in [("voll", "ganze Breite"), ("90", "90 %"), ("75", "75 %"), ("60", "60 %")] %}
+      <button type="submit" name="wert" value="{{ k }}" style="width:auto; margin:0; padding:8px 12px; {% if sk_breite() != k %}background:var(--farbe-rand); color:#333;{% endif %}">{{ n }}</button>
+      {% endfor %}
+    </form>
+    {% if current_user.ist_eltern %}<p><small>Als Elternteil gilt deine Wahl auch für den Kiosk, wenn niemand angemeldet ist.</small></p>{% endif %}
+  </details>
+
+</div>
+
+{# Schritt 174: Lage des Menüs #}
+<div class="karte">
+  <h3>🧭 Menü</h3>
+  <form method="post" style="display:flex; gap:8px; flex-wrap:wrap;">
+    <input type="hidden" name="aktion" value="menue_lage">
+    <button type="submit" name="wert" value="links" style="width:auto; margin:0; padding:10px 14px; {% if menue_lage() != 'links' %}background:var(--farbe-rand); color:#333;{% endif %}">⬅️ links als Leiste</button>
+    {# test003: weitere Lagen – Leiste rechts/unten und als Feld in der Ecke #}
+    {% for w, t in [("rechts", "➡️ rechts als Leiste"), ("unten", "⬇️ unten als Leiste"), ("feld_links", "↙️ als Feld unten links"), ("feld_rechts", "↘️ als Feld unten rechts")] %}
+    <button type="submit" name="wert" value="{{ w }}" style="width:auto; margin:0; padding:10px 14px; {% if menue_lage() != w %}background:var(--farbe-rand); color:#333;{% endif %}">{{ t }}</button>
+    {% endfor %}
+    <button type="submit" name="wert" value="oben" style="width:auto; margin:0; padding:10px 14px; {% if menue_lage() != 'oben' %}background:var(--farbe-rand); color:#333;{% endif %}">⬆️ oben</button>
+  </form>
+  <div class="bsp"><span class="bsp-t">Beispiel</span><span class="bsp-bild lage-{{ menue_lage() }}"><i></i></span> <small>so sitzt dein Menü gerade auf dem Bildschirm (blau)</small></div>
+</div>
+
+{# 20.11.2026: Karte „Ansicht im Browser“ entfernt – im Browser ist es jetzt immer schnell (Wunsch) #}
+
+{# 20.11.2026 (Wunsch): bis zu 3 eigene Countdowns oben in der eigenen Gesichter-Kachel der Wochenansicht #}
+<div class="karte" id="kopfCountdowns">
+  <h3>⏳ Meine Countdowns oben <span style="display:inline-block; font-size:.8rem; padding:3px 10px; border-radius:12px; background:#fff3e0; color:#8a4b00; vertical-align:middle;">👤 nur für {{ current_user.name }}</span></h3>
+  <p><small>Oben in der Wochenansicht hat jeder eine Kachel mit seinem Foto. Hier wählst du <b>bis zu {{ KOPF_CD_MAX }}</b>
+    Countdowns, die rechts in <b>deiner</b> Kachel stehen (ausgeschrieben, mit den Tagen bis dahin).
+    Wählst du keinen, steht dort nur dein Name – dann ausgeschrieben, mit Countdowns nur der erste Vorname.
+    Neue Countdowns für die Familie legst du unter <a href="/countdowns">⏳ Countdowns</a> an.</small></p>
+  {% set kc_bsp = kopf_countdowns(current_user.id) %}
+  <div class="bsp"><span class="bsp-t">Beispiel</span><span class="bsp-kopf"><span class="bsp-kreis" style="border-color:{{ current_user.farbe }}">{{ current_user.emoji }}</span>
+    <span><b>{{ kopf_name(current_user.name, true) }}</b>{% for c in (kc_bsp or [{"emoji": "🎂", "titel": "Geburtstag", "text": "74 Tage"}]) %}<small>{{ c.emoji }} {{ c.titel }} <b>{{ c.text }}</b></small>{% endfor %}</span></span>
+    <small>{{ "deine Kachel oben, so wie gerade eingestellt" if kc_bsp else "so sähe es mit einem Countdown aus" }}</small></div>
+  {% set kw = kopf_cd_wahl(current_user.id) %}
+  <form method="post" action="/ich/kopf-countdowns" id="kopfCdForm">
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+    {% for a in kopf_countdown_angebot(current_user.id) %}
+      <label style="display:flex; align-items:center; gap:8px; padding:10px 14px; min-height:44px; box-sizing:border-box; border-radius:12px;
+                    background:{{ '#e3f2e1' if a.schluessel in kw else '#f1f1f5' }}; cursor:pointer; margin:0;">
+        <input type="checkbox" name="cd" value="{{ a.schluessel }}"{% if a.schluessel in kw %} checked{% endif %} style="width:22px; height:22px; margin:0;">
+        <span>{{ a.emoji }} {{ a.titel }} <small style="color:#666;">({{ a.datum.strftime("%d.%m.%Y") }})</small></span>
+      </label>
+    {% else %}
+      <p><small>Noch nichts zur Auswahl – trage deinen Geburtstag bei den Personen ein oder lege einen Countdown an.</small></p>
+    {% endfor %}
+    </div>
+    <button type="submit" style="width:auto; margin:0;">💾 Speichern</button>
+    <small id="kopfCdHinweis" style="margin-left:10px; color:#b45309;"></small>
+  </form>
+  <script>
+    (function () {   /* höchstens {{ KOPF_CD_MAX }} Haken – beim vierten wird der Haken verweigert und kurz erklärt */
+      var f = document.getElementById("kopfCdForm"), h = document.getElementById("kopfCdHinweis");
+      if (!f) { return; }
+      f.addEventListener("change", function (e) {
+        if (!e.target.matches('input[name="cd"]')) { return; }
+        var an = f.querySelectorAll('input[name="cd"]:checked');
+        if (an.length > {{ KOPF_CD_MAX }}) { e.target.checked = false; h.textContent = "Höchstens {{ KOPF_CD_MAX }} – nimm erst einen anderen Haken raus."; }
+        else { h.textContent = ""; }
+        e.target.closest("label").style.background = e.target.checked ? "#e3f2e1" : "#f1f1f5";
+      });
+    })();
+  </script>
+</div>
+
+<div class="karte" id="zappel">
+  <h3>🕺 Figuren in meiner Tages-Kachel <span style="display:inline-block; font-size:.8rem; padding:3px 10px; border-radius:12px; background:#fff3e0; color:#8a4b00; vertical-align:middle;">👤 nur für {{ current_user.name }}</span></h3>
+  <p><small>Kleine Figuren (etwa 7 mm) in <b>deiner</b> Kachel vom <b>heutigen</b> Tag – sie stören beim Antippen nicht.
+    <b>Zappelmänner</b>: zwei Figuren vom Siegerpodest hüpfen rechts unten.
+    <b>Lebende Stickis</b>: zwei Strichmännchen leben in deiner Tages-Kachel und machen Quatsch – nie zweimal gleich
+    (Kissenschlacht, Fernseh-Streit, Fangen, Rad schlagen, Luftballon, auf Termine springen, Wand hochklettern …).
+    <b>Eigenes GIF</b>: lade unten dein eigenes bewegtes Bild hoch – es wird automatisch klein gemacht.</small></p>
+  <div class="bsp"><span class="bsp-t">Beispiel</span>
+    <span class="bsp-zelle"><small>Zappelmänner</small>{{ zappel_maenner() }}</span>
+    <span class="bsp-zelle" style="width:260px; height:90px;"><small>Lebende Stickis</small>{{ sticki_welt() }}</span>
+    <span class="bsp-zelle" style="width:260px; height:90px;"><small>Knet-Wesen</small>{{ wabbel_welt() }}</span>
+    {% if figur_gif_stand(current_user.id) %}<span class="bsp-zelle"><small>Eigenes GIF</small><img class="fig-eigen" src="/figur/{{ current_user.id }}.webp?v={{ figur_gif_stand(current_user.id) }}" alt=""></span>{% endif %}</div>
+  {% set fa = figuren_art(current_user.id) %}{% set eig = figur_gif_stand(current_user.id) %}
+  <form method="post" action="/ich/zappel" style="display:flex; gap:8px; flex-wrap:wrap;">
+    {% for wert, text in [("0", "⬜ aus"), ("1", "🕺 Zappelmänner"), ("kampf", "🤸 Lebende Stickis"), ("wabbel", "🫧 Knet-Wesen")] + ([("gif", "🖼 Eigenes GIF")] if eig else []) %}
+    {% set an = (fa or "0") == wert %}
+    <button type="submit" name="an" value="{{ wert }}" style="width:auto; margin:0; min-height:44px; padding:10px 14px; {% if not an %}background:var(--farbe-rand); color:#333;{% endif %}">{% if an %}✅ {% endif %}{% if wert == "gif" %}<img src="/figur/{{ current_user.id }}.webp?v={{ eig }}" alt="" style="height:24px; vertical-align:middle; margin-right:4px;">{% endif %}{{ text }}</button>
+    {% endfor %}
+  </form>
+  <form method="post" action="/ich/figur-gif" enctype="multipart/form-data" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;">
+    <label style="margin:0;">🖼 {{ "Anderes GIF hochladen" if eig else "Eigenes GIF hochladen" }}:
+      <input type="file" name="gif" accept="image/gif,image/webp,image/png" required style="margin:4px 0 0;"></label>
+    <button type="submit" style="width:auto; margin:0; min-height:44px;">⬆️ Hochladen</button>
+  </form>
+</div>
+
+<div class="karte">
+  <h3>🗓 Meine Wochenansicht <span style="display:inline-block; font-size:.8rem; padding:3px 10px; border-radius:12px; background:#fff3e0; color:#8a4b00; vertical-align:middle;">👤 nur für {{ current_user.name }}</span></h3>  {# Schritt 173 #}
+  {% set eig = eigene_wochenwerte() %}
+  <p style="margin:4px 0 10px;"><small>
+    {% if eig %}Diese eigenen Werte gehen bei dir vor dem Familien-Standard
+      ({% for name, wert in eig %}{{ name }}: <b>{{ wert }}</b>{% if not loop.last %} · {% endif %}{% endfor %}).
+      {% if current_user.ist_eltern %}Den Standard für alle stellst du unter <a href="/einstellungen/woche">📅 Kalender &amp; Termine → Wochenansicht</a> ein.{% endif %}
+    {% else %}Du hast nichts Eigenes eingestellt – bei dir gilt der Familien-Standard. Sobald du hier etwas wählst, gilt es nur für dich.{% endif %}
+  </small></p>
+  {% if eig %}
+  <form method="post" action="/meine-ansicht/familien-standard" style="margin:0 0 12px;">
+    <button type="submit" style="width:auto; margin:0; background:var(--farbe-rand); color:#333;">🧹 Eigene Werte löschen – wieder Familien-Standard</button>
+  </form>
+  {% endif %}
+  <h4 class="einst-unter" style="border-top:none; padding-top:0;">🖍 Farben</h4>
+  <form method="post" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
+    <input type="hidden" name="aktion" value="heute_farbe">
+    <label style="margin:0;">Farbe für „heute“</label>
+    <input type="color" name="wert" value="{{ heute_farbe() }}" data-farbe="heute" style="width:70px; height:44px; margin:0; padding:2px;">
+    <button type="submit" style="width:auto; margin:0;">💾 Speichern</button>
+    <button type="submit" name="standard" value="1" style="width:auto; margin:0; background:#888;">↺ Standard</button>
+  </form>
+  <form method="post" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
+    <input type="hidden" name="aktion" value="tag_farbe">
+    <label style="margin:0;">Farbe für die anderen Tage</label>
+    <input type="color" name="wert" value="{{ tag_farbe() or '#ffffff' }}" data-farbe="tag" data-aktiv="{{ '1' if tag_farbe() else '0' }}" style="width:70px; height:44px; margin:0; padding:2px;">
+    <button type="submit" style="width:auto; margin:0;">💾 Speichern</button>
+    <button type="submit" name="standard" value="1" style="width:auto; margin:0; background:#888;">↺ Standard</button>
+  </form>
+  <div class="bsp" style="margin-bottom:14px;"><span class="bsp-t">Beispiel</span>
+    <span class="bsp-tag" style="outline:3px solid {{ heute_farbe() }};"><b>Sa · heute</b>Handball</span>
+    <span class="bsp-tag" style="outline:2px solid {{ tag_farbe() or '#ddd' }};"><b>So</b>Zahnarzt</span></div>
+
+  {# Schritt 160: Heute mitnehmen an/aus #}
+  <h4 class="einst-unter">🎒 „Heute mitnehmen“ in der Kachel heute</h4>
+  <form method="post" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+    <input type="hidden" name="aktion" value="mitnehmen_an">
+    <button type="submit" name="wert" value="1" style="width:auto; margin:0; padding:10px 14px; {% if not mitnehmen_an() %}background:var(--farbe-rand); color:#333;{% endif %}">anzeigen</button>
+    <button type="submit" name="wert" value="0" style="width:auto; margin:0; padding:10px 14px; {% if mitnehmen_an() %}background:var(--farbe-rand); color:#333;{% endif %}">ausblenden</button>
+  </form>
+  <div class="bsp" style="margin:-6px 0 14px;"><span class="bsp-t">Beispiel</span><span class="bsp-tag" style="width:auto; height:auto;"><b>🎒 Mitnehmen</b>Turnbeutel · Trinkflasche</span> <small>steht so in deiner heutigen Kachel</small></div>
+  {# Schritt 143: Rahmen für heute und graue vergangene Tage, jeder für sich #}
+  <h4 class="einst-unter">Rahmen um „heute“</h4>
+  <form method="post" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+    <input type="hidden" name="aktion" value="heute_rahmen">
+    {% for wert, text in [("atmen", "🌬 atmen"), ("regenbogen", "🌈 Regenbogen im Kreis"), ("puls", "💓 pulsierend (kräftig)"), ("farbe", "🎨 Farbwechsel"), ("ruhig", "▢ ruhig")] %}
+    <button type="submit" name="wert" value="{{ wert }}" class="hr-knopf hr-{{ wert }}" style="width:auto; margin:0; padding:10px 14px; {% if heute_rahmen() != wert %}background:var(--farbe-rand); color:#333;{% endif %}">{{ text }}</button>
+    {% endfor %}
+  </form>
+  {% set hr_text = {"atmen": "atmet sanft", "regenbogen": "Regenbogen", "puls": "pulsiert", "farbe": "wechselt Farbe", "ruhig": "steht still"} %}
+  <div class="bsp" style="margin:-6px 0 14px;"><span class="bsp-t">Beispiel</span><span class="bsp-tag bsp-rahmen-{{ heute_rahmen() }}" style="outline:3px solid {{ heute_farbe() }}; outline-offset:2px;"><b>Heute</b>{{ hr_text.get(heute_rahmen(), "") }}</span> <small>so sieht der Rahmen um „heute“ aus</small></div>
+  {# 20.11.2026: „Vergangene Tage grau/farbig“ entfernt – die Wochenansicht zeigt keine vergangenen Tage mehr #}
+  <h4 class="einst-unter">Tageskacheln</h4>
+  <p style="margin:0 0 6px;"><small>Die Höhe passt sich immer den Terminen an (für alle gleich). Wählbar ist nur, ob die Tage alle Infos zeigen oder nur die Titel.</small></p>
+  <div class="hoehe-wahl">
+    <div class="inhalt-schalter">
+      <span>Inhalt der Tage:</span>
+      {% for wert, text in [("auf", "📖 Aufgeklappt – alle Infos"), ("zu", "📕 Zugeklappt – nur Titel")] %}
+      <form method="post" style="margin:0;">
+        <input type="hidden" name="aktion" value="tag_inhalt">
+        <input type="hidden" name="wert" value="{{ wert }}">
+        <button type="submit" style="width:auto; margin:0; padding:10px 14px; {% if tag_inhalt() != wert %}background:var(--farbe-rand); color:#333;{% endif %}">{% if tag_inhalt() == wert %}✅ {% endif %}{{ text }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    <div class="hv-paar" data-inhalt="{{ tag_inhalt() }}">
+      <div class="hoehe-vorschau hv-heute" style="min-height:{{ tag_hoehe() }}px;">
+        <b class="hv-titel" id="hvHeuteTitel">Heute</b>
+        <div class="hv-eintrag"><b>Handball</b><br><small>17:00–18:00 · Max</small>
+          <div class="hv-zusatz" style="display:{{ 'block' if tag_hoehe() >= 280 else 'none' }};">Sporttasche mitnehmen</div></div>
+      </div>
+      <div class="hoehe-vorschau hv-morgen" style="min-height:{{ tag_hoehe() }}px;">
+        <b class="hv-titel" id="hvMorgenTitel">Morgen</b>
+        <div class="hv-eintrag"><b>Zahnarzt</b><br><small>15:00–16:00 · Lena</small></div>
+        <small class="hv-mass" id="hoeheMass">{{ tag_hoehe() }} Pixel hoch</small>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .zl-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .zl-form label { display: flex; gap: 6px; align-items: center; margin: 0; }
+    .zl-form select { width: auto; margin: 0; }
+  </style>
+  {# Schritt 137: Größe der Kacheln unten, mit Beispiel #}
+  <div style="margin-top:16px; border-top:1px solid #eee; padding-top:12px;">
+    <h4 class="einst-unter">🧱 Größe der Kacheln unten <small>(Geburtstage, Countdowns, Erledigt)</small></h4>
+    <form method="post">
+      <input type="hidden" name="aktion" value="kachel_groesse">
+      <div class="kg-knoepfe">
+        {% for wert, text in kachel_groessen %}
+        <label class="kg-wahl"><input type="radio" name="wert" value="{{ wert }}" {% if kachel_groesse() == wert %}checked{% endif %}> {{ text }}{% if wert == kachel_std %} <small>(Standard)</small>{% endif %}</label>
+        {% endfor %}
+      </div>
+      <div class="kg-vorschau">
+        {# Beispiel-Kachel: wird per Skript sofort an die gewählte Größe angepasst #}
+        <div class="kg-beispiel" id="kgBeispiel" style="--b: {{ kachel_groesse() }}px; --s: {{ kachel_groesse() / 240 }};">
+          <div class="kg-emoji">🎄</div>
+          <div class="kg-klein">noch</div>
+          <div class="kg-zahl">46</div>
+          <div class="kg-klein">Tage bis</div>
+          <div class="kg-name">Weihnachten</div>
+          <div class="kg-klein">24.12.</div>
+        </div>
+        <small>Beispiel: So groß werden die Kacheln bei dir. Erst mit 💾 Speichern wird es übernommen.</small>
+      </div>
+      <button type="submit" style="width:auto;">💾 Speichern</button>
+    </form>
+  </div>
+  <style>
+    .kg-knoepfe { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 10px; }
+    label.kg-wahl { display: inline-flex !important; align-items: center; gap: 4px; margin: 0 !important; }
+    label.kg-wahl input { width: auto; margin: 0; }
+    .kg-vorschau { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
+    /* Beispiel sieht aus wie eine Countdown-Kachel; --b = Breite, --s = Faktor zur Originalgröße */
+    .kg-beispiel { width: var(--b); box-sizing: border-box; background: #8e5ce6; color: #fff; text-align: center;
+                   border-radius: 16px; padding: calc(14px * var(--s)); box-shadow: 0 4px 12px rgba(0,0,0,.15);
+                   text-shadow: 0 1px 3px rgba(0,0,0,.35); transition: width .25s, height .25s, padding .25s;
+                   height: calc(var(--b) * 1.45);  /* Schritt 138 */ display: flex; flex-direction: column; justify-content: center; }
+    .kg-emoji { font-size: calc(80px * var(--s)); line-height: 1.1; }
+    .kg-klein { font-size: max(.72rem, calc(.95rem * var(--s))); opacity: .95; }
+    .kg-zahl { font-size: calc(2.6rem * var(--s)); font-weight: bold; line-height: 1.1; }
+    .kg-name { font-size: calc(1.1rem * var(--s)); font-weight: bold; margin-top: calc(6px * var(--s)); }
+  </style>
+  <script>
+    // Schritt 137: Beispiel-Kachel ändert sich sofort beim Antippen einer Größe
+    document.querySelectorAll('input[name="wert"]').forEach(function (r) {
+      if (!r.closest(".kg-knoepfe")) { return; }  // nur die Knöpfe für die Kachelgröße
+      r.addEventListener("change", function () {
+        var b = document.getElementById("kgBeispiel");
+        b.style.setProperty("--b", r.value + "px");
+        b.style.setProperty("--s", r.value / 240);
+      });
+    });
+  </script>
+  <form method="post" style="margin-top:16px; border-top:1px solid #eee; padding-top:12px;" onsubmit="return confirm('Alle eigenen Einstellungen zurücksetzen?');">
+    <input type="hidden" name="aktion" value="alles_standard">
+    <button type="submit" style="background:#888;">↺ Alles wie Standard</button>
+  </form>
+</div>
+
+<style>
+  .hoehe-wahl { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .hoehe-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; }
+  .hoehe-vorschau { position: relative; flex: 0 0 230px; background: #fff; border-radius: 12px; padding: 10px;
+                    box-shadow: 0 2px 6px rgba(0,0,0,.12); box-sizing: border-box; transition: min-height .25s; }
+  .hv-eintrag { border-left: 6px solid #ff8c42; background: #f7f9ff; border-radius: 6px; padding: 5px 7px;
+                margin-top: 8px; font-size: .9rem; }
+  .hv-zusatz { background: #fffbea; border-radius: 4px; padding: 2px 5px; margin-top: 3px; font-size: .8rem; }
+  .hv-mass { position: absolute; bottom: 6px; right: 10px; color: #999; }
+</style>
+<script>
+  // Schritt 82: Vorschau mit "heute" und "morgen"; Höhe und Farben werden live angezeigt
+  (function () {
+    var kacheln = document.querySelectorAll(".hoehe-vorschau");
+    var heuteK = document.querySelector(".hv-heute"), morgenK = document.querySelector(".hv-morgen");
+    var mass = document.getElementById("hoeheMass");
+    var aktuell = parseInt(heuteK.style.minHeight, 10);
+    // Echte Daten von heute und morgen als Überschrift
+    var wt = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+    function datum(d) { return wt[d.getDay()] + ", " + ("0" + d.getDate()).slice(-2) + "." + ("0" + (d.getMonth() + 1)).slice(-2) + "."; }
+    var h = new Date(), mo = new Date(h.getFullYear(), h.getMonth(), h.getDate() + 1);
+    document.getElementById("hvHeuteTitel").textContent = datum(h) + " · Heute";
+    document.getElementById("hvMorgenTitel").textContent = datum(mo);
+    // Höhe beider Kacheln (ab 280 Pixel mit Notiz)
+    // Schritt 83: 0 = Angepasst (so hoch wie der Inhalt), auf/zu aus der Einstellung
+    var inhalt = document.querySelector(".hv-paar").dataset.inhalt || "auf";
+    function zeige(x) {
+      x = parseInt(x, 10);
+      kacheln.forEach(function (k) { k.style.minHeight = x ? x + "px" : "0"; });
+      mass.textContent = x ? x + " Pixel hoch" : "Angepasst, " + (inhalt === "zu" ? "zugeklappt" : "aufgeklappt");
+      var notiz = x >= 280 || (x === 0 && inhalt === "auf");
+      var kurz = x === 0 && inhalt === "zu";
+      document.querySelectorAll(".hv-zusatz").forEach(function (z) { z.style.display = notiz ? "block" : "none"; });
+      document.querySelectorAll(".hv-eintrag small").forEach(function (t) { t.style.display = kurz ? "none" : ""; });
+    }
+    // Farben aus den Farbwählern übernehmen
+    var wahlHeute = document.querySelector('input[data-farbe="heute"]');
+    var wahlTag = document.querySelector('input[data-farbe="tag"]');
+    function farben() {
+      var fh = wahlHeute.value;
+      heuteK.style.outline = "3px solid " + fh;
+      heuteK.style.background = "linear-gradient(" + fh + "1f, " + fh + "1f), #fff";
+      heuteK.querySelector(".hv-titel").style.color = fh;
+      var ft = wahlTag.dataset.aktiv === "1" ? wahlTag.value : "";
+      if (ft) {
+        morgenK.style.outline = "2px solid " + ft;
+        morgenK.style.background = "linear-gradient(" + ft + "1f, " + ft + "1f), #fff";
+        morgenK.querySelector(".hv-titel").style.color = ft;
+      } else {  // keine Farbe für die anderen Tage: wie bisher weiß
+        morgenK.style.outline = "none";
+        morgenK.style.background = "#fff";
+        morgenK.querySelector(".hv-titel").style.color = "";
+      }
+    }
+    wahlHeute.addEventListener("input", farben);
+    wahlTag.addEventListener("input", function () { wahlTag.dataset.aktiv = "1"; farben(); });
+    document.querySelectorAll("[data-hoehe]").forEach(function (k) {
+      k.addEventListener("mouseenter", function () { zeige(k.dataset.hoehe); });
+      k.addEventListener("focus", function () { zeige(k.dataset.hoehe); });
+      k.addEventListener("touchstart", function () { zeige(k.dataset.hoehe); }, {passive: true});
+      k.addEventListener("mouseleave", function () { zeige(aktuell); });
+    });
+    farben();
+    zeige(aktuell);
+  })();
+</script>
+<style>
+  .hv-paar { display: flex; gap: 12px; flex-wrap: wrap; }
+  .hv-paar .hoehe-vorschau { flex: 0 0 200px; }
+  .hv-titel { display: block; }
+</style>
+<style>
+  .hoehe-knoepfe form { flex: 1 1 110px; }
+  .inhalt-schalter { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: 1 1 100%; }
+  .hoehe-vorschau { padding-bottom: 26px; }
+</style>
+<style>
+  /* Schritt 83b: links Knöpfe (feste Spalte), rechts die Beispiele -> nichts springt */
+  .hoehe-wahl { display: grid; grid-template-columns: 210px 1fr; gap: 12px 16px; align-items: start; }
+  .hoehe-knoepfe { flex-direction: column; flex-wrap: nowrap; grid-column: 1; }
+  .hoehe-knoepfe form { flex: none; }
+  .inhalt-schalter { grid-column: 1; flex-direction: column; align-items: stretch; }
+  .inhalt-schalter button { width: 100% !important; }
+  .hv-paar { grid-column: 2; grid-row: 1 / span 2; flex-wrap: nowrap; }
+  @media (max-width: 640px) {
+    .hoehe-wahl { grid-template-columns: 1fr; }
+    .hv-paar { grid-column: 1; grid-row: auto; flex-wrap: wrap; }
+  }
+</style>
+
+{% endif %}{# Ende „nur für mich“ #}
+{# 20.11.2026: Vorschau der Zeitleiste entfernt (Zeitleiste gibt es nicht mehr) #}
+{% endblock %}

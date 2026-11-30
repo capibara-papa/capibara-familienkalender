@@ -1,0 +1,59 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# Audit 26.11.2026 (U5): Hilfe überall #}{% with hid="h_mahnung", titel="Überfällige Aufgaben", punkte=["Hier siehst du, welche Aufgaben gerade überfällig sind.", "Drei Stufen: Erinnern, Drängeln, Richtig nerven – für jede kannst du den Text festlegen.", "Mit „💾 Speichern“ übernehmen."] %}{% include "neu_hilfe.html" %}{% endwith %}
+{# Schritt 193: Überfällige Aufgaben - Stufen, Nachrichten, böses Emoji #}
+<style>
+  .mh-stufe { border-radius: 12px; padding: 12px 14px; margin: 10px 0; border-left: 8px solid; }
+  .mh-stufe h4 { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+  .mh-zeile { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
+  .mh-zeile input[type=number] { width: 80px; margin: 0; }
+  .mh-zeile input[type=time] { width: auto; margin: 0; }
+  .mh-zeile label { display: inline-flex !important; align-items: center; gap: 6px; margin: 0 !important; font-weight: normal; }
+  .mh-zeile input[type=checkbox] { width: 20px; height: 20px; margin: 0; }
+  .mh-liste div { padding: 6px 0; border-top: 1px solid #eee; }
+</style>
+<div class="karte">
+  <h2>😠 Überfällige Aufgaben</h2>
+  <p><small>Wird eine Aufgabe nicht erledigt, wird sie Stufe für Stufe dringlicher – und nervt immer mehr. 😈
+    Die Zeit zählt ab Fälligkeit (Tag + Uhrzeit der Aufgabe).</small></p>
+  <form method="post">
+    <div class="mh-zeile">Aufgaben <b>ohne Uhrzeit</b> sind fällig um <input type="time" name="ohne_uhr" value="{{ e.ohne_uhr }}"> Uhr</div>
+
+    <div class="mh-stufe" style="border-color:#f9c74f; background:#fffbea;">
+      <h4>🟡 Stufe 1 – Erinnern</h4>
+      <div class="mh-zeile"><label><input type="checkbox" name="m1_an" value="1" {% if e.m1_an == '1' %}checked{% endif %}> an</label>
+        ab <input type="number" name="m1_std" min="0" max="240" value="{{ e.m1_std }}"> Std. überfällig</div>
+      <small>Aufgabe wird gelb und wackelt leicht.</small>
+    </div>
+
+    <div class="mh-stufe" style="border-color:#f8961e; background:#fff3e6;">
+      <h4>🟠 Stufe 2 – Drängeln</h4>
+      <div class="mh-zeile"><label><input type="checkbox" name="m2_an" value="1" {% if e.m2_an == '1' %}checked{% endif %}> an</label>
+        ab <input type="number" name="m2_std" min="0" max="240" value="{{ e.m2_std }}"> Std. überfällig</div>
+      <div class="mh-zeile"><label><input type="checkbox" name="m2_kind" value="1" {% if e.m2_kind == '1' %}checked{% endif %}> Nachricht aufs Handy des Kindes</label></div>
+      <small>Aufgabe wird orange und pulsiert, das Kind bekommt ein 😠 an sein Bild und beim Anmelden ein Hinweis-Banner.</small>
+    </div>
+
+    <div class="mh-stufe" style="border-color:#e63946; background:#fdecee;">
+      <h4>🔴 Stufe 3 – Richtig nerven</h4>
+      <div class="mh-zeile"><label><input type="checkbox" name="m3_an" value="1" {% if e.m3_an == '1' %}checked{% endif %}> an</label>
+        ab <input type="number" name="m3_std" min="0" max="480" value="{{ e.m3_std }}"> Std. überfällig</div>
+      <div class="mh-zeile"><label><input type="checkbox" name="m3_kind" value="1" {% if e.m3_kind == '1' %}checked{% endif %}> wichtige Nachricht aufs Handy des Kindes</label></div>
+      <div class="mh-zeile"><label><input type="checkbox" name="m3_eltern" value="1" {% if e.m3_eltern == '1' %}checked{% endif %}> Nachricht an die Eltern</label></div>
+      <label>Text für die Eltern <small>({name} = Kind, {aufgabe} = Aufgabe)</small></label>
+      <input name="text" value="{{ e.text }}" maxlength="160">
+      <small>Aufgabe wird rot und wackelt kräftig, das Kind bekommt ein 😡 an sein Bild und ein wackelndes Banner, das immer wiederkommt.</small>
+    </div>
+    <p><small>Handy-Nachrichten gehen nur, wenn unter 📱 Handy-Erinnerungen eingeschaltet. Jede Nachricht kommt pro Aufgabe und Stufe nur einmal (spätestens nach 3 Tagen erneut).</small></p>
+    <button type="submit">💾 Speichern</button>
+  </form>
+</div>
+<div class="karte mh-liste">
+  <h3>📋 Gerade überfällig</h3>
+  {% for m in liste %}
+  <div>{{ ['', '🟡', '🟠', '🔴'][m.stufe] or '⚪' }} {{ m.pemoji }} <b>{{ m.name }}</b>: {{ m.titel }} <small style="color:#888;">· seit {{ m.ueber_text }}</small></div>
+  {% else %}
+  <p style="color:#999;">Alles erledigt – keine überfälligen Aufgaben. 👍</p>
+  {% endfor %}
+</div>
+{% endblock %}

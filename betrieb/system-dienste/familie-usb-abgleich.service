@@ -1,0 +1,10 @@
+# Überträgt beim Einstecken des Sicherungs-Sticks (FAMILIESICH) fehlende Sicherungen vom NUC auf den Stick (17.11.2026).
+[Unit]
+Description=Familienkalender: Sicherungen auf den USB-Stick übertragen
+
+[Service]
+Type=oneshot
+User=BENUTZER
+ExecStartPre=/bin/sleep 4
+ExecStart=/bin/bash /home/BENUTZER/familie/app/usb_abgleich.sh
+SuccessExitStatus=3

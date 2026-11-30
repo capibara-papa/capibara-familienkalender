@@ -1,0 +1,9 @@
+# Schritt 64: schickt den Eltern die Erinnerung "Sicherung auf den PC laden"
+[Unit]
+Description=Familienkalender: Erinnerung Sicherung auf den PC laden
+
+[Service]
+Type=oneshot
+User=BENUTZER
+WorkingDirectory=/home/BENUTZER/familie/app
+ExecStart=/home/BENUTZER/familie/venv/bin/python /home/BENUTZER/familie/app/sicherung_erinnern.py

@@ -1,0 +1,267 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 30.11.2026 (Team-Durchsicht): Hilfe überall – Eltern- bzw. Kindertext #}{% with hid="h_beloni", titel=("So funktioniert Beloni" if eltern else "So tauschst du Punkte ein"), punkte=(["Oben siehst du die Punkte jedes Kindes; „reserviert“ heißt: für eine offene Anfrage zurückgelegt.", "Bei „Neue Anfragen“ Tag und Uhrzeit wählen und bestätigen – dann steht es im Kalender. Oder ablehnen.", "Ideen der Kinder mit einem Preis in den Katalog übernehmen.", "Im Katalog Belohnungen ändern, entfernen oder neu anlegen."] if eltern else ["Oben steht, wie viele Punkte du hast.", "Bei einer Belohnung auf „Einlösen“ tippen und sagen, mit wem und wann – dann fragt der Kalender Mama oder Papa.", "Du hast eine eigene Idee? Bei „Idee vorschlagen“ eintragen.", "Unten siehst du, ob deine Anfrage schon bestätigt ist."]) %}{% include "neu_hilfe.html" %}{% endwith %}
+{% if eltern %}
+{# ===================== Elternansicht ===================== #}
+<div class="karte">
+  <h2>🎁 Beloni</h2>
+  <div class="bl-gitter">
+    {% for k in kinder %}
+    <div class="bl-k">
+      <div class="bl-emoji">{{ k.emoji }}</div>
+      <b>{{ k.name }}</b>
+      <div class="bl-preis">{{ k.punkte }} Punkte</div>
+      {% if frei[k.id] != k.punkte %}<small>{{ k.punkte - frei[k.id] }} reserviert</small>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="karte">
+  <h3>📨 Neue Anfragen</h3>
+  {% for e in anfragen %}
+  <div class="bl-anfrage">
+    <b>{{ e.pemoji }} {{ e.pname }} möchte: {{ e.titel }} ({{ e.kosten }} Punkte)</b><br>
+    <small>Wunsch: {% if e.mit_name %}mit {{ e.mit_name }}{% else %}ohne Begleitung{% endif %}{% if e.wunsch_datum %}, {{ e.wunsch_datum[8:10] }}.{{ e.wunsch_datum[5:7] }}.{% if e.wunsch_zeit %} um {{ e.wunsch_zeit }} Uhr{% endif %}{% endif %}{% if e.notiz %} · „{{ e.notiz }}“{% endif %}</small>
+    {# Schritt 71: Bestätigen mit Termin; Felder sind mit dem Wunsch des Kindes vorausgefüllt #}
+    {% set wz = e.wunsch_zeit or "15:00" %}
+    {% set h = wz[:2]|int %}
+    <form method="post" action="/beloni/anfrage/{{ e.id }}/bestaetigen" class="bl-bestaetigen" data-kind="{{ e.person_id }}">
+      <div class="bl-felder">
+        <div><label>Tag</label><input name="datum" type="date" value="{{ e.wunsch_datum or '' }}" data-ab-heute="1"></div>
+        <div><label>Beginn</label><input name="von" type="time" value="{{ wz }}"></div>
+        <div><label>Ende</label><input name="bis" type="time" value="{{ '%02d'|format([h + 2, 23]|min) ~ wz[2:] }}"></div>
+        <div><label>Mit wem</label>
+          <select name="mit">
+            <option value="">allein</option>
+            {% for p in leute if p.id != e.person_id %}<option value="{{ p.id }}" {% if p.id == e.begleitung %}selected{% endif %}>{{ p.emoji }} {{ p.name }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="bl-kollision" style="display:none;"></div>
+      <label class="bl-trotzdem" style="display:none;"><input type="checkbox" name="trotzdem" value="1" style="width:auto"> Trotzdem eintragen</label>
+      <label><input type="checkbox" name="ohne_termin" value="1" style="width:auto"> Ohne Termin bestätigen (kein Kalendereintrag)</label>
+      <button type="submit" style="background:#2e7d32;">✔ Bestätigen und eintragen</button>
+    </form>
+    <form method="post" action="/beloni/anfrage/{{ e.id }}/ablehnen" style="margin:0;" onsubmit="return confirm('Diese Anfrage ablehnen?');">
+      <button type="submit" style="background:#e55; width:auto;">✖ Ablehnen</button>
+    </form>
+  </div>
+  {% else %}
+  <p>Keine offenen Anfragen.</p>
+  {% endfor %}
+</div>
+
+<div class="karte">
+  <h3>💡 Ideen der Kinder</h3>
+  {% for i in ideen %}
+  <div class="bl-anfrage">
+    <b>{{ i.pemoji }} {{ i.pname }}</b> schlägt vor: {{ i.emoji or "" }} <b>{{ i.titel }}</b>
+    {% if i.notiz %}<br><small>„{{ i.notiz }}“</small>{% endif %}
+    <div class="bl-reihe" style="margin-top:8px;">
+      <form method="post" action="/beloni/idee/{{ i.id }}/uebernehmen" class="bl-reihe" style="margin:0;">
+        <label style="margin:0;">Preis</label>
+        <input name="kosten" type="number" min="1" value="5" style="width:80px; margin:0;">
+        <button type="submit" style="width:auto; margin:0;">📥 In den Katalog</button>
+      </form>
+      <form method="post" action="/beloni/idee/{{ i.id }}/ablehnen" style="margin:0;">
+        <button type="submit" style="background:#888; width:auto; margin:0;">Ablehnen</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <p>Keine neuen Ideen.</p>
+  {% endfor %}
+</div>
+
+<div class="karte" id="katalog">
+  <h3>🛍 Katalog verwalten</h3>
+  {% for k in katalog %}
+  <form method="post" action="/beloni/katalog" class="bl-katalog-zeile">
+    <input type="hidden" name="aktion" value="aendern">
+    <input type="hidden" name="bid" value="{{ k.id }}">
+    <input name="emoji" value="{{ k.emoji or '' }}" maxlength="8">
+    <input name="titel" value="{{ k.titel }}" required maxlength="80">
+    <div class="bl-reihe">
+      <input name="kosten" type="number" min="1" value="{{ k.kosten }}" style="width:90px; margin:0;"> <span>Punkte</span>
+      <button type="submit" style="width:auto; margin:0;">💾 Speichern</button>
+    </div>
+  </form>
+  <form method="post" action="/beloni/katalog" style="margin:-4px 0 12px;" onsubmit="return confirm('Belohnung aus dem Katalog entfernen?');">
+    <input type="hidden" name="aktion" value="entfernen">
+    <input type="hidden" name="bid" value="{{ k.id }}">
+    <button type="submit" style="background:#e55; width:auto; min-height:44px; padding:10px 14px; font-size:.85rem;">🗑 Entfernen</button>
+  </form>
+  {% endfor %}
+  <h3 style="margin-top:16px;">➕ Neue Belohnung</h3>
+  <form method="post" action="/beloni/katalog">
+    <input type="hidden" name="aktion" value="neu">
+    <input name="emoji" maxlength="8">
+    <input name="titel" placeholder="Titel (z. B. Kino)" required maxlength="80">
+    <input name="kosten" type="number" min="1" placeholder="Preis in Punkten" required>
+    <button type="submit">💾 Hinzufügen</button>
+  </form>
+</div>
+
+{% else %}
+{# ===================== Kinderansicht ===================== #}
+<div class="karte bl-konto">
+  <div class="bl-stern">⭐</div>
+  <div>
+    <small>Dein Punktestand</small>
+    <div class="bl-gross">{{ punkte }} Punkte</div>
+    {% if punkte != frei %}<small>davon {{ punkte - frei }} reserviert für Anfragen</small>{% endif %}
+  </div>
+</div>
+
+{% if wahl %}
+<div class="karte" id="einloesen">
+  <h3>{{ wahl.emoji or "🎁" }} {{ wahl.titel }} einlösen ({{ wahl.kosten }} Punkte)</h3>
+  <form method="post" action="/beloni/einloesen">
+    <input type="hidden" name="bid" value="{{ wahl.id }}">
+    <label>Mit wem?</label>
+    <select name="mit">
+      <option value="">allein / egal</option>
+      {% for p in begleiter %}<option value="{{ p.id }}">{{ p.emoji }} {{ p.name }}</option>{% endfor %}
+    </select>
+    <label>Wunschtag (freiwillig)</label>
+    <input name="wunsch_datum" type="date" data-ab-heute="1">
+    <label>Uhrzeit (freiwillig)</label>
+    <input name="wunsch_zeit" type="time">
+    <input name="notiz" placeholder="Notiz, z. B. Filmname (freiwillig)" maxlength="100">
+    <button type="submit">📨 Anfrage senden</button>
+  </form>
+  <p><a href="/beloni">Abbrechen</a></p>
+</div>
+{% endif %}
+
+<div class="karte">
+  <h3>🎁 Belohnungen</h3>
+  <div class="bl-gitter">
+    {% for k in katalog %}
+    <div class="bl-k{% if k.kosten > frei %} bl-zu-teuer{% endif %}">
+      <div class="bl-emoji">{{ k.emoji or "🎁" }}</div>
+      <b>{{ k.titel }}</b>
+      <div class="bl-preis">{{ k.kosten }} Punkte</div>
+      {% if k.kosten <= frei %}<a class="bl-knopf" href="/beloni?b={{ k.id }}#einloesen">Einlösen</a>
+      {% else %}<small>noch {{ k.kosten - frei }} Punkte</small>{% endif %}
+    </div>
+    {% else %}
+    <p>Noch keine Belohnungen im Katalog.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="karte">
+  <h3>💡 Idee vorschlagen</h3>
+  <form method="post" action="/beloni/idee">
+    <input name="titel" placeholder="Was wünschst du dir? (z. B. Trampolinhalle)" required maxlength="80">
+    <input name="emoji" maxlength="8">
+    <input name="notiz" placeholder="Noch etwas dazu? (freiwillig)" maxlength="150">
+    <button type="submit">💡 Vorschlagen</button>
+  </form>
+</div>
+
+<div class="karte">
+  <h3>📋 Deine Anfragen</h3>
+  {% for e in meine %}
+  <div class="bl-zeile">
+    <b>{{ e.titel }}</b>{% if e.mit_name %} mit {{ e.mit_name }}{% endif %} ·
+    {% if e.status == "angefragt" %}
+      <span class="bl-warten">⏳ wartet auf Mama oder Papa</span>
+      <form method="post" action="/beloni/anfrage/{{ e.id }}/zurueckziehen" style="display:inline; margin:0;" onsubmit="return confirm('Willst du deine Anfrage wirklich zurückziehen?');">
+        <button type="submit" style="width:auto; min-height:44px; margin:0 0 0 6px; padding:10px 14px; font-size:.85rem; background:#888;">zurückziehen</button>
+      </form>
+    {% elif e.status == "bestaetigt" %}<span class="bl-ok">✅ bestätigt{% if e.termin_text %} für {{ e.termin_text }}{% endif %}</span>
+    {% elif e.status == "abgelehnt" %}<span class="bl-nein">❌ abgelehnt</span>
+    {% else %}<span style="color:#888;">zurückgezogen</span>{% endif %}
+  </div>
+  {% else %}
+  <p>Noch keine Anfragen.</p>
+  {% endfor %}
+  {% for i in meine_ideen %}
+  <div class="bl-zeile">💡 {{ i.titel }} ·
+    {% if i.status == "offen" %}<span class="bl-warten">⏳ wird angeschaut</span>
+    {% elif i.status == "uebernommen" %}<span class="bl-ok">✅ im Katalog für {{ i.kosten }} Punkte</span>
+    {% else %}<span class="bl-nein">❌ abgelehnt</span>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<style>
+  /* Schritt 70: Aussehen der Beloni-Seite */
+  .bl-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .bl-k { background: #fff7e6; border-radius: 14px; padding: 12px; text-align: center;
+          display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .bl-k.bl-zu-teuer { opacity: .5; }
+  .bl-emoji { font-size: 2.2rem; }
+  .bl-preis { color: #a66b00; font-weight: bold; }
+  .bl-knopf { display: inline-block; background: #4f8cff; color: #fff; text-decoration: none;
+              padding: 8px 14px; border-radius: 8px; font-weight: bold; margin-top: 4px; }
+  .bl-konto { display: flex; align-items: center; gap: 16px; }
+  .bl-stern { font-size: 3rem; }
+  .bl-gross { font-size: 2rem; font-weight: bold; }
+  .bl-zeile { padding: 8px 0; border-top: 1px solid #eee; }
+  .bl-anfrage { border: 1px solid #e3e3e8; border-radius: 12px; padding: 12px; margin: 10px 0; }
+  .bl-hinweis { background: #eef3ff; border-radius: 8px; padding: 8px; margin: 8px 0; font-size: .9rem; }
+  .bl-reihe { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .bl-katalog-zeile { border-top: 1px solid #eee; padding-top: 10px; margin: 0; }
+  /* Schritt 71: Bestätigen-Formular und Kollisionshinweis */
+  .bl-felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+  .bl-kollision { background: #fff3cd; border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: .9rem; }
+  .bl-kollision.frei { background: #e8f5e9; }
+  .bl-warten { color: #a66b00; } .bl-ok { color: #2e7d32; } .bl-nein { color: #c62828; }
+</style>
+
+<script>
+  // Schritt 71: Kollisionen live prüfen, sobald Tag, Zeit oder Begleitung geändert werden
+  document.querySelectorAll("form.bl-bestaetigen").forEach(function (f) {
+    var box = f.querySelector(".bl-kollision");
+    var trotz = f.querySelector(".bl-trotzdem");
+    function feld(n) { return f.querySelector('[name="' + n + '"]'); }
+    function pruefen() {
+      var datum = feld("datum").value, von = feld("von").value, bis = feld("bis").value;
+      if (feld("ohne_termin").checked || !datum || !von || !bis) {
+        box.style.display = "none"; trotz.style.display = "none"; return;
+      }
+      var personen = [f.dataset.kind].concat(feld("mit").value ? [feld("mit").value] : []).join(",");
+      fetch("/beloni/kollision?datum=" + encodeURIComponent(datum) + "&von=" + encodeURIComponent(von) +
+            "&bis=" + encodeURIComponent(bis) + "&personen=" + personen, {credentials: "same-origin"})
+        .then(function (r) { return r.ok ? r.json() : {treffer: []}; })
+        .then(function (j) {
+          box.textContent = "";
+          if (j.treffer.length) {
+            // Gelber Hinweis mit allen Überschneidungen + Haken "Trotzdem eintragen"
+            var k = document.createElement("b");
+            k.textContent = "⚠️ Überschneidung im Kalender:";
+            box.appendChild(k);
+            j.treffer.forEach(function (t) {
+              var d = document.createElement("div");
+              d.textContent = t.titel + " (" + t.person + ") " + t.zeit;
+              box.appendChild(d);
+            });
+            box.classList.remove("frei");
+            trotz.style.display = "flex";
+          } else {
+            box.textContent = "✅ Keine Überschneidung bei den Beteiligten.";
+            box.classList.add("frei");
+            trotz.style.display = "none";
+            trotz.querySelector("input").checked = false;
+          }
+          box.style.display = "block";
+        })
+        .catch(function () {});
+    }
+    // Bei Überschneidung nur mit Haken "Trotzdem eintragen" speichern
+    f.addEventListener("submit", function (ev) {
+      if (trotz.style.display !== "none" && !trotz.querySelector("input").checked) {
+        ev.preventDefault();
+        alert("Es gibt eine Überschneidung. Bitte Zeit ändern oder „Trotzdem eintragen“ anhaken.");
+      }
+    });
+    f.addEventListener("change", pruefen);
+    pruefen();
+  });
+</script>
+{% endblock %}

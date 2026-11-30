@@ -1,0 +1,52 @@
+{# test003: Animierter Hintergrund hinter jeder Seite (Einstellung vom FamilyOS-Server, wie in der App).
+   Die Einstellung steht direkt in der Seite (hgDaten) – der Hintergrund ist schon beim ersten Bild da, nichts blitzt auf. #}
+<canvas id="hgCanvas" aria-hidden="true" style="position:fixed; inset:0; width:100vw; height:100vh; z-index:-1; display:none; pointer-events:none;"></canvas>
+<script type="application/json" id="hgDaten">{{ hg_daten()|tojson }}</script>
+{% if not browser_schlicht() %}{# 20.11.2026: im schnellen Browser kein Hintergrund-Programm (65 KB + Rechenzeit) #}
+{# 29.11.2026 (Wunsch „passende Töne bei allen Spielen“): Klang-Bibliothek SPIELTON vor hintergrund.js; Einstellungen
+   (🎵 Spiel-Töne, Stimme an, Lautstärke, Ruhezeit) stehen direkt in der Seite, beim Spielstart holt SPIELTON sie frisch. #}
+<script type="application/json" id="spielTonDaten">{{ (spiel_ton_daten() if spiel_ton_daten is defined else {})|tojson }}</script>
+<script src="/static/spiel_toene.js?v=1"></script>
+<script src="/static/hintergrund.js?v=55"></script>
+<script>
+  // gemeinsam: Hintergrund auf einer Leinwand starten (auch für den Übergang nach der Anmeldung)
+  window.hgStarten = function (canvas, d) {
+    const e = (d && d.display) || {};
+    const paket = d && (d.persoenlich || (e.an ? e.paket : null));
+    if (!paket || (e.pakete_aus || []).includes(paket) || !window.HG) return null;
+    if (d.spiele_aus && (HG.spielbar || []).includes(paket)) return null;   // G1c: Modul „Spiele“ aus → keine Spiel-Szene
+    // 18.11.: im Browser (window.RUHIG) zeichnet hintergrund.js nur ein stehendes Bild – keine Bewegung, keine Dauerlast
+    canvas.style.display = "block";
+    document.body.style.background = "transparent";        // sonst deckt die Seitenfarbe den Hintergrund zu
+    document.documentElement.style.background = "#111";
+    const los = (fotos) => { canvas._stopp = HG.starten(canvas, paket, { geschwindigkeit: e.geschwindigkeit, helligkeit: e.helligkeit,
+      intensitaet: e.intensitaet, stufe: window.KIOSK_SPARSAM ? "sparsam" : (window.KIOSK ? "hoch" : e.stufe), schleier: e.schleier, fotos }); };
+    // test003 (17.11., am Pi gemessen): auf dem Pi-Bildschirm immer „sparsam“ (12 Bilder/s) – so bleibt der Kalender flüssig
+    if (paket === "eigene_fotos") {
+      fetch("/diashow/liste.json").then(r => r.json()).then(f => los((f.fotos || []).map(i => "/diashow/" + i + ".jpg"))).catch(() => los([]));
+    } else { los([]); }
+    return paket;
+  };
+  // test003 (17.11.): Hintergrund ruhen lassen (z. B. solange der Bildschirmschoner alles zudeckt)
+  window.hgRuhe = function (ruhe) {
+    const c = document.getElementById("hgCanvas");
+    if (c && c._hgArbeiter) c._hgArbeiter.postMessage({ art: "sichtbar", versteckt: !!ruhe });
+  };
+  // test003 (Wunsch: „Veränderungen sollen sofort sichtbar sein“): Hintergrund ohne Neuladen wechseln
+  window.hgNeu = function (d) {
+    const c = document.getElementById("hgCanvas");
+    if (!c) return;
+    if (c._stopp) { c._stopp(); c._stopp = null; }
+    const p = window.hgStarten(c, d);
+    if (!p) {   // aus: normale Seitenfarbe wieder zeigen
+      c.style.display = "none"; document.body.style.background = ""; document.documentElement.style.background = "";
+    }
+    window.HG_PAKET = p;
+  };
+(function () {
+  let d = null;
+  try { d = JSON.parse(document.getElementById("hgDaten").textContent); } catch (x) { return; }
+  window.HG_PAKET = window.hgStarten(document.getElementById("hgCanvas"), d);
+})();
+</script>
+{% endif %}

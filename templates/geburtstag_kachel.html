@@ -1,0 +1,33 @@
+{# Schritt 69: Geburtstags-Kachel mit schaukelndem Luftballon in Zufallsfarbe #}
+{# Schritt 197: Foto und Torte einstellbar (Gestaltung -> Für die Familie) #}
+{% set bf = ["#E24B4A", "#378ADD", "#639922", "#EF9F27", "#7F77DD", "#1D9E75"][(heute_datum().toordinal() + (g.name|length if g is defined and g.name else 0)) % 6] %}{# 19.11.: je Tag fest #}
+{% set gst = gb_kachel_stil() %}
+{% set fm = gst.foto if g.bild else "aus" %}{# ohne hinterlegtes Foto immer wie "kein Foto" #}
+{% set torte_oben = fm in ("klein", "mittel", "gross") and gst.torte == "neben" %}
+<div class="gb-kachel-rahmen" data-emoji-bereich="countdowns" data-ziel="{{ g.ziel or '/geburtstage' }}">{# Schritt 225 #}
+  <svg class="gb-ballon" viewBox="0 0 44 90" width="34" height="70" aria-hidden="true">
+    <ellipse cx="22" cy="22" rx="18" ry="21" fill="{{ bf }}"/>
+    <ellipse cx="15" cy="15" rx="4" ry="6" fill="#ffffff" opacity=".45"/>
+    <path d="M19 42 L25 42 L22 47 Z" fill="{{ bf }}"/>
+    <path d="M22 47 C 16 58, 28 66, 22 76 C 18 82, 24 86, 22 90" stroke="#888" stroke-width="1.2" fill="none"/>
+  </svg>
+  <div class="gb-kachel gbf-{{ fm }} gbt-{{ gst.torte }}"{% if fm == "voll" %} style="background-image: linear-gradient(rgba(233,30,99,.45), rgba(233,30,99,.75)), url('{{ g.bild }}'); background-size: cover; background-position: center;"{% endif %}>
+    {% if fm in ("klein", "mittel", "gross") %}
+    {# Foto oben - mit Torte daneben, damit die Torte groß bleibt #}
+    <div class="gb-kopf">
+      <img class="gb-foto" src="{{ g.bild }}" alt="">
+      {% if torte_oben %}<div class="gb-torte">🎂</div>{% endif %}
+    </div>
+    {% endif %}
+    {% if gst.torte != "aus" and not torte_oben %}<div class="gb-torte">🎂</div>{% endif %}
+    {% if g.tage == 0 %}
+    <div class="gb-gross">🎉 Heute!</div>
+    {% else %}
+    <div class="gb-klein">noch</div>
+    <div class="gb-gross">{{ g.tage }}</div>
+    <div class="gb-klein">{{ "Tag" if g.tage == 1 else "Tage" }} bis</div>
+    {% endif %}
+    <div class="gb-name">{{ g.emoji }} {{ g.titel }}</div>
+    <small class="gb-klein">{{ g.datum_text }}{% if g.geb_text %}<br><span style="opacity:.85;">* {{ g.geb_text }}</span>{% endif %}</small>  {# Schritt 110 #}
+  </div>
+</div>

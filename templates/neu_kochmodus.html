@@ -1,0 +1,84 @@
+{# test003 / Funktion 2: Kochmodus aus FamilyOS – große Schrift, Schritt für Schritt, Portionen umrechnen, Bildschirm bleibt an #}
+<script src="/static/neu.js"></script>
+<style>
+  #kmFenster { position: fixed; inset: 0; z-index: 9000; background: #fffdf5; display: none; flex-direction: column; padding: 20px 28px; box-sizing: border-box; }
+  #kmFenster.an { display: flex; }
+  #kmFenster .km-kopf { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  #kmFenster .km-kopf h2 { margin: 0; flex: 1; font-size: 1.8rem; }
+  #kmFenster button { width: auto; margin: 0; }
+  #kmFenster .km-rumpf { flex: 1; display: grid; grid-template-columns: 300px 1fr; gap: 28px; margin-top: 18px; min-height: 0; }
+  @media (max-width: 800px) { #kmFenster .km-rumpf { grid-template-columns: 1fr; } }
+  #kmZutaten { overflow-y: auto; font-size: 1.15rem; line-height: 1.7; background: #fff; border-radius: 14px; padding: 12px 16px; }
+  #kmZutaten label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; font-weight: normal; margin: 0; }
+  #kmZutaten input { width: 22px; height: 22px; margin: 5px 0 0; flex: 0 0 22px; }
+  #kmZutaten label:has(input:checked) { color: #aaa; text-decoration: line-through; }
+  #kmSchritt { font-size: 2rem; line-height: 1.45; background: #fff; border-radius: 14px; padding: 24px 30px; overflow-y: auto; }
+  #kmFenster .km-fuss { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; gap: 12px; }
+  #kmFenster .km-fuss button { font-size: 1.4rem; padding: 16px 30px; }
+</style>
+<div id="kmFenster" role="dialog" aria-label="Kochmodus">
+  <div class="km-kopf">
+    <h2 id="kmTitel"></h2>
+    {# 30.11.2026 (Team-Durchsicht): −/+ 56 × 56 px mit Beschriftung für Vorlesehilfen; span statt label (Antippen von „Portionen“ löste sonst „−“ aus) #}
+    <span style="display:inline-flex; align-items:center; gap:8px; margin:0; font-weight:bold;">Portionen
+      <button type="button" id="kmWeniger" aria-label="Weniger Portionen" title="Weniger Portionen" style="width:56px; min-width:56px; height:56px; padding:0; font-size:1.6rem;">−</button><b id="kmPortionen" style="min-width:28px; text-align:center;"></b>
+      <button type="button" id="kmMehr" aria-label="Mehr Portionen" title="Mehr Portionen" style="width:56px; min-width:56px; height:56px; padding:0; font-size:1.6rem;">+</button></span>
+    <button type="button" id="kmZu" style="background:#d9534f; padding:10px 18px;">✕ Beenden</button>
+  </div>
+  <div class="km-rumpf">
+    <div id="kmZutaten"></div>
+    <div id="kmSchritt"></div>
+  </div>
+  <div class="km-fuss">
+    <button type="button" id="kmZurueck" style="background:#888;">◀ Zurück</button>
+    <b id="kmZaehler" style="font-size:1.2rem;"></b>
+    <button type="button" id="kmWeiter">Weiter ▶</button>
+  </div>
+</div>
+<script>
+(function () {
+  let rid = null, daten = null, nr = 0, sperre = null;
+  const $ = (id) => document.getElementById(id);
+
+  async function laden(portionen) {
+    daten = await fos("GET", `/rezepte/${rid}` + (portionen ? `?portionen=${portionen}` : ""));
+    $("kmTitel").textContent = daten.emoji + " " + daten.titel;
+    $("kmPortionen").textContent = daten.portionen;
+    $("kmZutaten").innerHTML = "<b>🧺 Zutaten</b>" + daten.zutaten.map(z => `<label><input type="checkbox"> <span>${esc(z)}</span></label>`).join("");
+    zeigen();
+  }
+
+  function zeigen() {
+    const s = daten.schritte.length ? daten.schritte : ["Keine Zubereitung hinterlegt."];
+    nr = Math.max(0, Math.min(nr, s.length - 1));
+    $("kmSchritt").textContent = s[nr];
+    $("kmZaehler").textContent = `Schritt ${nr + 1} von ${s.length}`;
+    $("kmZurueck").style.visibility = nr > 0 ? "visible" : "hidden";
+    $("kmWeiter").textContent = nr < s.length - 1 ? "Weiter ▶" : "✓ Fertig – guten Appetit!";
+  }
+
+  window.kochmodus = async function (id) {
+    rid = id; nr = 0;
+    try { await laden(); } catch (e) { return; }
+    $("kmFenster").classList.add("an");
+    try { sperre = await navigator.wakeLock.request("screen"); } catch (e) { /* nicht überall möglich */ }
+  };
+
+  function beenden() {
+    $("kmFenster").classList.remove("an");
+    if (sperre) { sperre.release().catch(() => {}); sperre = null; }
+  }
+
+  $("kmZu").onclick = beenden;
+  $("kmZurueck").onclick = () => { nr--; zeigen(); };
+  $("kmWeiter").onclick = () => { if (nr >= daten.schritte.length - 1) beenden(); else { nr++; zeigen(); } };
+  $("kmMehr").onclick = () => laden(Math.min(50, daten.portionen + 1));
+  $("kmWeniger").onclick = () => laden(Math.max(1, daten.portionen - 1));
+  document.addEventListener("keydown", (e) => {
+    if (!$("kmFenster").classList.contains("an")) return;
+    if (e.key === "ArrowRight") $("kmWeiter").click();
+    if (e.key === "ArrowLeft" && nr > 0) $("kmZurueck").click();
+    if (e.key === "Escape") beenden();
+  });
+})();
+</script>

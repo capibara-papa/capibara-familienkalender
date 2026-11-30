@@ -1,0 +1,1 @@
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="FAMILIESICH", TAG+="systemd", ENV{SYSTEMD_WANTS}+="familie-usb-abgleich.service"

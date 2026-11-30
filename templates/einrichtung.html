@@ -1,0 +1,12 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+<div class="karte">
+  <h2>Ersteinrichtung: Eltern-Konto</h2>
+  <form method="post">
+    <input name="name" placeholder="Dein Name (z. B. Mama)" required>
+    <input name="benutzername" placeholder="Benutzername (ohne Leerzeichen)" required>
+    <input name="passwort" type="password" placeholder="Passwort (mind. 6 Zeichen)" required>
+    <button type="submit">Konto anlegen</button>
+  </form>
+</div>
+{% endblock %}

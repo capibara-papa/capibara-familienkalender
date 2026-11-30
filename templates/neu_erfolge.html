@@ -1,0 +1,72 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 29.11.2026: 🏅 Stufen, Abzeichen & Monatsrückblick (bereich_erfolge.py) #}
+{% with hid="h_erfolge", titel="So funktionieren Stufen und Abzeichen", punkte=[
+  "Stufe: Alle Punkte, die du je verdient hast, zählen. Der Ring zeigt, wie weit es noch bis zur nächsten Stufe ist.",
+  "Abzeichen gibt es für Aufgaben, Lern-Häppchen, Routinen, Serien, 100 Punkte in einem Monat und die erste Belohnung. Einmal verdient, bleiben sie für immer.",
+  "Graue Abzeichen sind noch offen – darunter steht, wie weit du schon bist.",
+  "Unten: der Monatsrückblick der ganzen Familie – mit Pfeilen zum Vormonat."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+<style>
+  .er-karten { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px; }
+  .er-kopf { display:flex; align-items:center; gap:14px; }
+  .er-ring { width:74px; height:74px; border-radius:50%; display:grid; place-items:center; flex:none; }
+  .er-ring > div { width:60px; height:60px; border-radius:50%; background:#fff; display:grid; place-items:center; text-align:center; line-height:1.05; }
+  .er-ring b { font-size:1.5rem; display:block; } .er-ring small { font-size:.62rem; color:#777; }
+  .er-abz { display:grid; grid-template-columns:repeat(auto-fill, minmax(84px, 1fr)); gap:8px; margin-top:12px; }
+  .er-a { text-align:center; padding:8px 4px; border-radius:12px; background:#f3f5f9; font-size:.72rem; color:#333; line-height:1.2; }
+  .er-a .s { font-size:1.7rem; display:block; }
+  .er-a.offen { filter:grayscale(1); opacity:.45; }
+  .er-a.offen .stand { display:block; color:#555; font-weight:bold; }
+  .er-tab { width:100%; border-collapse:collapse; }
+  .er-tab th, .er-tab td { padding:8px 6px; border-bottom:1px solid #eee; text-align:center; }
+  .er-tab th:first-child, .er-tab td:first-child { text-align:left; }
+  .er-hoch { color:#2e7d32; } .er-runter { color:#c62828; }
+  .er-nav { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+  .er-nav a { text-decoration:none; padding:6px 12px; border-radius:10px; background:#eef2f8; color:#223; }
+  @media (max-width:600px) { .er-tab .weg { display:none; } }
+</style>
+<div class="er-karten">
+  {% for k in karten %}
+  <div class="karte" style="border-top:5px solid {{ k.farbe }}; margin:0;">
+    <div class="er-kopf">
+      <div class="er-ring" style="background:conic-gradient({{ k.farbe }} {{ k.stufe.prozent }}%, #e3e7ee 0);">
+        <div><span><small>Stufe</small><b>{{ k.stufe.stufe }}</b></span></div>
+      </div>
+      <div>
+        <div style="font-size:1.25rem; font-weight:bold;">{{ k.emoji }} {{ k.name.split(' ')[0] }}</div>
+        <div style="color:#666; font-size:.9rem;">{{ k.stufe.punkte }} Punkte · noch {{ k.stufe.bis - k.stufe.punkte }} bis Stufe {{ k.stufe.stufe + 1 }}</div>
+        <div style="color:#666; font-size:.9rem;">🏅 {{ k.abzeichen|selectattr("verdient")|list|length }} von {{ k.abzeichen|length }} Abzeichen</div>
+      </div>
+    </div>
+    <div class="er-abz">
+      {% for a in k.abzeichen %}
+      <div class="er-a{{ '' if a.verdient else ' offen' }}" title="{{ a.text }}{% if a.seit %} – seit {{ a.seit[8:10] }}.{{ a.seit[5:7] }}.{{ a.seit[:4] }}{% endif %}">
+        <span class="s">{{ a.symbol }}</span>{{ a.name }}{% if not a.verdient %}<span class="stand">{{ a.stand }}/{{ a.ziel }}</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<div class="karte">
+  <div class="er-nav">
+    <a href="/erfolge?monat={{ vor }}">◀</a>
+    <h2 style="margin:0;">📅 Rückblick {{ monat_name }}</h2>
+    {% if nach %}<a href="/erfolge?monat={{ nach }}">▶</a>{% else %}<span style="width:40px;"></span>{% endif %}
+  </div>
+  <p style="margin:8px 0; font-size:1.05rem;">👨‍👩‍👧‍👦 Zusammen <b>{{ familie }}</b> Punkte gesammelt.</p>
+  <table class="er-tab">
+    <tr><th></th><th>Punkte</th><th class="weg">Aufgaben</th><th class="weg">Lernen</th><th class="weg">Routinen</th><th>Bester Tag</th></tr>
+    {% for r in rueckblick %}
+    <tr>
+      <td>{{ r.person.emoji }} {{ r.person.name.split(' ')[0] }}{% for s, n in r.abzeichen %} <span title="Neues Abzeichen: {{ n }}">{{ s }}</span>{% endfor %}</td>
+      <td><b>{{ r.punkte }}</b>
+        {% if r.punkte > r.vormonat %}<small class="er-hoch">▲ {{ r.punkte - r.vormonat }}</small>{% elif r.punkte < r.vormonat %}<small class="er-runter">▼ {{ r.vormonat - r.punkte }}</small>{% endif %}</td>
+      <td class="weg">{{ r.aufgaben }}</td><td class="weg">{{ r.lernen }}</td><td class="weg">{{ r.routine }}</td>
+      <td>{% if r.bester_tag %}{{ r.bester_tag }} <small style="color:#777;">({{ r.bester_wert }})</small>{% else %}–{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

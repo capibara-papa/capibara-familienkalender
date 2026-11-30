@@ -1,0 +1,73 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 29.11.2026: 📚 Lernplan vor Tests und Arbeiten (bereich_lernplan.py) #}
+{% with hid="h_lernplan", titel="So funktioniert der Lernplan", punkte=[
+  "Steht in WebUntis ein Test oder eine Arbeit an, verteilt der Kalender kleine Lern-Häppchen (je etwa " ~ MINUTEN ~ " Minuten) auf die Tage davor: 3 für einen Test, 4 für eine Arbeit.",
+  "Häppchen erledigt? Auf den Kreis tippen" ~ (" – das gibt +" ~ PUNKTE ~ " Punkte" if punkte_an() else "") ~ ". Nochmal tippen nimmt es zurück.",
+  "Die Ampel zeigt, ob du im Plan bist: 🟢 alles gut, 🟡 ein Häppchen hängt hinterher, 🔴 mehr hängt hinterher oder der Test ist morgen.",
+  "Oben in der Wochenansicht steht am Gesicht „📚 2 heute“, wenn heute etwas zu lernen ist."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+<style>
+  .lp-test { border-left: 8px solid #43a047; }
+  .lp-test.gelb { border-left-color: #f9a825; }
+  .lp-test.rot { border-left-color: #e53935; }
+  .lp-kopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+  .lp-kopf h2 { margin: 0; }
+  .lp-bis { font-weight: bold; color: #4f6b8f; }
+  .lp-reihe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .lp-h { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--flaeche); min-width: 200px; cursor: pointer;
+          border: 2px solid transparent; user-select: none; touch-action: manipulation; }
+  .lp-h.heute { border-color: var(--farbe-haupt); }
+  .lp-h.ueber { border-color: #e53935; }
+  .lp-h .lp-k { width: 30px; height: 30px; border-radius: 50%; border: 3px solid {{ person.farbe or "#4f8cff" }}; background: #fff;
+                display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold; flex: none; }
+  .lp-h.fertig { opacity: .6; }
+  .lp-h.fertig .lp-k { background: #43a047; border-color: #43a047; }
+  .lp-h small { display: block; color: #6b7a90; }
+  .lp-wahl { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+  .lp-wahl a { padding: 8px 14px; border-radius: 20px; background: #eef2fa; text-decoration: none; color: inherit; }
+  .lp-wahl a.an { background: var(--farbe-haupt); color: #fff; }
+</style>
+{% if current_user.ist_eltern and kinder %}
+<div class="lp-wahl">{% for k in kinder %}<a href="/lernplan?p={{ k.id }}" class="{{ 'an' if k.id == person.id else '' }}">{{ k.emoji }} {{ k.name.split(' ')[0] }}</a>{% endfor %}</div>
+{% endif %}
+<div class="karte"><h2 style="margin:0">📚 Lernplan von {{ person.name.split(' ')[0] }}</h2>
+  {% if not tests %}<p style="margin:10px 0 0">Gerade steht kein Test und keine Arbeit an. 🎉 Sobald WebUntis einen ankündigt, erscheint hier der Plan.</p>{% endif %}
+</div>
+{% for t in tests %}
+<div class="karte lp-test {{ t.ampel }}">
+  <div class="lp-kopf">
+    <h2>{{ "🟢" if t.ampel == "gruen" else "🟡" if t.ampel == "gelb" else "🔴" }} {{ t.fach }} – {{ t.art }}</h2>
+    <span class="lp-bis">{{ t.test_datum.strftime("%d.%m.%Y") }} · {{ "morgen!" if t.tage_bis == 1 else "in " ~ t.tage_bis ~ " Tagen" }}</span>
+    {% if t.fertig %}<b style="color:var(--farbe-gut)">✔ alles gelernt – viel Erfolg!</b>{% elif t.rueckstand %}<b style="color:#c62828">{{ t.rueckstand }} Häppchen hängt{{ "en" if t.rueckstand > 1 else "" }} hinterher</b>{% endif %}
+  </div>
+  <div class="lp-reihe">
+    {% for h in t.haeppchen %}
+    <div class="lp-h {{ 'fertig' if h.erledigt }} {{ 'heute' if h.tag == heute and not h.erledigt }} {{ 'ueber' if h.tag < heute and not h.erledigt }}" data-id="{{ h.id }}" role="button" tabindex="0">
+      <span class="lp-k">{{ "✔" if h.erledigt else "" }}</span>
+      <span><b>Häppchen {{ h.nr }}/{{ h.anzahl }}</b> · {{ MINUTEN }} Min.<small>{{ "heute" if h.tag == heute else h.tag.strftime("%a %d.%m.").replace("Mon","Mo").replace("Tue","Di").replace("Wed","Mi").replace("Thu","Do").replace("Fri","Fr").replace("Sat","Sa").replace("Sun","So") }}</small></span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+<script>
+(function () {
+  document.querySelectorAll(".lp-h[data-id]").forEach(function (h) {
+    h.addEventListener("click", function () {
+      fetch("/lernplan/haken", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                                 body: JSON.stringify({ id: h.dataset.id }) })
+        .then(function (r) { return r.json(); }).then(function (a) {
+          if (!a || !a.ok) { if (a && a.fehler) { alert(a.fehler); } return; }
+          // 29.11.2026: ohne Neuladen (am Handy klappte sonst die Einstellungs-Leiste über die Seite)
+          h.classList.toggle("fertig", a.erledigt); h.classList.remove("heute", "ueber");
+          h.querySelector(".lp-k").textContent = a.erledigt ? "✔" : "";
+          if (a.test_fertig) { var k = h.closest(".lp-test"); k.classList.remove("gelb", "rot");
+            var kopf = k.querySelector(".lp-kopf"); var x = document.createElement("b"); x.style.color = "#2e7d32";
+            x.textContent = "✔ alles gelernt – viel Erfolg!"; kopf.appendChild(x); }
+        }).catch(function () {});
+    });
+  });
+})();
+</script>
+{% endblock %}

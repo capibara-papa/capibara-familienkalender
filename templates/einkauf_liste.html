@@ -1,0 +1,47 @@
+{# 24.11.2026 (Durchsicht Punkt 6, Schritt 4): EINE Einkaufsliste für Handy und Wand.
+   Einbinden: {% set ek_offen_l = … %}{% set ek_erledigt_l = … %}{% include "einkauf_liste.html" %}
+   Formulare gehen an /einkauf (aktion haken / weg / aufraeumen). Wand: normal abschicken (Seite frischt auf).
+   Handy: handy.html schickt sie per fetch und frischt nur die Liste auf. #}
+<div class="ek-liste">
+  {% for e in ek_offen_l %}
+  <div class="ek-zeile">
+    <form method="post" action="/einkauf"><input type="hidden" name="aktion" value="haken"><input type="hidden" name="id" value="{{ e.id }}">
+      <button type="submit" class="ek-haken" title="abhaken" aria-label="abhaken"></button></form>
+    <div class="ek-text"><b>{{ e.anzeige }}</b>{% if e.quelle %}<small>für {{ e.quelle }}</small>{% endif %}</div>
+    <form method="post" action="/einkauf"><input type="hidden" name="aktion" value="weg"><input type="hidden" name="id" value="{{ e.id }}">
+      <button type="submit" class="ek-weg" title="löschen" aria-label="löschen">✕</button></form>
+  </div>
+  {% else %}
+  <p class="ek-leer">Die Liste ist leer. 🎉</p>
+  {% endfor %}
+  {% if ek_erledigt_l %}
+  <details class="ek-erledigt">
+    <summary>✅ Erledigt ({{ ek_erledigt_l|length }})</summary>
+    {% for e in ek_erledigt_l %}
+    <div class="ek-zeile erledigt">
+      <form method="post" action="/einkauf"><input type="hidden" name="aktion" value="haken"><input type="hidden" name="id" value="{{ e.id }}">
+        <button type="submit" class="ek-haken" title="wieder offen" aria-label="wieder offen">✓</button></form>
+      <div class="ek-text"><b>{{ e.anzeige }}</b></div>
+    </div>
+    {% endfor %}
+    <form method="post" action="/einkauf" style="margin-top:8px;"><input type="hidden" name="aktion" value="aufraeumen">
+      <button type="submit" class="ek-aufraeumen">🧹 Erledigte entfernen</button></form>
+  </details>
+  {% endif %}
+</div>
+<style>
+  .ek-liste .ek-zeile { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-top: 1px solid #eee; }
+  .ek-liste .ek-zeile form { margin: 0; }
+  .ek-liste .ek-haken { width: 34px; height: 34px; margin: 0; padding: 0; border-radius: 50%; border: 2px solid #4f8cff; background: #fff;
+                        color: #fff; font-size: 1.1rem; line-height: 1; flex: 0 0 34px; min-height: 0; }
+  .ek-liste .ek-zeile.erledigt .ek-haken { background: #43a047; border-color: #43a047; }
+  .ek-liste .ek-text { flex: 1; min-width: 0; }
+  .ek-liste .ek-text b { font-weight: 600; }
+  .ek-liste .ek-text small { display: block; color: #999; font-size: .75rem; }
+  .ek-liste .ek-zeile.erledigt .ek-text { text-decoration: line-through; opacity: .5; }
+  .ek-liste .ek-weg { width: auto; margin: 0; padding: 4px 9px; background: transparent; color: #c62828; font-size: 1.1rem; box-shadow: none; border: none; }
+  .ek-liste .ek-leer { color: #999; }
+  .ek-liste .ek-erledigt { margin-top: 10px; }
+  .ek-liste .ek-erledigt summary { cursor: pointer; color: #777; }
+  .ek-liste .ek-aufraeumen { width: auto; background: #777; color: #fff; }
+</style>

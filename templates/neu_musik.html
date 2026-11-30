@@ -1,0 +1,391 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# test003 / Funktion 8: Musik – mit Ordnern und getrennt nach Musik und Hörspielen (Hörspiele merken sich die Stelle) #}
+<script src="/static/neu.js"></script>
+<script src="/static/spieler.js?v=4"></script>
+<style>
+  main { max-width: 1000px !important; }
+  .mu-spieler { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .mu-spieler .mu-gross { width: 110px; height: 110px; border-radius: 14px; background: linear-gradient(135deg, var(--farbe-haupt), #e84393) center / cover;
+                          display: flex; align-items: center; justify-content: center; font-size: 3rem; color: #fff; flex: 0 0 110px; }
+  .mu-spieler .mu-info { flex: 1; min-width: 200px; }
+  .mu-spieler button { width: auto; margin: 0 4px; font-size: 1.4rem; padding: 10px 16px; }
+  .mu-spieler input[type=range] { width: 100%; margin: 6px 0; padding: 0; }
+  .mu-reiter { display: flex; gap: 8px; margin-bottom: 10px; }
+  .mu-reiter button { width: auto; margin: 0; background: var(--farbe-haupt-hell); color: #335; font-size: 1.05rem; }
+  .mu-reiter button.an { background: var(--farbe-haupt); color: #fff; }
+  details.mu-ordner { border-top: 1px solid #eee; }
+  details.mu-ordner > summary { display: flex; align-items: center; gap: 10px; padding: 10px 6px; cursor: pointer; list-style: none; font-weight: bold; }
+  details.mu-ordner > summary::-webkit-details-marker { display: none; }
+  details.mu-ordner > summary .mu-name { flex: 1; }
+  details.mu-ordner > summary button { width: auto; margin: 0; padding: 5px 10px; font-weight: normal; }
+  .mu-zeile { display: flex; align-items: center; gap: 12px; padding: 8px 6px 8px 24px; border-top: 1px solid #f3f3f3; cursor: pointer; border-radius: 10px; }
+  .mu-zeile:hover { background: var(--flaeche); }
+  .mu-zeile.laeuft { background: var(--farbe-haupt-hell); font-weight: bold; }
+  .mu-zeile .mu-cover { width: 44px; height: 44px; border-radius: 8px; background: linear-gradient(135deg, var(--farbe-haupt), #e84393) center / cover;
+                        flex: 0 0 44px; display: flex; align-items: center; justify-content: center; color: #fff; }
+  .mu-zeile .mu-text { flex: 1; min-width: 0; }
+  .mu-zeile small { color: #777; }
+  .mu-zeile button { width: auto; margin: 0; padding: 4px 9px; }
+  .mu-wahl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+  .mu-wahl label { display: inline-flex !important; align-items: center; gap: 5px; border: 2px solid #ddd; border-radius: 18px; padding: 5px 12px; margin: 0 !important; cursor: pointer; }
+  .mu-wahl label:has(input:checked) { border-color: var(--farbe-haupt); background: var(--farbe-haupt-hell); font-weight: bold; }
+  .mu-wahl input[type=radio] { width: auto; margin: 0 !important; }
+  /* test003: Radio + Schlaf-Timer */
+  .ra-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+  .ra-sender { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 12px 8px;
+               border-radius: 14px; background: #f6f8fc; color: #223; border: 2px solid transparent; font-weight: bold; font-size: .9rem;
+               text-align: center; cursor: pointer; box-shadow: none; width: 100%; }
+  .ra-sender:hover { background: var(--farbe-haupt-hell); }
+  .ra-sender.an { border-color: var(--farbe-haupt); background: var(--farbe-haupt-hell); }
+  .ra-sender .ra-bild { width: 56px; height: 56px; border-radius: 12px; background: #fff center / contain no-repeat;
+                        display: flex; align-items: center; justify-content: center; font-size: 1.8rem; }
+  .ra-sender .ra-weg { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; padding: 0; margin: 0; border-radius: 50%;
+                       background: #e55; color: #fff; font-size: .85rem; line-height: 26px; display: none; }
+  .ra-gitter.bearbeiten .ra-weg { display: block; }
+  .ra-gitter.bearbeiten .ra-sender { animation: raWackeln .3s ease-in-out infinite alternate; }
+  @keyframes raWackeln { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
+  .ra-sender .ra-bild img { width: 100%; height: 100%; object-fit: contain; border-radius: 12px; }
+  .ra-sender.an .ra-bild::after { content: "🔊"; position: absolute; font-size: 1rem; margin: 44px 0 0 44px; }
+  .ra-leiste { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .ra-leiste button { width: auto; margin: 0; }
+  .ra-leiste input[type=range] { flex: 1 1 140px; margin: 0; padding: 0; }
+  .ra-timer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .ra-timer button { width: auto; margin: 0; padding: 6px 12px; background: var(--farbe-haupt-hell); color: #335; }
+  .ra-timer button.an { background: var(--farbe-haupt); color: #fff; }
+  #raRest { font-weight: bold; color: var(--farbe-haupt); }
+  .ra-ende { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 4px 10px; border-radius: 10px; background: var(--farbe-haupt-hell); color: #335; font-weight: normal; }
+  .ra-ende.an { background: var(--farbe-haupt); color: #fff; }
+  .ra-ende input { width: auto; margin: 0; padding: 3px 6px; }
+  .ra-treffer { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-top: 1px solid #eee; }
+  .ra-treffer img { width: 32px; height: 32px; object-fit: contain; border-radius: 6px; }
+  .ra-treffer span { flex: 1; min-width: 0; }
+  .ra-treffer button { width: auto; margin: 0; padding: 5px 10px; }
+</style>
+
+{% with hid="h_musik", titel="Radio & Podcasts", punkte=[
+  "📻 Radio: Sender antippen spielt ihn, nochmal antippen schaltet aus. Eltern können Sender suchen und hinzufügen.",
+  "🎙 Podcasts: unten „Podcast suchen“, Namen eintippen (z. B. Mordlust) und ➕ Abonnieren. Jede Person hat ihre eigenen Podcasts.",
+  "Podcast antippen zeigt die Folgen – eine Folge antippen spielt sie. Der Kalender merkt sich, wo du aufgehört hast; fast fertig gehörte Folgen bekommen ein ✓, neue ein „Neu“.",
+  "Die Folgen werden direkt vom Podcast abgespielt – nichts wird heruntergeladen. Nur frei verfügbare Podcasts gehen (nicht „nur bei Spotify“ oder Bezahl-Abos).",
+  "⏲️ Der Schlaf-Timer gilt für Radio und Podcasts."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <div class="mu-spieler">
+    <div class="mu-gross" id="muBild">🎵</div>
+    <div class="mu-info">
+      <b id="muTitel" style="font-size:1.2rem;">Nichts ausgewählt</b><br><small id="muKuenstler" style="color:#777;"></small>
+      <input type="range" id="muPos" min="0" max="100" value="0">
+      <small id="muZeit" style="color:#777;">0:00 / 0:00</small>
+    </div>
+    <div>
+      <button type="button" id="muZurueck" title="Vorheriger Titel">⏮</button>
+      <button type="button" id="muPlay" title="Abspielen / Pause">▶</button>
+      <button type="button" id="muWeiter" title="Nächster Titel">⏭</button>
+    </div>
+  </div>
+</div>
+
+{# test003 (Wunsch 16.11.): Radio + Schlaf-Timer (gilt für Radio und Musik) #}
+<div class="karte" id="radioKarte">
+  <h3 style="margin-top:0;">📻 Radio</h3>
+  <div class="ra-gitter" id="raGitter">
+    {% for r in radio_sender %}
+    <button type="button" class="ra-sender" data-id="{{ r.id }}" data-name="{{ r.name }}" data-url="{{ r.url }}" data-bild="{{ r.bild or '' }}">
+      <span class="ra-bild">{% if r.bild %}<img src="{{ r.bild }}" alt="" loading="lazy" onerror="this.replaceWith('📻')">{% else %}📻{% endif %}</span>{{ r.name }}
+      {% if radio_verwalten %}<span class="ra-weg" title="Sender entfernen">✕</span>{% endif %}
+    </button>
+    {% else %}<small style="color:#999;">Noch keine Sender – unten suchen und hinzufügen.</small>{% endfor %}
+  </div>
+  <div class="ra-leiste">
+    <b id="raJetzt" style="flex:1 1 160px;">Kein Sender an</b>
+    <button type="button" id="raStopp" title="Radio aus">⏹ Aus</button>
+    {% if radio_verwalten %}<button type="button" id="raBearbeiten" title="Sender löschen" style="background:#888;">✏️ Sender bearbeiten</button>{% endif %}
+    <span>🔉</span><input type="range" id="raLaut" min="0" max="100" value="80" aria-label="Lautstärke">
+  </div>
+  <details style="margin-top:10px;" id="raSucheBox" {% if not radio_verwalten %}hidden{% endif %}>
+    <summary style="cursor:pointer; font-weight:bold; color:var(--farbe-haupt);">➕ Sender suchen und hinzufügen</summary>
+    <input id="raSuche" placeholder="Sendername, z. B. WDR 4, Kinderradio, Radio Bob" style="margin-top:8px;">
+    {% if radio_verwalten %}<button type="button" id="raVorgabe" style="width:auto; background:#888; margin-top:6px;">↺ Standard-Sender wiederherstellen</button>{% endif %}
+    <div id="raTreffer" class="scroll-fenster"></div>
+  </details>
+</div>
+
+<div class="karte">
+  <h3 style="margin-top:0;">⏲️ Schlaf-Timer <small style="font-weight:normal; color:#777;">(für Radio und Podcasts)</small></h3>
+  <div class="ra-timer" id="raTimer">
+    <button type="button" data-min="0" class="an">Aus</button>
+    <button type="button" data-min="15">15 Min.</button>
+    <button type="button" data-min="30">30 Min.</button>
+    <button type="button" data-min="45">45 Min.</button>
+    <button type="button" data-min="60">1 Std.</button>
+    <button type="button" data-min="90">1½ Std.</button>
+    <button type="button" data-min="120">2 Std.</button>
+    <label class="ra-ende" title="Zu einer festen Uhrzeit ausschalten">⏰ aus um <input type="time" id="raEnde" aria-label="Endzeit"></label>
+    <span id="raRest"></span>
+  </div>
+  <small style="color:#777;">Kurz vor Ende wird es langsam leiser, dann geht alles aus.</small>
+</div>
+
+{# 19.11.2026 (Wunsch): Podcasts statt eigener MP3s – Suche, Abos je Person, Folgen direkt vom Podcast abspielen #}
+<div class="karte" id="podKarte">
+  <h3 style="margin-top:0;">🎙 Podcasts</h3>
+  <div class="pod-gitter" id="podGitter"><small style="color:#999;">lädt …</small></div>
+  <div id="podFolgen" hidden>
+    <div class="pod-kopf"><button type="button" id="podZurueck" title="Zurück zu meinen Podcasts">←</button>
+      <img id="podKopfBild" alt=""><div><b id="podKopfTitel"></b><br><small id="podKopfAutor" style="color:#777;"></small></div>
+      <button type="button" id="podAbbestellen" title="Podcast entfernen" style="background:var(--farbe-gefahr); margin-left:auto;">🗑</button></div>
+    <div id="podListe" class="scroll-fenster"></div>
+  </div>
+  <details style="margin-top:10px;" id="podSucheBox">
+    <summary style="cursor:pointer; font-weight:bold; color:var(--farbe-haupt);">➕ Podcast suchen und abonnieren</summary>
+    <input id="podSuche" placeholder="Name des Podcasts, z. B. Mordlust, Die Maus, Gemischtes Hack" style="margin-top:8px;">
+    <div id="podTreffer" class="scroll-fenster"></div>
+    <small style="color:#888;">Gesucht wird im öffentlichen Podcast-Verzeichnis von Apple – gesendet wird nur der Suchbegriff.
+      Podcasts nur bei Spotify oder Bezahl-Abos gehen nicht.</small>
+  </details>
+</div>
+<style>
+  /* 23.11.2026 (Meldung „Mausrad geht in den Listen nicht recht“): lange Listen in eigenen Scroll-Fenstern – das Mausrad
+     scrollt nur die Liste, die Seite bleibt stehen; am Wandbildschirm mit sichtbarem, breitem Balken */
+  .scroll-fenster { max-height: 52vh; overflow-y: auto; overscroll-behavior: contain; border: 2px solid #dfe4f0;
+                    border-radius: 12px; padding: 0 8px; background: #fff; margin-top: 6px; }
+  .scroll-fenster:empty { display: none; }
+  html.kiosk .scroll-fenster { scrollbar-width: auto !important; scrollbar-color: #8aa4d6 #eef2fa !important; }
+  html.kiosk .scroll-fenster::-webkit-scrollbar { display: block !important; width: 18px !important; }
+  html.kiosk .scroll-fenster::-webkit-scrollbar-thumb { background: #8aa4d6; border-radius: 9px; border: 3px solid #eef2fa; }
+  html.kiosk .scroll-fenster::-webkit-scrollbar-track { background: #eef2fa; border-radius: 9px; }
+  .pod-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+  .pod-abo { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; margin: 0; width: auto; border-radius: 12px;
+             background: var(--flaeche); color: #223; font-size: .85rem; font-weight: bold; text-align: center; line-height: 1.2; }
+  .pod-abo img, .pod-abo .pod-ersatz { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: #dde3f0;
+             display: flex; align-items: center; justify-content: center; font-size: 2.4rem; }
+  .pod-kopf { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .pod-kopf img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; }
+  .pod-kopf button { width: auto; margin: 0; }
+  .pod-folge { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-top: 1px solid #eee; cursor: pointer; }
+  .pod-folge:hover { background: #f6f8fc; }
+  .pod-folge.laeuft { background: #eef4ff; }
+  .pod-folge.gehoert .pod-ft { color: #999; }
+  .pod-folge .pod-ft { flex: 1; min-width: 0; }
+  .pod-folge small { color: #888; }
+  .pod-neu { background: #ff7043; color: #fff; border-radius: 8px; padding: 1px 6px; font-size: .7rem; font-weight: bold; margin-left: 4px; }
+  .pod-treffer { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-top: 1px solid #eee; }
+  .pod-treffer img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; }
+  .pod-treffer span { flex: 1; min-width: 0; }
+  .pod-treffer button { width: auto; margin: 0; padding: 5px 10px; }
+</style>
+
+<script>
+// ===== test003: Radio + Schlaf-Timer – Sender stehen fest in der Seite; abgespielt über den gemeinsamen Spieler =====
+(function () {
+  const gitter = document.getElementById("raGitter"), jetzt = document.getElementById("raJetzt"), laut = document.getElementById("raLaut");
+  let zuletzt = "";
+  laut.value = Math.round(FS.zustand().laut * 100);
+  laut.oninput = () => FS.lautstaerke(laut.value / 100);
+  const aktiv = () => { const z = FS.zustand(); return z.art === "radio" && z.sender ? String(z.sender.id) : null; };
+  const laden = () => location.reload();   // nach Hinzufügen: Seite mit neuer Liste
+  gitter.addEventListener("click", async (e) => {
+    const b = e.target.closest(".ra-sender"); if (!b) return;
+    if (e.target.closest(".ra-weg")) {
+      e.stopPropagation();
+      if (!confirm("„" + b.dataset.name + "“ aus der Liste entfernen?")) return;
+      await fetch("/radio/sender/" + b.dataset.id, { method: "DELETE", credentials: "same-origin" });
+      b.remove(); return;
+    }
+    if (gitter.classList.contains("bearbeiten")) return;          // im Bearbeiten-Modus nicht abspielen
+    const s = { id: b.dataset.id, name: b.dataset.name, url: b.dataset.url, bild: b.dataset.bild || null };
+    if (aktiv() === s.id && FS.zustand().laeuft) { FS.stopp(); return; }   // gleicher Sender nochmal = aus
+    FS.radioSpielen(s);
+  });
+  const bearbeiten = document.getElementById("raBearbeiten");
+  if (bearbeiten) bearbeiten.onclick = () => {
+    const an = gitter.classList.toggle("bearbeiten");
+    bearbeiten.textContent = an ? "✓ Fertig" : "✏️ Sender bearbeiten";
+    bearbeiten.style.background = an ? "#43a047" : "#888";
+  };
+  const vorgabe = document.getElementById("raVorgabe");
+  if (vorgabe) vorgabe.onclick = async () => {
+    const r = await (await fetch("/radio/vorgabe", { method: "POST", credentials: "same-origin" })).json().catch(() => ({}));
+    if (r.neu) laden(); else vorgabe.textContent = "✓ Alle Standard-Sender sind schon da";
+  };
+  document.getElementById("raStopp").onclick = () => { if (FS.zustand().art === "radio") FS.stopp(); };
+  setInterval(() => {   // Anzeige folgt dem Spieler
+    const z = FS.zustand();
+    const text = z.meldung || (z.art === "radio" && z.sender ? "📻 " + z.sender.name : "Kein Sender an");
+    if (text !== zuletzt) { zuletzt = text; jetzt.textContent = text; }
+    gitter.querySelectorAll(".ra-sender").forEach(b => b.classList.toggle("an", aktiv() === b.dataset.id));
+  }, 400);
+  // Suche
+  let warte = null;
+  document.getElementById("raSuche").oninput = (e) => {
+    clearTimeout(warte);
+    const q = e.target.value.trim(), box = document.getElementById("raTreffer");
+    if (q.length < 2) { box.textContent = ""; return; }
+    warte = setTimeout(async () => {
+      box.innerHTML = "<small style='color:#999;'>sucht …</small>";
+      try {
+        const l = await (await fetch("/radio/suche?q=" + encodeURIComponent(q), { credentials: "same-origin" })).json();
+        box.textContent = "";
+        if (!Array.isArray(l) || !l.length) { box.innerHTML = "<small style='color:#999;'>" + (l.fehler || "Nichts gefunden.") + "</small>"; return; }
+        l.forEach(s => {
+          const z = document.createElement("div"); z.className = "ra-treffer";
+          const i = document.createElement("img"); if (s.bild) i.src = s.bild; i.alt = ""; i.onerror = () => i.style.visibility = "hidden";
+          const t = document.createElement("span"); t.textContent = s.name + (s.land ? " · " + s.land : "") + (s.art ? " · " + s.art : "");
+          const p = document.createElement("button"); p.type = "button"; p.textContent = "▶"; p.title = "Probehören"; p.onclick = () => FS.radioSpielen({ id: "probe", name: s.name, url: s.url, bild: s.bild });
+          const d = document.createElement("button"); d.type = "button"; d.textContent = "➕"; d.title = "Zur Liste";
+          d.onclick = async () => { d.disabled = true; await fetch("/radio/sender", { method: "POST", credentials: "same-origin",
+            headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) }); d.textContent = "✓"; laden(); };
+          z.append(i, t, p, d); box.appendChild(z);
+        });
+      } catch (err) { box.innerHTML = "<small style='color:#999;'>Das Senderverzeichnis ist gerade nicht erreichbar.</small>"; }
+    }, 400);
+  };
+  // Schlaf-Timer: gilt für alles (Radio, Musik, Hörspiele) – Dauer oder feste Endzeit; läuft im Spieler weiter
+  const tbox = document.getElementById("raTimer"), rest = document.getElementById("raRest"), endeFeld = document.getElementById("raEnde");
+  const hhmm = (ms) => { const d = new Date(ms); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); };
+  let knopfWahl = null, stillSetzen = false;
+  function anzeigen() {
+    const ende = FS.zustand().ende, msg = FS.zustand().meldung;
+    tbox.querySelectorAll("button").forEach(b => b.classList.toggle("an", ende ? knopfWahl !== null && +b.dataset.min === knopfWahl : +b.dataset.min === 0));
+    endeFeld.parentNode.classList.toggle("an", !!ende && knopfWahl === null);
+    if (!ende) { rest.textContent = msg && msg.indexOf("Timer") >= 0 ? msg : ""; return; }
+    const r = Math.max(0, Math.round((ende - Date.now()) / 1000)), std = Math.floor(r / 3600), min = Math.floor(r / 60) % 60;
+    rest.textContent = "⏲️ noch " + (std ? std + ":" + String(min).padStart(2, "0") + " Std." : min + ":" + String(r % 60).padStart(2, "0")) + " · aus um " + hhmm(ende);
+  }
+  tbox.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const min = +b.dataset.min; knopfWahl = min; endeFeld.value = "";
+    FS.setzeEnde(min ? Date.now() + min * 60000 : 0); anzeigen();
+  });
+  endeFeld.addEventListener("change", () => {   // feste Uhrzeit: heute, oder morgen, wenn sie schon vorbei ist
+    if (stillSetzen) return;
+    if (!endeFeld.value) { FS.setzeEnde(0); anzeigen(); return; }
+    const [h, m] = endeFeld.value.split(":").map(Number), d = new Date();
+    d.setHours(h, m, 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    knopfWahl = null; FS.setzeEnde(d.getTime()); anzeigen();
+  });
+  if (FS.zustand().ende) {   // läuft schon (z. B. nach Seitenwechsel): Uhrzeit-Knopf auffrischen
+    endeFeld.value = hhmm(FS.zustand().ende); stillSetzen = true; endeFeld.dispatchEvent(new Event("change")); stillSetzen = false;
+  }
+  setInterval(anzeigen, 1000); anzeigen();
+})();
+</script>
+<script>
+// ===== 19.11.2026: Podcasts – abgespielt über den gemeinsamen Spieler (merkt sich die Stelle wie ein Hörspiel) =====
+(function () {
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const zeit = s => isFinite(s) ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "0:00";
+  const holen = async (url, opt) => { const r = await fetch(url, Object.assign({ credentials: "same-origin" }, opt || {})); return r.json(); };
+  const gitter = document.getElementById("podGitter"), folgenBox = document.getElementById("podFolgen"), liste = document.getElementById("podListe");
+  let abos = [], offen = null, folgen = [];
+  const gehoertSchl = g => "podGehoert_" + g, gesehenSchl = id => "podGesehen_" + id;
+  const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const schreib = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* egal */ } };
+
+  function abosZeigen() {
+    folgenBox.hidden = true; gitter.hidden = false; offen = null;
+    if (!abos.length) { gitter.innerHTML = '<small style="color:#999;">Noch keine Podcasts – unten suchen und abonnieren.</small>'; return; }
+    gitter.innerHTML = abos.map(a => `<button type="button" class="pod-abo" data-id="${a.id}">
+      ${a.bild ? `<img src="${esc(a.bild)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;pod-ersatz&quot;>🎙</span>'">` : '<span class="pod-ersatz">🎙</span>'}${esc(a.titel)}</button>`).join("");
+    gitter.querySelectorAll(".pod-abo").forEach(b => b.onclick = () => oeffnen(+b.dataset.id));
+  }
+  async function abosLaden() { abos = await holen("/podcasts").catch(() => []); if (!Array.isArray(abos)) abos = []; abosZeigen(); }
+
+  // 24.11.2026 (Meldung „Bild vom Podcast defekt“): ohne/kaputtes Bild kein Bruch-Symbol, sondern 🎙
+  function kopfBild(url) {
+    const i = document.getElementById("podKopfBild");
+    i.onerror = () => { i.hidden = true; };
+    if (url) { i.hidden = false; i.src = url; } else { i.hidden = true; i.removeAttribute("src"); }
+  }
+  async function oeffnen(id) {
+    const a = abos.find(x => x.id === id); if (!a) return;
+    offen = a; gitter.hidden = true; folgenBox.hidden = false;
+    kopfBild(a.bild); document.getElementById("podKopfTitel").textContent = a.titel;
+    document.getElementById("podKopfAutor").textContent = a.autor || "";
+    liste.innerHTML = '<small style="color:#999;">Folgen werden geladen …</small>';
+    const d = await holen("/podcasts/" + id + "/folgen").catch(() => ({ fehler: "Die Folgen konnten gerade nicht geladen werden." }));
+    if (d.fehler) { liste.innerHTML = `<small style="color:#d9534f;">${esc(d.fehler)}</small>`; return; }
+    folgen = d.folgen || [];
+    if (d.bild && !a.bild) { a.bild = d.bild; kopfBild(d.bild); }   // 24.11.: Bild aus dem Feed nachgetragen
+    const zuletzt = lies(gesehenSchl(id));   // neu = seit dem letzten Öffnen erschienen
+    const neuBis = zuletzt ? folgen.findIndex(f => f.guid === zuletzt) : 0;
+    if (folgen.length) schreib(gesehenSchl(id), folgen[0].guid);
+    liste.innerHTML = folgen.map((f, i) => `<div class="pod-folge${lies(gehoertSchl(f.guid)) ? " gehoert" : ""}" data-i="${i}">
+      <span class="pod-ft">${lies(gehoertSchl(f.guid)) ? "✓ " : "▶ "}${esc(f.titel)}${i < neuBis ? '<span class="pod-neu">Neu</span>' : ""}<br>
+      <small>${esc(f.datum)}${f.dauer ? " · " + esc(f.dauer) : ""}</small></span></div>`).join("") || '<small style="color:#999;">Keine Folgen gefunden.</small>';
+    liste.querySelectorAll(".pod-folge").forEach(z => z.onclick = () => spielen(+z.dataset.i));
+  }
+  function spielen(i) {
+    const titel = folgen.map(f => ({ id: "pod_" + f.guid, datei: f.url, titel: f.titel, kuenstler: offen ? offen.titel : "",
+                                     cover: f.bild || (offen && offen.bild) || "", art: "hoerspiel", guid: f.guid }));
+    FS.mp3Spielen(titel, i);
+  }
+  document.getElementById("podZurueck").onclick = abosZeigen;
+  document.getElementById("podAbbestellen").onclick = async () => {
+    if (!offen || !confirm("„" + offen.titel + "“ aus deinen Podcasts entfernen?")) return;
+    await fetch("/podcasts/" + offen.id, { method: "DELETE", credentials: "same-origin" }); abosLaden();
+  };
+  // Suche
+  let warte = null;
+  document.getElementById("podSuche").oninput = (e) => {
+    clearTimeout(warte);
+    const q = e.target.value.trim(), box = document.getElementById("podTreffer");
+    if (q.length < 2) { box.textContent = ""; return; }
+    warte = setTimeout(async () => {
+      box.innerHTML = "<small style='color:#999;'>sucht …</small>";
+      let l = /^https?:\/\//i.test(q) ? [{ titel: "", autor: "", feed: q, bild: "", eigen: true }] : await holen("/podcasts/suche?q=" + encodeURIComponent(q)).catch(() => ({ fehler: "Das Podcast-Verzeichnis ist gerade nicht erreichbar." }));
+      box.textContent = "";
+      if (!Array.isArray(l) || !l.length) { box.innerHTML = "<small style='color:#999;'>" + esc(l.fehler || "Nichts gefunden.") + "</small>"; return; }
+      l.forEach(s => {
+        const z = document.createElement("div"); z.className = "pod-treffer";
+        const i = document.createElement("img"); if (s.bild) i.src = s.bild; i.alt = ""; i.onerror = () => i.style.visibility = "hidden";
+        const t = document.createElement("span");
+        t.innerHTML = s.eigen ? "Diese Adresse abonnieren" : `<b>${esc(s.titel)}</b><br><small style="color:#777;">${esc(s.autor)}${s.folgen ? " · " + s.folgen + " Folgen" : ""}</small>`;
+        const d = document.createElement("button"); d.type = "button";
+        const schon = abos.some(a => a.titel === s.titel && !s.eigen);
+        d.textContent = schon ? "✓ Abonniert" : "➕ Abonnieren"; d.disabled = schon;
+        d.onclick = async () => {
+          d.disabled = true; d.textContent = "…";
+          const r = await fetch("/podcasts", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) { d.textContent = "⚠️ " + (j.fehler || "Fehler"); return; }
+          d.textContent = "✓ Abonniert"; abos = j; abosZeigen();
+        };
+        z.append(i, t, d); box.appendChild(z);
+      });
+    }, 450);
+  };
+
+  // ---- Spieler-Karte oben folgt dem gemeinsamen Spieler; gehörte Folgen abhaken
+  document.getElementById("muPlay").onclick = () => { if (FS.zustand().art === "mp3") FS.pauseWechsel(); else if (folgen.length) spielen(0); };
+  document.getElementById("muWeiter").onclick = () => FS.weiter(1);
+  document.getElementById("muZurueck").onclick = () => FS.weiter(-1);
+  let ziehen = false;
+  document.getElementById("muPos").addEventListener("input", (e) => { ziehen = true; FS.springen(e.target.value / 100); });
+  document.getElementById("muPos").addEventListener("change", () => { ziehen = false; });
+  setInterval(() => {
+    if (!document.getElementById("muPlay")) { return; }   // 20.11.2026: Seite schon verlassen (Fehlerprotokoll 19.11.)
+    const z = FS.zustand(), t = z.titel;
+    document.getElementById("muPlay").textContent = z.art === "mp3" && z.laeuft ? "⏸" : "▶";
+    if (!t) { return; }
+    document.getElementById("muTitel").textContent = t.titel;
+    document.getElementById("muKuenstler").textContent = t.kuenstler || "";
+    const bild = document.getElementById("muBild");
+    bild.style.backgroundImage = t.cover ? `url('${t.cover}')` : ""; bild.textContent = t.cover ? "" : "🎙";
+    document.getElementById("muZeit").textContent = zeit(z.zeit) + " / " + zeit(z.dauer);
+    if (z.dauer && !ziehen) document.getElementById("muPos").value = 100 * z.zeit / z.dauer;
+    if (t.guid && z.dauer && z.zeit > z.dauer * 0.9 && !lies(gehoertSchl(t.guid))) {   // fast zu Ende gehört: abhaken
+      schreib(gehoertSchl(t.guid), "1");
+      const zl = liste.querySelector(`.pod-folge[data-i="${folgen.findIndex(f => f.guid === t.guid)}"]`);
+      if (zl) zl.classList.add("gehoert");
+    }
+    liste.querySelectorAll(".pod-folge").forEach(r => r.classList.toggle("laeuft", folgen[+r.dataset.i] && folgen[+r.dataset.i].guid === t.guid));
+  }, 400);
+
+  abosLaden();
+})();
+</script>
+{% endblock %}
