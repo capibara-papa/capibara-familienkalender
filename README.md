@@ -86,6 +86,17 @@ Gespeichert wird **nicht die Kartennummer, sondern nur eine Prüfsumme** davon. 
 einem Tipp. Und falls eine Karte mal nicht erkannt wird, geht es direkt mit Gesicht und PIN weiter. Die Karte
 funktioniert bewusst nur am Wandbildschirm, nicht am Handy.
 
+
+### 📱 Oder mit dem Handy: QR-Code scannen
+
+Wer sein Handy sowieso in der Hand hat, tippt am Wandbildschirm auf „📱 Mit Handy anmelden“. Dann erscheint ein
+**QR-Code**. Den scannt man mit dem **eigenen** Handy (dort ist man ja schon angemeldet), tippt auf „✅ Ja, das bin
+ich“ – und der Wandbildschirm meldet einen an. Keine PIN, die jemand mitlesen könnte. Der Code gilt nur
+**2 Minuten** und nur einmal. Und den QR-Code gibt es nur am Wandbildschirm selbst, damit niemand von einem anderen
+Gerät aus eine Anmeldung anstoßen kann.
+
+<p align="center"><img src="github_bilder/qr_handy.jpg" width="560" alt="Links der QR-Code am Wandbildschirm, rechts das Handy mit „Ja, das bin ich“ und „Erledigt“"></p>
+
 ---
 
 ## 🧩 Die Module – alles an, alles aus
