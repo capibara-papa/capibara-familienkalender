@@ -20,18 +20,22 @@ def _spiele_tabelle(con):
     con.execute("CREATE TABLE IF NOT EXISTS spiel_punkte (id INTEGER PRIMARY KEY AUTOINCREMENT, spiel TEXT NOT NULL, "
                 "person_id INTEGER NOT NULL, punkte INTEGER NOT NULL, zeit TEXT NOT NULL DEFAULT (datetime('now','localtime')))")
     con.execute("CREATE INDEX IF NOT EXISTS spiel_punkte_spiel ON spiel_punkte (spiel, punkte DESC)")
+    # 01.12.2026 (Papa: „dass die unter erkaufter Zeit eine andere Liste geführt werden“): extra=1 = mit gekaufter Spielzeit
+    if "extra" not in [r[1] for r in con.execute("PRAGMA table_info(spiel_punkte)")]:
+        con.execute("ALTER TABLE spiel_punkte ADD COLUMN extra INTEGER NOT NULL DEFAULT 0")
 
 
 def _spiele_erlaubt():
     return ist_kiosk() or current_user.is_authenticated
 
 
-def bestenliste(con, spiel, anzahl=5):
-    """Beste Ergebnisse eines Spiels – je Person nur ihr bestes, damit nicht einer die ganze Liste füllt."""
+def bestenliste(con, spiel, anzahl=5, extra=False):
+    """Beste Ergebnisse eines Spiels – je Person nur ihr bestes, damit nicht einer die ganze Liste füllt.
+    extra=True: die eigene Liste für Spiele mit gekaufter Extra-Zeit (01.12.2026)."""
     _spiele_tabelle(con)
     bilder = {r["id"]: (f"/bild/{r['id']}?v={r['bild']}" if r["bild"] else "") for r in con.execute("SELECT id, bild FROM personen")}
     z = con.execute("SELECT p.id, p.name, MAX(s.punkte) AS punkte, MIN(s.zeit) AS zeit FROM spiel_punkte s JOIN personen p ON p.id = s.person_id "
-                    "WHERE s.spiel = ? GROUP BY p.id ORDER BY punkte DESC, zeit LIMIT ?", (spiel, anzahl)).fetchall()
+                    "WHERE s.spiel = ? AND s.extra = ? GROUP BY p.id ORDER BY punkte DESC, zeit LIMIT ?", (spiel, 1 if extra else 0, anzahl)).fetchall()
     return [{"id": r["id"], "name": r["name"], "punkte": r["punkte"], "bild": bilder.get(r["id"], "")} for r in z]
 
 
@@ -61,16 +65,18 @@ def spiele_punkte():
         return jsonify({"ok": False}), 400
     if not spiel.startswith(("spiel_", "retro_")):
         return jsonify({"ok": False}), 400
+    extra = bool(d.get("extra"))
     con = db.verbindung()
     try:
         _spiele_tabelle(con)
         if not con.execute("SELECT 1 FROM personen WHERE id = ?", (pid,)).fetchone():
             return jsonify({"ok": False}), 400
-        alt = con.execute("SELECT MAX(punkte) FROM spiel_punkte WHERE spiel = ?", (spiel,)).fetchone()[0] or 0
+        alt = con.execute("SELECT MAX(punkte) FROM spiel_punkte WHERE spiel = ? AND extra = ?", (spiel, 1 if extra else 0)).fetchone()[0] or 0
         if punkte > 0:
-            con.execute("INSERT INTO spiel_punkte (spiel, person_id, punkte) VALUES (?, ?, ?)", (spiel, pid, punkte))
+            con.execute("INSERT INTO spiel_punkte (spiel, person_id, punkte, extra) VALUES (?, ?, ?, ?)", (spiel, pid, punkte, 1 if extra else 0))
             con.commit()
-        return jsonify({"ok": True, "punkte": punkte, "rekord": punkte > 0 and punkte > alt, "liste": bestenliste(con, spiel)})
+        return jsonify({"ok": True, "punkte": punkte, "extra": extra, "rekord": punkte > 0 and punkte > alt,
+                        "liste": bestenliste(con, spiel, extra=extra)})
     finally:
         con.close()
 
@@ -114,6 +120,35 @@ def _person_aktiv(con, pid):
 def _heute_gekauft(con, pid):
     return con.execute("SELECT count(*) FROM punkte_buchungen WHERE person_id = ? AND art = 'spielzeit' AND punkte < 0 "
                        "AND substr(zeit, 1, 10) = date('now', 'localtime')", (pid,)).fetchone()[0]
+
+
+# 01.12.2026 (Papa: „links für alle Spiele einen senkrechten Streifen – ablaufende Zeit, Leben, Punkte, der spielende Spieler
+# mit Bild, auch seine eingelösten Punkte und Rang“): Daten für die Leiste – Bestwerte aller (für den Rang, live im Browser
+# gerechnet), eigenes Konto (frei verfügbare ⭐) und heute für Spielzeit eingelöste ⭐.
+@A.app.route("/spiele/leiste.json")
+def spiele_leiste():
+    if not _spiele_erlaubt():
+        return jsonify({"ok": False}), 403
+    spiel = str(request.args.get("spiel") or "")[:40]
+    if not spiel.startswith(("spiel_", "retro_")):
+        return jsonify({"ok": False}), 400
+    try:
+        pid = int(request.args.get("person_id") or 0)
+    except ValueError:
+        pid = 0
+    con = db.verbindung()
+    try:
+        kurz = lambda liste: [{"id": z["id"], "name": z["name"].split(" ")[0], "punkte": z["punkte"]} for z in liste]   # noqa: E731
+        aus = {"ok": True, "liste": kurz(bestenliste(con, spiel, 50)), "liste_extra": kurz(bestenliste(con, spiel, 50, extra=True)),
+               "konto": None, "eingeloest": 0, "eingeloest_min": 0}
+        if pid and _person_aktiv(con, pid) and _darf_fuer(pid) and A.punkte_an():
+            n = _heute_gekauft(con, pid)
+            weg = con.execute("SELECT COALESCE(-SUM(punkte), 0) FROM punkte_buchungen WHERE person_id = ? AND art = 'spielzeit' AND punkte < 0 "
+                              "AND substr(zeit, 1, 10) = date('now', 'localtime')", (pid,)).fetchone()[0]
+            aus.update(konto=A.punkte_frei(con, pid), eingeloest=int(weg or 0), eingeloest_min=n * ZEIT_MINUTEN)
+        return jsonify(aus)
+    finally:
+        con.close()
 
 
 @A.app.route("/spiele/konto.json")

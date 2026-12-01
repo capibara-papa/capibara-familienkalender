@@ -46,6 +46,7 @@
 
   var FARBE = { schwarm: "#ff2a2a", butler: "#ffb52e", nova: "#4fb8ff", argus: "#ff3030", agent: "#38ff7a", pixel: "#7fe3ff" };
 
+  var MIT_BILD = false;   // 01.12.2026: Sprach-Animation aus (Papa)
   function spielen(a) {
     stopp(); stil();
     var w = document.createElement("div"); w.id = "spWidget"; w.title = "Antippen = still";
@@ -55,7 +56,8 @@
     nm.textContent = (window.SPRACHE_NAMEN && SPRACHE_NAMEN[a.stimme]) || String(a.stimme || "").toUpperCase();
     w.appendChild(cv);
     w.addEventListener("pointerdown", function (e) { e.stopPropagation(); stopp(); });
-    document.documentElement.appendChild(w);
+    // 01.12.2026 (Papa: „nimm die Sprach-Animation komplett raus – das nervt“): nur noch Ton, kein Bild mehr auf dem Bildschirm
+    if (MIT_BILD) { document.documentElement.appendChild(w); }
     var c = cv.getContext("2d"); c.scale(dpr, dpr);
     var l = lauf = { audios: [], raf: 0, widget: w, ctx: null, analyser: null, start: performance.now(), stimme: a.stimme, pegel: 0 };
     try {
@@ -98,7 +100,7 @@
       }
       l.raf = requestAnimationFrame(bild);
     }
-    l.raf = requestAnimationFrame(bild);
+    if (MIT_BILD) { l.raf = requestAnimationFrame(bild); }
   }
 
   // ------------------------------------------------------------------------------------------------ die Animationen

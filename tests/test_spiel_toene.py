@@ -75,7 +75,7 @@ def _daten(html):
 
 def test_a_eingebunden_vor_hintergrund(leute):
     s = _eltern(leute).get("/sprache-toene").data.decode()   # Testclient = 127.0.0.1 = Kiosk → Hintergrund-Programm geladen
-    i, j = s.find('<script src="/static/spiel_toene.js?v=1"></script>'), s.find('<script src="/static/hintergrund.js?v=')
+    i, j = s.find('<script src="/static/spiel_toene.js?v=2"></script>'), s.find('<script src="/static/hintergrund.js?v=')
     assert 0 < i < j, (i, j)
     d = _daten(s)
     assert set(d) >= {"an", "sprache", "laut", "ruhe_von", "ruhe_bis", "ruhe"} and 10 <= d["laut"] <= 100

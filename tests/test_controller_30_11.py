@@ -53,7 +53,7 @@ def test_standard_aus_kein_skript_auf_der_wand(leute):
     assert "/static/controller.js" not in woche and "var PAD_AN = false;" in woche
     _setzen("1")
     woche = c.get("/woche").get_data(as_text=True)
-    assert '<script src="/static/controller.js?v=2"></script>' in woche and "var PAD_AN = true;" in woche
+    assert '<script src="/static/controller.js?v=3"></script>' in woche and "var PAD_AN = true;" in woche
     _setzen("0")
 
 

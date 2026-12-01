@@ -34,6 +34,17 @@ Browser. **Keine Cloud. Kein Abo. Keine Werbung.** Alles läuft auf einem kleine
 ## 🚀 Updates – was ist neu?
 
 ### 01.12.2026 – butterweich & kabellos 🧈🎮
+- 🎮 **Steuerkreuz im Cockpit!** Die Pfeiltasten sitzen jetzt unten in der Spielleiste – nichts verdeckt mehr Uhr oder Aus-Knopf. Und die Stimme spricht ab sofort ganz dezent: nur Ton, keine Einblendung mehr.
+- 🏍️ **LeuchtBikes im Neon-Gitter-Look!** Pechschwarze Arena mit glühendem Raster, Lichtwände mit Schattenkante und weißem Kern, lange Leucht-Maschinen mit Radringen – und beim Crash ein Lichtring. Science-Fiction pur, mitten im Wohnzimmer!
+- ⏱️ **Fair Play mit Extra-Zeit!** Wer sich mit Sternen Spielzeit dazukauft, landet in einer eigenen Bestenliste „mit Extra-Zeit“ – die normale Rangliste bleibt blitzsauber. Zwei Wettbewerbe, doppelter Ehrgeiz!
+- 🛩️ **Sternen-Abwehr – das Upgrade des Jahres!** Ein nagelneuer Silberpfeil-Jäger mit Glaskanzel, blauen Triebwerksflammen und Kurvenlage (Wunsch vom Junior – und WIE cool der ist!). Dazu **drei Extra-Waffen** als leuchtende Kapseln: Doppel-Laser, Fächer und Blitzfeuer!
+- 👾 **BOSS-ALARM!** Jede dritte Welle rückt das gigantische Mutterschiff an – mit Lebensbalken, Dreier-Salven und immer mehr Wut. Wer es knackt: **500 Punkte** und eine Extra-Waffe obendrauf!
+- 🔥 **Selber ballern!** Neue FEUER-Taste – und am PS4-Controller X, R1 oder R2: schneller, öfter, ganz nach eigenem Takt.
+- 💥 **Treffer = KATASTROPHE!** BUUMM – BÄÄHN – KRABUM – ÄCHTS! Der Bildschirm bebt, alles glüht rot, Trümmer prasseln. Kinoreif? **NÖ – besser!**
+- 📊 **Die Spielleiste – Profi-Feeling für ALLE Spiele!** Links stehen jetzt Foto und Name, die ablaufende Zeit, Leben, Punkte, der **Live-Rang** („🏆 Platz 1 von 4“) und das eigene Sterne-Konto. Die Spielfläche rückt elegant daneben – nichts wird verdeckt!
+- 🏗️ **Turmbau mit Stockwerken:** Jede Ebene trägt ihre Nummer, oben rechts prangt groß „EBENE 12“. Wie hoch kommst DU?
+- 🆕 **Frischer Start garantiert:** Wer ein Spiel übernimmt, beginnt bei null – kein halbfertiger Turm mehr von der Vorführung.
+- ✈️ **Mehrtägiger Dienst endet mit der Landung:** Am letzten Tag zeigt der Kalender jetzt „00:00–07:05“ statt „ganztägig“. Präzise wie ein Flugplan!
 - 🌙 **Termine über Mitternacht – endlich glasklar!** Nachtflug 21:55 bis 07:05? Heute steht „21:55–24:00“, morgen „00:00–07:05“. Jeder Tag zeigt genau seinen Teil – an der Wand und am Handy. Perfekt für Schichtdienst und Langstrecke!
 - 🔇 **Leise raus:** Wer den Schoner mit ⏻ verlässt, bekommt keinen Spruch mehr hinterher – der Lob-Spruch kommt nur noch beim echten Spielende.
 - 🖨 **Radar-Gehäuse zum Selberdrucken!** Druckdatei, Bauplan und Anleitung jetzt direkt hier im Projekt – Ordner

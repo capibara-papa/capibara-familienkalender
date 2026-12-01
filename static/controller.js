@@ -43,6 +43,7 @@
       case "schub": return { schub: x || R.o || r2 };
       case "flipper": return { links: R.l || knopf(g, 4) || knopf(g, 6), rechts: R.r || knopf(g, 5) || r2 };
       case "lr": return { links: R.l, rechts: R.r };
+      case "lr_feuer": return { links: R.l, rechts: R.r, feuer: x || r2 || knopf(g, 5) };   // 01.12.2026 Sternen-Abwehr: X/R1/R2 = Feuer
       default: return { drall_l: knopf(g, 4), drall_r: knopf(g, 5) };   // Tipp-Spiele (Bowling: L1/R1 = Kurve)
     }
   }

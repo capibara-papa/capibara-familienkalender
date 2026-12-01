@@ -21,7 +21,7 @@
   const NACHLAUF_MS = 6000;    // nach dem Spielende darf noch „ende“/„rekord“ erklingen
   const ABSTAND = { punkt: 45, laser: 85, knusper: 50, plopp: 35, tipp: 40, wisch: 60, holz: 40, explosion: 60, bumper: 45,
     klack: 40, saftig: 50, bonk: 50, gluck: 80, treffer: 80, autsch: 250, gross: 200, level: 400, ende: 800, rekord: 1500, start: 800,
-    schild: 300, welle: 600 };
+    schild: 300, welle: 600, katastrophe: 900 };
 
   // ---------------------------------------------------------------------------------------------- Einstellungen
   const EINST = { an: true, sprache: true, laut: 85, ruhe_von: "21:00", ruhe_bis: "07:00" };
@@ -311,6 +311,19 @@
       KLAENGE.treffer.f(Kx, t, o, v);
       ton(Kx, v, { typ: "sawtooth", f: 800, gleitZu: 110, gleitZeit: 0.5, t0: t + 0.03, a: 0.01, d: 0.5, spitze: 0.1, filter: { typ: "lowpass", f: 1800, zu: 300, zeit: 0.5 } });
       return Math.max(e, t + 1.1); } },
+    // 01.12.2026 (Papa: „muss sich katastrophal anhören – buumm bäähn krabum ächts“): Schiff getroffen
+    katastrophe: { hall: 0.7, f(Kx, t, o, v) {
+      let e = explosionKlang(Kx, v, t, 3);                                                                  // BUUMM
+      ton(Kx, v, { f: 55, gleitZu: 24, gleitZeit: 1.4, t0: t, a: 0.003, d: 1.5, spitze: 0.6 });               // tiefer Wumms
+      [233, 247, 349, 370].forEach(function (f, i) {                                                        // BÄÄHN – schiefes Blech
+        ton(Kx, v, { typ: "sawtooth", f: f, gleitZu: f * 0.55, gleitZeit: 0.7, t0: t + 0.12, a: 0.01, d: 0.25, s: 0.6, h: 0.3, r: 0.4,
+                     spitze: 0.13, stimmen: 2, verstimm: 30 + i * 8, filter: { typ: "lowpass", f: 3000, zu: 600, zeit: 0.8, q: 3 } }); });
+      e = Math.max(e, explosionKlang(Kx, v, t + 0.42, 2));                                                  // KRABUM
+      explosionKlang(Kx, v, t + 0.58, 2);
+      for (let i = 0; i < 14; i++) { rausch(Kx, v, { t0: t + zuf(0.5, 1.6), typ: "highpass", f: zuf(1500, 6000), d: zuf(0.01, 0.05), spitze: zuf(0.06, 0.16) }); }   // Trümmer
+      e = Math.max(e, ton(Kx, v, { typ: "sawtooth", f: 190, gleitZu: 70, gleitZeit: 1.3, t0: t + 0.9, a: 0.08, d: 0.3, s: 0.7, h: 0.8, r: 0.4,    // ÄCHTS – Metall ächzt
+                                   spitze: 0.09, vib: { f: 7, tiefe: 45 }, filter: { typ: "bandpass", f: 700, zu: 300, zeit: 1.3, q: 4 } }));
+      return Math.max(e, t + 2.4); } },
     welle: { hall: 0.5, f(Kx, t, o, v) {   // neue Welle: geheimnisvoll aufsteigendes Motiv
       const n = [220, 261.63, 329.63, 392, 440];
       n.forEach((f, i) => { ton(Kx, v, { typ: "sawtooth", f: f, t0: t + i * 0.12, a: 0.03, d: 0.25, s: 0.4, h: 0.1, r: 0.4, spitze: 0.07, stimmen: 2, verstimm: 10,

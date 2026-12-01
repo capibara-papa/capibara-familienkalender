@@ -1002,13 +1002,16 @@
   MALER.retro_abwehr = function (c, w, h, t, p) {
     const m = Math.min(w, h) / 1080, L = Math.max(1, 1.7 * m), SP = 9, ZE = 4, AB = 120 * m, ZA = 92 * m;
     const z = retroZustand(c, "abwehr", w, h, () => ({ welle: 0, wesen: [], ox: 0, oy: 0, richt: 1, schiff: w / 2, ziel: w / 2,
-      schuesse: [], tropfen: [], funken: [], nachlade: 0 }));
+      schuesse: [], tropfen: [], funken: [], nachlade: 0, kapseln: [], waffe: null, waffeZeit: 0, manuell: false, feuerZ: SPIEL.feuer,
+      wackel: 0, blitz: 0, altX: w / 2, boss: null }));
     const dt = retroDt(z, t);
     const breite = (SP - 1) * AB;
-    if (!z.wesen.some(a => a.lebt) || z.oy > h * 0.42) {   // neue Welle (alle getroffen oder zu tief)
+    if ((!z.wesen.some(a => a.lebt) && !z.boss) || z.oy > h * 0.42) {   // neue Welle (alle getroffen oder zu tief)
       if (z.oy > h * 0.42) spielLeben("retro_abwehr");   // gelandet: kostet ein Leben
       z.welle++; ton("retro_abwehr", "welle"); z.wesen = []; z.ox = (w - breite) / 2; z.oy = 0; z.richt = 1;
-      for (let r = 0; r < ZE; r++) for (let s = 0; s < SP; s++) z.wesen.push({ r, s, art: r === 0 ? 2 : (r === 1 ? 1 : 0), lebt: true });
+      // 01.12.2026 (Papa/Max: „und ein Boss-Endgegner“): jede 3. Welle kommt das Mutterschiff statt der Formation
+      if (z.welle % 3 === 0) { const leben = 30 + z.welle * 4; z.boss = { x: w / 2, y: 230 * m, hp: leben, max: leben, richt: 1, takt: 1.5, treffer: 0 }; }
+      else for (let r = 0; r < ZE; r++) for (let s = 0; s < SP; s++) z.wesen.push({ r, s, art: r === 0 ? 2 : (r === 1 ? 1 : 0), lebt: true });
     }
     const lebende = z.wesen.filter(a => a.lebt);
     const tempo = (40 + (SP * ZE - lebende.length) * 4.5) * m;   // je weniger, desto schneller
@@ -1023,33 +1026,82 @@
     }
     const gefahr = z.tropfen.find(d => Math.abs(d.x - z.schiff) < 40 * m && d.y > sy - 260 * m && d.y < sy);
     if (gefahr) z.ziel = z.schiff + (gefahr.x < z.schiff ? 1 : -1) * 160 * m;
+    else if (z.kapseln.length && z.kapseln[0].y > h * 0.45) z.ziel = z.kapseln[0].x;   // Vorführung: Extra-Waffe einsammeln
+    else if (z.boss && Math.random() < dt * 2) z.ziel = z.boss.x;
     if (selbst("retro_abwehr")) { const K = SPIEL.knopf; if (K.links || K.rechts) { z.tasten = true; z.ziel = z.schiff + (K.rechts ? 200 : -200) * m; } else if (SPIEL.halten || !z.tasten) { z.tasten = false; z.ziel = SPIEL.x; } else z.ziel = z.schiff; }   // Finger oder ◀ ▶
     z.ziel = klemm(z.ziel, 80 * m, w - 80 * m);
     z.schiff += klemm(z.ziel - z.schiff, -420 * m * dt, 420 * m * dt);
     z.nachlade -= dt;
-    if (z.nachlade <= 0 && z.schuesse.length < 2) { z.schuesse.push({ x: z.schiff, y: sy - 24 * m }); z.nachlade = 0.55; ton("retro_abwehr", "laser", { hoehe: 1.25, laut: 0.5 }); }
+    // 01.12.2026 (Papa/Max: „3 Extra-Waffen“, „mit Controller schneller und selber schießen“): 🔥-Taste bzw. Controller-X
+    // schaltet auf eigenes Schießen um (schneller nachladen, mehr Schüsse); ohne 🔥 schießt das Schiff wie bisher von selbst.
+    z.waffeZeit = Math.max(0, z.waffeZeit - dt); if (z.waffeZeit <= 0) z.waffe = null;
+    const K2 = SPIEL.knopf || {}, neuDruck = selbst("retro_abwehr") && SPIEL.feuer !== z.feuerZ;
+    if (neuDruck || (selbst("retro_abwehr") && K2.feuer)) z.manuell = true;
+    z.feuerZ = SPIEL.feuer;
+    const blitzW = z.waffe === "blitz", maxSchuss = z.manuell ? (blitzW ? 14 : 8) : (blitzW ? 6 : 2);
+    const will = z.manuell ? (neuDruck || K2.feuer) : true;
+    if (will && (z.nachlade <= 0 || (neuDruck && z.nachlade < 0.1)) && z.schuesse.length < maxSchuss) {
+      const v = (blitzW ? 1500 : 900) * m, y0 = sy - 30 * m;
+      if (z.waffe === "doppel") z.schuesse.push({ x: z.schiff - 16 * m, y: y0, dx: 0, v }, { x: z.schiff + 16 * m, y: y0, dx: 0, v });
+      else if (z.waffe === "faecher") [-260, 0, 260].forEach(dx => z.schuesse.push({ x: z.schiff, y: y0, dx: dx * m, v }));
+      else z.schuesse.push({ x: z.schiff, y: y0, dx: 0, v });
+      z.nachlade = (z.manuell ? 0.18 : 0.55) * (blitzW ? 0.4 : 1);
+      ton("retro_abwehr", "laser", { hoehe: z.waffe ? 1.5 : 1.25, laut: 0.5 });
+    }
+    if (z.boss) {   // Mutterschiff: schwebt hin und her, schießt Salven aus drei Tropfen
+      const B = z.boss; B.x += B.richt * (150 + (1 - B.hp / B.max) * 160) * m * dt;
+      if (B.x > w - 230 * m || B.x < 230 * m) { B.richt *= -1; B.x = klemm(B.x, 230 * m, w - 230 * m); }
+      B.y = 230 * m + Math.sin(t * 1.3) * 30 * m; B.takt -= dt; B.treffer = Math.max(0, B.treffer - dt);
+      if (B.takt <= 0) { B.takt = Math.max(0.55, 1.4 - (1 - B.hp / B.max)); ton("retro_abwehr", "laser", { hoehe: 0.5, laut: 0.4 });
+        for (const dx of [-70, 0, 70]) z.tropfen.push({ x: B.x + dx * m, y: B.y + 60 * m, f: "rgba(255,90,90,1)", dx: dx * 0.9 * m }); }
+    }
     if (Math.random() < dt * (0.6 + z.welle * 0.15) && lebende.length) {   // ein Wesen lässt einen Leuchttropfen fallen
       const a = lebende[Math.floor(Math.random() * lebende.length)], q = pos(a);
       z.tropfen.push({ x: q[0], y: q[1] + 20 * m, f: ["rgba(120,255,200,1)", "rgba(255,120,220,1)", "rgba(140,200,255,1)"][a.art] });
     }
     z.schuesse = z.schuesse.filter(q => {
-      q.y -= 900 * m * dt; if (q.y < 0) return false;
+      q.y -= (q.v || 900 * m) * dt; q.x += (q.dx || 0) * dt; if (q.y < 0 || q.x < 0 || q.x > w) return false;
+      const B = z.boss;
+      if (B && Math.abs(q.x - B.x) < 150 * m && Math.abs(q.y - B.y) < 55 * m) {   // Treffer am Boss
+        B.hp--; B.treffer = 0.12; spielPunkt("retro_abwehr", 5, "explosion", { groesse: 1 });
+        for (let k = 0; k < 8; k++) { const an = Math.random() * TAU, v = (80 + Math.random() * 200) * m;
+          z.funken.push({ x: q.x, y: q.y, dx: Math.cos(an) * v, dy: Math.sin(an) * v, l: 0.5, f: "#ff9d5c" }); }
+        if (B.hp <= 0) {   // besiegt: Riesen-Explosion, 500 Punkte, sicher eine Extra-Waffe
+          spielPunkt("retro_abwehr", 500, "explosion", { groesse: 3 }); z.wackel = 0.6;
+          for (let k = 0; k < 160; k++) { const an = Math.random() * TAU, v = (80 + Math.random() * 650) * m;
+            z.funken.push({ x: B.x + (Math.random() - 0.5) * 200 * m, y: B.y, dx: Math.cos(an) * v, dy: Math.sin(an) * v, l: 0.8 + Math.random() * 1.4, f: ["#ff5a5a", "#ffd25a", "#ffffff", "#ff8ce6"][k % 4] }); }
+          z.kapseln.push({ x: B.x, y: B.y, art: ["doppel", "faecher", "blitz"][Math.floor(Math.random() * 3)] }); z.boss = null; }
+        return false;
+      }
       const a = lebende.find(b => { const [bx, by] = pos(b); return Math.abs(bx - q.x) < 34 * m && Math.abs(by - q.y) < 26 * m; });
       if (!a) return true;
       a.lebt = false; spielPunkt("retro_abwehr", [10, 20, 30][a.art], "explosion", { groesse: 1 }); const [bx, by] = pos(a);
+      if (!z.kapseln.length && Math.random() < 0.1) z.kapseln.push({ x: bx, y: by, art: ["doppel", "faecher", "blitz"][Math.floor(Math.random() * 3)] });   // Extra-Waffe fällt
       for (let k = 0; k < 22; k++) { const an = Math.random() * TAU, v = (50 + Math.random() * 240) * m;
         z.funken.push({ x: bx, y: by, dx: Math.cos(an) * v, dy: Math.sin(an) * v, l: 0.4 + Math.random() * 0.6, f: ["#7dffd0", "#ff8ce6", "#9fd0ff"][a.art] }); }
       return false;
     });
     z.schutz = Math.max(0, (z.schutz || 0) - dt);
-    z.tropfen = z.tropfen.filter(d => { d.y += 330 * m * dt;
+    z.tropfen = z.tropfen.filter(d => { d.y += 330 * m * dt; d.x += (d.dx || 0) * dt;
       if (selbst("retro_abwehr") && z.schutz <= 0 && Math.abs(d.x - z.schiff) < 36 * m && Math.abs(d.y - sy) < 26 * m) {   // Treffer!
-        z.schutz = 2; spielLeben("retro_abwehr", "schild");
-        for (let k = 0; k < 30; k++) { const an = Math.random() * TAU, v = (60 + Math.random() * 260) * m; z.funken.push({ x: z.schiff, y: sy, dx: Math.cos(an) * v, dy: Math.sin(an) * v, l: 0.9, f: "#ffb070" }); }
+        // 01.12.2026 (Papa: „muss sich katastrophal anhören – buumm bäähn krabum ächts“): Riesen-Krach, Wackeln, roter Blitz
+        z.schutz = 2; z.wackel = 0.8; z.blitz = 1; spielLeben("retro_abwehr", "katastrophe"); z.waffe = null;
+        for (let k = 0; k < 90; k++) { const an = Math.random() * TAU, v = (60 + Math.random() * 520) * m;
+          z.funken.push({ x: z.schiff, y: sy, dx: Math.cos(an) * v, dy: Math.sin(an) * v - 120 * m, l: 0.6 + Math.random() * 1.1, f: ["#ffb070", "#ff4a2a", "#ffe28a", "#ffffff"][k % 4] }); }
         return false; }
       return d.y < h; });
     z.funken = z.funken.filter(f => { f.x += f.dx * dt; f.y += f.dy * dt; f.dy += 120 * m * dt; f.l -= dt; return f.l > 0; });
+    z.kapseln = z.kapseln.filter(k => { k.y += 170 * m * dt;
+      if (Math.abs(k.x - z.schiff) < 48 * m && Math.abs(k.y - sy) < 40 * m) { z.waffe = k.art; z.waffeZeit = 12; ton("retro_abwehr", "gross");
+        for (let i = 0; i < 24; i++) { const an = i / 24 * TAU; z.funken.push({ x: k.x, y: k.y, dx: Math.cos(an) * 220 * m, dy: Math.sin(an) * 220 * m, l: 0.7, f: "#fff6a0" }); }
+        return false; }
+      return k.y < h; });
+    if (z.funken.length > 600) z.funken.splice(0, z.funken.length - 600);
+    z.wackel = Math.max(0, z.wackel - dt); z.blitz = Math.max(0, z.blitz - dt * 2.5);
+    const neig = klemm((z.schiff - z.altX) / Math.max(dt, 0.001) / (420 * m), -1, 1); z.altX = z.schiff;
     // ---- zeichnen
+    c.save();
+    if (z.wackel > 0) c.translate((Math.random() - 0.5) * 34 * m * z.wackel, (Math.random() - 0.5) * 34 * m * z.wackel);
     flaeche(c, w, h, "#03030c");
     for (let i = 0; i < 140; i++) {
       const a = 0.2 + 0.5 * Math.abs(Math.sin(t * (0.4 + zufall(i, 5)) + i));
@@ -1080,20 +1132,83 @@
         c.moveTo(px + 6 * m, py); c.arc(px, py, 6 * m, 0, TAU);
       }, "rgba(140,200,255,1)", L);
     });
-    gluehStrich(c, () => {                             // Abwehr-Schiff
-      const x = z.schiff, k = 26 * m;
-      c.moveTo(x, sy - k); c.lineTo(x + k * 0.5, sy); c.lineTo(x + k * 1.2, sy + k * 0.5); c.lineTo(x - k * 1.2, sy + k * 0.5);
-      c.lineTo(x - k * 0.5, sy); c.closePath(); c.moveTo(x - k * 0.25, sy + k * 0.5); c.lineTo(x, sy + k * (0.75 + Math.random() * 0.3)); c.lineTo(x + k * 0.25, sy + k * 0.5);
-    }, "rgba(255,230,140,1)", L);
-    c.fillStyle = "rgba(255,240,170,0.9)";
-    z.schuesse.forEach(q => { c.fillRect(q.x - 1.2 * m, q.y - 12 * m, 2.4 * m, 18 * m); });
+    if (z.boss) abwehrBoss(c, z.boss, m, t, L);
+    abwehrSchiff(c, z.schiff, sy, m, t, neig, z.schutz > 0 && Math.sin(t * 30) > 0, z.waffe);   // 01.12.2026: das coole Raumschiff (Wunsch von Max)
+    z.kapseln.forEach(k => {   // Extra-Waffe: leuchtende Kapsel mit Zeichen
+      const f = WAFFE_F[k.art], r = 22 * m * (1 + 0.12 * Math.sin(t * 8));
+      c.save(); c.shadowColor = f; c.shadowBlur = 24 * m; c.fillStyle = "rgba(10,10,30,0.85)"; c.strokeStyle = f; c.lineWidth = 3 * m;
+      c.beginPath(); c.roundRect(k.x - r, k.y - r * 0.8, r * 2, r * 1.6, r * 0.6); c.fill(); c.stroke();
+      c.shadowBlur = 0; c.fillStyle = f; c.font = "bold " + Math.round(20 * m) + "px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText({ doppel: "II", faecher: "⋔", blitz: "⚡" }[k.art], k.x, k.y + 1 * m); c.restore();
+    });
+    z.schuesse.forEach(q => { c.fillStyle = z.waffe ? WAFFE_F[z.waffe] : "rgba(255,240,170,0.9)";
+      c.save(); c.translate(q.x, q.y); c.rotate(-Math.atan2(q.dx || 0, q.v || 900 * m)); c.fillRect(-1.6 * m, -12 * m, 3.2 * m, 20 * m); c.restore(); });
     z.tropfen.forEach(d => { c.fillStyle = d.f.replace("1)", "0.25)"); c.beginPath(); c.arc(d.x, d.y, 8 * m, 0, TAU); c.fill();
       c.fillStyle = d.f; c.beginPath(); c.arc(d.x, d.y, 3 * m, 0, TAU); c.fill(); });
     z.funken.forEach(f => { c.globalAlpha = klemm(f.l * 1.6, 0, 1); c.fillStyle = f.f; c.fillRect(f.x, f.y, 1.8 * m, 1.8 * m); });
     c.globalAlpha = 1;
     // Boden-Linie, fein
     c.strokeStyle = "rgba(120,140,255,0.35)"; c.lineWidth = L; c.beginPath(); c.moveTo(0, h - 60 * m); c.lineTo(w, h - 60 * m); c.stroke();
+    c.restore();
+    if (z.blitz > 0) { c.fillStyle = "rgba(255,40,20," + (0.45 * z.blitz).toFixed(2) + ")"; c.fillRect(0, 0, w, h); }
+    if (z.waffe) {   // aktive Extra-Waffe oben rechts mit ablaufendem Balken
+      const f = WAFFE_F[z.waffe], x0 = w - 330 * m, y0 = 40 * m;
+      c.fillStyle = f; c.font = "bold " + Math.round(30 * m) + "px sans-serif"; c.textAlign = "left"; c.textBaseline = "top";
+      c.fillText({ doppel: "II  DOPPEL-LASER", faecher: "⋔  FÄCHER", blitz: "⚡  BLITZFEUER" }[z.waffe], x0, y0);
+      c.fillStyle = "rgba(255,255,255,0.15)"; c.fillRect(x0, y0 + 42 * m, 280 * m, 8 * m); c.fillStyle = f; c.fillRect(x0, y0 + 42 * m, 280 * m * z.waffeZeit / 12, 8 * m);
+      c.textAlign = "start"; c.textBaseline = "alphabetic";
+    }
   };
+  const WAFFE_F = { doppel: "#5cf2ff", faecher: "#ff7af0", blitz: "#ffe14d" };
+  // 01.12.2026 (Max: „ein richtig cooles Raumschiff“): Pfeil-Jäger mit Metallverlauf, Glaskanzel, zwei Triebwerken mit
+  // flackernden Flammen, blinkenden Flügelspitzen; legt sich beim Ausweichen in die Kurve; Schild-Blase nach einem Treffer.
+  function abwehrSchiff(c, x, y, m, t, neig, schild, waffe) {
+    const k = 42 * m, b = 1 - Math.abs(neig) * 0.22;   // Kurvenlage = schmaler
+    c.save(); c.translate(x, y); c.scale(b, 1); c.rotate(neig * 0.12);
+    for (const sx of [-0.42, 0.42]) {   // Triebwerks-Flammen
+      const l = k * (0.9 + Math.random() * 0.5), g = c.createLinearGradient(0, k * 0.55, 0, k * 0.55 + l);
+      g.addColorStop(0, "rgba(255,255,255,0.95)"); g.addColorStop(0.25, "rgba(120,220,255,0.9)"); g.addColorStop(1, "rgba(60,90,255,0)");
+      c.fillStyle = g; c.beginPath(); c.moveTo(sx * k - 7 * m, k * 0.55); c.quadraticCurveTo(sx * k, k * 0.55 + l * 1.2, sx * k + 7 * m, k * 0.55); c.fill();
+    }
+    const rumpf = c.createLinearGradient(-k, 0, k, 0);
+    rumpf.addColorStop(0, "#5b6478"); rumpf.addColorStop(0.45, "#e9eef8"); rumpf.addColorStop(0.55, "#c9d2e4"); rumpf.addColorStop(1, "#4a5266");
+    c.shadowColor = "rgba(120,200,255,0.8)"; c.shadowBlur = 18 * m;
+    c.fillStyle = rumpf; c.beginPath();   // gepfeilte Flügel + Rumpf
+    c.moveTo(0, -k * 1.35); c.lineTo(k * 0.28, -k * 0.35); c.lineTo(k * 1.35, k * 0.42); c.lineTo(k * 1.3, k * 0.62); c.lineTo(k * 0.5, k * 0.5);
+    c.lineTo(k * 0.42, k * 0.62); c.lineTo(-k * 0.42, k * 0.62); c.lineTo(-k * 0.5, k * 0.5); c.lineTo(-k * 1.3, k * 0.62); c.lineTo(-k * 1.35, k * 0.42);
+    c.lineTo(-k * 0.28, -k * 0.35); c.closePath(); c.fill();
+    c.shadowBlur = 0;
+    c.strokeStyle = WAFFE_F[waffe] || "#ff5a3c"; c.lineWidth = 2.5 * m; c.beginPath();   // Zierstreifen in Waffenfarbe
+    c.moveTo(-k * 1.2, k * 0.47); c.lineTo(-k * 0.35, k * 0.05); c.moveTo(k * 1.2, k * 0.47); c.lineTo(k * 0.35, k * 0.05); c.stroke();
+    c.fillStyle = "#2b3142"; c.fillRect(-k * 0.55, k * 0.4, k * 0.26, k * 0.26); c.fillRect(k * 0.29, k * 0.4, k * 0.26, k * 0.26);   // Düsen
+    const glas = c.createLinearGradient(0, -k, 0, 0); glas.addColorStop(0, "#bff3ff"); glas.addColorStop(1, "#1f6fd0");
+    c.fillStyle = glas; c.beginPath(); c.ellipse(0, -k * 0.42, k * 0.15, k * 0.42, 0, 0, TAU); c.fill();   // Kanzel
+    c.fillStyle = "rgba(255,255,255,0.7)"; c.beginPath(); c.ellipse(-k * 0.05, -k * 0.58, k * 0.04, k * 0.16, 0, 0, TAU); c.fill();
+    const an = Math.sin(t * 7) > 0;   // Flügelspitzen-Lichter
+    c.fillStyle = an ? "#ff3b3b" : "rgba(255,59,59,0.25)"; c.beginPath(); c.arc(-k * 1.33, k * 0.52, 3.5 * m, 0, TAU); c.fill();
+    c.fillStyle = !an ? "#3bff7a" : "rgba(59,255,122,0.25)"; c.beginPath(); c.arc(k * 1.33, k * 0.52, 3.5 * m, 0, TAU); c.fill();
+    if (schild) { c.strokeStyle = "rgba(140,220,255,0.8)"; c.lineWidth = 3 * m; c.beginPath(); c.ellipse(0, 0, k * 1.6, k * 1.3, 0, 0, TAU); c.stroke(); }
+    c.restore();
+  }
+  // 01.12.2026 (Papa/Max: „und ein Boss-Endgegner“): Mutterschiff in Neonlinien – Kuppel mit großem Auge, Ring mit
+  // pulsierenden Lichtern, Greifarmen; blinkt weiß bei Treffern; Lebensbalken darüber.
+  function abwehrBoss(c, B, m, t, L) {
+    const x = B.x, y = B.y, r = 140 * m, f = B.treffer > 0 ? "rgba(255,255,255,1)" : "rgba(255,90,120,1)";
+    gluehStrich(c, () => {
+      c.ellipse(x, y, r, r * 0.32, 0, 0, TAU);                                   // Ring
+      c.moveTo(x + r * 0.55, y - r * 0.12); c.ellipse(x, y - r * 0.12, r * 0.55, r * 0.5, 0, Math.PI, 0);   // Kuppel
+      for (let i = -2; i <= 2; i++) { const bx = x + i * r * 0.32, a = Math.sin(t * 3 + i) * 12 * m;   // Greifarme
+        c.moveTo(bx, y + r * 0.25); c.lineTo(bx + a, y + r * 0.55); c.lineTo(bx + a * 1.6, y + r * 0.7); }
+    }, f, L * 1.6);
+    const auge = 26 * m, px = x + Math.sin(t * 1.7) * 12 * m;
+    gluehStrich(c, () => { c.arc(x, y - r * 0.3, auge, 0, TAU); c.moveTo(px + 10 * m, y - r * 0.3); c.arc(px, y - r * 0.3, 10 * m, 0, TAU); }, "rgba(255,230,120,1)", L * 1.4);
+    for (let i = 0; i < 10; i++) { const an = i / 10 * TAU + t * 1.5, lx = x + Math.cos(an) * r * 0.85, ly = y + Math.sin(an) * r * 0.27;
+      c.fillStyle = (i + Math.floor(t * 6)) % 3 ? "rgba(120,255,220,0.9)" : "rgba(255,120,220,0.9)"; c.beginPath(); c.arc(lx, ly, 5 * m, 0, TAU); c.fill(); }
+    const bb = 320 * m, by = y - r * 0.8;   // Lebensbalken
+    c.fillStyle = "rgba(255,255,255,0.15)"; c.fillRect(x - bb / 2, by, bb, 10 * m);
+    c.fillStyle = "#ff4d6d"; c.fillRect(x - bb / 2, by, bb * B.hp / B.max, 10 * m);
+    c.fillStyle = "#ffd0d8"; c.font = "bold " + Math.round(20 * m) + "px sans-serif"; c.textAlign = "center"; c.fillText("👾 MUTTERSCHIFF", x, by - 8 * m); c.textAlign = "start";
+  }
 
   // ================= 25.11.2026 (Wunsch „die anderen auch so fein“): Figuren-Szenen neu – weiche Verläufe, Vektorformen =================
   function feinHimmel(c, w, h, farben) {
@@ -1577,7 +1692,7 @@
   // Welche Tasten ein Spiel bekommt, steht hier; woche.html baut sie und meldet Drücken/Loslassen über HG.taste().
   const TASTEN_ART = { retro_snake: "pfeile", spiel_leuchtbikes: "pfeile", spiel_keksigel: "pfeile", spiel_kisten: "pfeile", spiel_zahlen: "pfeile", retro_kloetzchen: "kloetzchen",
     spiel_schleuder: "zielen", spiel_korb: "zielen", spiel_golf: "zielen_rund", spiel_lander: "lr_schub", retro_asteroiden: "dreh_schub_feuer",
-    spiel_hoehle: "schub", spiel_flipper: "flipper", retro_abwehr: "lr", retro_mauer: "lr" };
+    spiel_hoehle: "schub", spiel_flipper: "flipper", retro_abwehr: "lr_feuer", retro_mauer: "lr" };
   function taste(name, an) {
     if (an) { if (["l", "r", "o", "u"].indexOf(name) >= 0) SPIEL.wisch = name; if (name === "drehen") SPIEL.tipp++; if (name === "feuer") SPIEL.feuer++; }
     SPIEL.knopf[name] = !!an;
@@ -1642,6 +1757,15 @@
     feinHuegel(c, w, h, 0, h * 0.08, 1.4, "rgba(20,15,40,0.9)", boden + z.kam);
     z.steine.forEach((q, i) => { if (sy(i) > h || sy(i) < -bh) return; neonKasten(c, q.x - q.b / 2, sy(i), q.b, bh - 2 * m, hslHex((i * 13) % 360, 85, 62), m); });
     if (s) neonKasten(c, s.x - s.b / 2, sy(n), s.b, bh - 2 * m, hslHex((n * 13) % 360, 85, 62), m);
+    // 01.12.2026 (Papa: „beim Turmbau bitte die Zahlen der Ebenen einbauen“): Nummer auf jedem Stein (schmal: daneben) + Höhe oben rechts
+    c.save(); c.textAlign = "center"; c.textBaseline = "middle"; c.font = "bold " + Math.round(bh * 0.55) + "px sans-serif";
+    z.steine.forEach((q, i) => { if (!i || sy(i) > h || sy(i) < -bh) return;
+      const breit = q.b > bh * 1.2, x = breit ? q.x : q.x + q.b / 2 + bh * 0.6, y = sy(i) + bh / 2;
+      c.lineWidth = 4 * m; c.strokeStyle = "rgba(0,0,0,0.55)"; c.strokeText(String(i), x, y); c.fillStyle = "#ffffff"; c.fillText(String(i), x, y); });
+    c.textAlign = "right"; c.textBaseline = "top"; c.font = "bold " + Math.round(30 * m) + "px sans-serif"; c.fillStyle = "rgba(255,255,255,0.75)";
+    c.fillText("EBENE", w - 40 * m, 36 * m); c.font = "900 " + Math.round(84 * m) + "px sans-serif"; c.fillStyle = "#ffffff";
+    c.fillText(String(n - 1), w - 40 * m, 70 * m);
+    c.restore();
     z.brocken = z.brocken.filter(b => { b.vy += 1400 * m * dt; b.x += b.vx * dt; b.y -= b.vy * dt / bh; b.d += (b.vx >= 0 ? 2 : -2) * dt; return sy(b.y) < h + 100; });
     z.brocken.forEach(b => { c.save(); c.translate(b.x, sy(b.y) + bh / 2); c.rotate(b.d); neonKasten(c, -b.b / 2, -bh / 2, b.b, bh - 2 * m, b.f, m); c.restore(); });
     c.save(); c.globalCompositeOperation = "lighter";
@@ -3224,7 +3348,7 @@
   //      wer in eine Spur oder die Bande fährt, ist raus), eigenes Aussehen: violette Arena mit Punktraster, Bike in
   //      Goldgelb, Gegner in Pink/Lindgrün/Lila. Ohne Spieler fahren alle selbst (Schoner). Selbst gespielt: Pfeile/Wischen,
   //      3 Leben; alle Gegner abgehängt → +100 und nächste Runde mit einem Gegner mehr (höchstens 3).
-  const LB_FARBEN = ["#ffd23f", "#ff4fa3", "#7dff6a", "#b48cff"];
+  const LB_FARBEN = ["#3ff3ff", "#ff9b2f", "#ff4fd8", "#b6ff3f"];   // 01.12.2026: Neon-Gitter-Stil (Cyan, Orange, Magenta, Gelbgrün)
   MALER.spiel_leuchtbikes = function (c, w, h, t, p) {
     const sp = 72, zl = Math.max(24, Math.round(sp * h / w)), zelle = w / sp, m = Math.min(w, h) / 1080;
     const z = retroZustand(c, "leuchtbikes", w, h, () => ({ runde: 0, gegner: 1, schritt: 0, pause: 0.8, bikes: [], feld: null, funken: [], schritte: 0 }));
@@ -3287,26 +3411,43 @@
         } else if (lebend.length <= 1) { z.gegner = 1 + Math.floor(Math.random() * 3); z.pause = 1.4; z.neu = true; break; }
       }
     }
-    // --- zeichnen: violette Arena, Punktraster, leuchtende Spuren (breit+schwach, dann schmal+hell – kein Weichzeichner)
-    flaeche(c, w, h, "#0d0618");
-    c.fillStyle = "rgba(170,120,255,0.16)";
-    for (let x = 0; x <= sp; x += 3) for (let y = 0; y <= zl; y += 3) c.fillRect(x * zelle - 1, y * zelle - 1, 2, 2);
-    c.strokeStyle = "rgba(190,140,255,0.45)"; c.lineWidth = 3 * m + 1; c.strokeRect(1, 1, sp * zelle - 2, zl * zelle - 2);
+    // --- zeichnen (01.12.2026, Papa: „mehr wie im Neon-Gitter-Film“ – eigener Entwurf im Neon-Gitter-Stil): fast schwarzer
+    //     Boden mit leuchtendem Raster, Rand als Lichtband, Spuren als glühende Lichtwände mit Schattenkante und weißem Kern,
+    //     Bikes als lange Leucht-Maschinen mit zwei Radringen; Crash = Lichtring + Splitter.
+    flaeche(c, w, h, "#01040b");
+    const vg = c.createRadialGradient(w / 2, h / 2, h * 0.1, w / 2, h / 2, Math.max(w, h) * 0.75);
+    vg.addColorStop(0, "rgba(10,40,70,0.55)"); vg.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = vg; c.fillRect(0, 0, w, h);
+    c.lineWidth = 1;
+    for (let x = 0; x <= sp; x += 3) { c.strokeStyle = x % 12 ? "rgba(60,200,255,0.10)" : "rgba(80,220,255,0.28)"; c.beginPath(); c.moveTo(x * zelle, 0); c.lineTo(x * zelle, zl * zelle); c.stroke(); }
+    for (let y = 0; y <= zl; y += 3) { c.strokeStyle = y % 12 ? "rgba(60,200,255,0.10)" : "rgba(80,220,255,0.28)"; c.beginPath(); c.moveTo(0, y * zelle); c.lineTo(sp * zelle, y * zelle); c.stroke(); }
+    c.strokeStyle = "rgba(70,230,255,0.25)"; c.lineWidth = 12 * m; c.strokeRect(4 * m, 4 * m, sp * zelle - 8 * m, zl * zelle - 8 * m);   // Rand: Lichtband
+    c.strokeStyle = "rgba(150,250,255,0.95)"; c.lineWidth = 2.5 * m; c.strokeRect(4 * m, 4 * m, sp * zelle - 8 * m, zl * zelle - 8 * m);
     c.lineCap = "round"; c.lineJoin = "round";
     const q = z.pause > 0 ? 1 : klemm(z.schritt / (ich ? 0.085 : 0.06), 0, 1);
     z.bikes.forEach(b => {
       const pts = b.spur.map(([x, y]) => [(x + 0.5) * zelle, (y + 0.5) * zelle]);
       const kx = (b.x + 0.5 + (b.lebt && z.pause <= 0 ? R4[b.r][0] * q : 0)) * zelle, ky = (b.y + 0.5 + (b.lebt && z.pause <= 0 ? R4[b.r][1] * q : 0)) * zelle;
-      const linie = (breite, alpha) => { c.globalAlpha = alpha * (b.lebt ? 1 : 0.45); c.lineWidth = breite; c.strokeStyle = b.farbe; c.beginPath();
-        pts.forEach(([x, y], k) => k ? c.lineTo(x, y) : c.moveTo(x, y)); if (b.lebt) c.lineTo(kx, ky); c.stroke(); };
-      linie(zelle * 0.95, 0.18); linie(zelle * 0.42, 0.55); linie(zelle * 0.16, 1);
+      const linie = (breite, farbe, alpha, dx, dy) => { c.globalAlpha = alpha * (b.lebt ? 1 : 0.4); c.lineWidth = breite; c.strokeStyle = farbe; c.beginPath();
+        pts.forEach(([x, y], k) => k ? c.lineTo(x + dx, y + dy) : c.moveTo(x + dx, y + dy)); if (b.lebt) c.lineTo(kx + dx, ky + dy); c.stroke(); };
+      linie(zelle * 0.5, "#000814", 0.8, zelle * 0.22, zelle * 0.3);   // Schattenkante: die Lichtwand „steht“ auf dem Boden
+      linie(zelle * 1.3, b.farbe, 0.12, 0, 0); linie(zelle * 0.62, b.farbe, 0.45, 0, 0); linie(zelle * 0.34, b.farbe, 1, 0, 0); linie(zelle * 0.1, "#ffffff", 0.9, 0, 0);
       c.globalAlpha = 1;
-      if (b.lebt) {   // Bike: abgerundete Kapsel mit hellem Kern, zeigt in Fahrtrichtung
-        c.save(); c.translate(kx, ky); c.rotate(b.r * Math.PI / 2);
-        c.fillStyle = b.farbe; c.beginPath(); c.roundRect(-zelle * 0.9, -zelle * 0.42, zelle * 1.6, zelle * 0.84, zelle * 0.42); c.fill();
-        c.fillStyle = "#fff"; c.beginPath(); c.roundRect(-zelle * 0.2, -zelle * 0.18, zelle * 0.75, zelle * 0.36, zelle * 0.18); c.fill();
+      if (b.lebt) {   // Leucht-Maschine: langer Rumpf, zwei Radringe, Kanzel, helle Front
+        const L = zelle * 2.3, B = zelle * 0.95;
+        c.save(); c.translate(kx, ky); c.rotate(b.r * Math.PI / 2); c.shadowColor = b.farbe; c.shadowBlur = 16 * m;
+        c.fillStyle = "#06121c"; c.strokeStyle = b.farbe; c.lineWidth = Math.max(1.5, zelle * 0.12);
+        c.beginPath(); c.moveTo(-L * 0.75, -B * 0.42); c.lineTo(L * 0.35, -B * 0.5); c.quadraticCurveTo(L * 0.85, -B * 0.4, L * 0.85, 0);
+        c.quadraticCurveTo(L * 0.85, B * 0.4, L * 0.35, B * 0.5); c.lineTo(-L * 0.75, B * 0.42); c.closePath(); c.fill(); c.stroke();
+        c.shadowBlur = 0;
+        for (const rx of [-L * 0.5, L * 0.45]) { c.beginPath(); c.arc(rx, 0, B * 0.34, 0, TAU); c.stroke();   // Radringe
+          c.fillStyle = b.farbe; c.beginPath(); c.arc(rx, 0, B * 0.12, 0, TAU); c.fill(); }
+        c.fillStyle = "rgba(255,255,255,0.9)"; c.beginPath(); c.ellipse(-L * 0.02, 0, L * 0.2, B * 0.17, 0, 0, TAU); c.fill();   // Kanzel
+        c.fillStyle = "#ffffff"; c.fillRect(L * 0.72, -B * 0.22, L * 0.1, B * 0.44);   // Frontlicht
         c.restore();
-      }
+      } else if (b.crashT === undefined) b.crashT = t;
+      if (!b.lebt && t - b.crashT < 0.8) {   // Lichtring beim Crash
+        const a = (t - b.crashT) / 0.8; c.globalAlpha = 1 - a; c.strokeStyle = b.farbe; c.lineWidth = 3 * m;
+        c.beginPath(); c.arc((b.x + 0.5) * zelle, (b.y + 0.5) * zelle, zelle * (1 + a * 6), 0, TAU); c.stroke(); c.globalAlpha = 1; }
     });
     c.globalAlpha = 1;
     z.funken = z.funken.filter(f => (f.a -= dt * 1.2) > 0);
@@ -4173,6 +4314,9 @@
     "spiel_kisten", "spiel_turm", "retro_cowboy", "spiel_vier", "spiel_schleuder", "spiel_schiffe", "spiel_echo",
     "spiel_wasser", "ruhe_schwarm", "natur_aquarium", "ruhe_bonsai", "spiel_maulwurf"];
   function spielen(canvas, id, echt) {
+    // 01.12.2026 (Papa: „als ich Turmbau anklickte, war dieser schon beim 4.–5. Abschnitt“): echtes Spiel startet frisch –
+    // die Vorführung lief vorher als Szene weiter und ihr Stand (Turmhöhe, Welle …) wurde sonst übernommen.
+    if (echt) { try { const c0 = canvas.getContext("2d"); if (c0 && c0.__retro) c0.__retro = {}; } catch (e) { /* Leinwand im Worker */ } }
     Object.assign(SPIEL, { id, echt: !!echt, x: canvas.width / 2, y: canvas.height / 2, tipp: 0, halten: false, wisch: null, spur: [], knopf: {}, feuer: 0, punkte: 0, gameover: 0,
       leben: LEBEN_SPIELE.indexOf(id) >= 0 ? 3 : null });
     const lage = e => { const q = canvas.getBoundingClientRect(); SPIEL.x = (e.clientX - q.left) * canvas.width / q.width; SPIEL.y = (e.clientY - q.top) * canvas.height / q.height; };

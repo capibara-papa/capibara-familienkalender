@@ -1000,6 +1000,7 @@
   <button type="button" id="schonerSpiel" title="Selbst spielen (5 Minuten)" aria-label="Selbst spielen">🎮</button>
   {% endif %}
   <div id="schonerSpielUhr" aria-live="polite"></div>
+  <div id="spielLeiste" aria-live="polite"></div>{# 01.12.2026: Spielleiste links #}
   <button type="button" id="schonerSpielEnde" title="Spiel beenden" aria-label="Spiel beenden">✖ Beenden</button>
   <button type="button" id="schonerSpielMehr" hidden title="Mit eigenen Punkten länger spielen">⭐ → ⏱ +5 Min</button>{# 01.12.2026 #}
   <div id="spielTasten" aria-label="Spieltasten"></div>
@@ -1020,6 +1021,34 @@
                         min-height: 48px; font: bold 1.15rem sans-serif; cursor: pointer;   /* Gate 2: so groß wie „Beenden“ (Finger) */
                         background: #ffd84a; color: #4a3500; font-weight: bold; border: 2px solid #fff3; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
     #schonerSpielMehr[hidden], #schoner:not(.spielt) #schonerSpielMehr { display: none; }
+    /* 01.12.2026 (Papa: „links für alle Spiele einen senkrechten Streifen – ablaufende Zeit, Leben, Punkte, Spieler mit Bild,
+       eingelöste Punkte und Rang“): Leiste 240 px; die Spielfläche rückt daneben (wird schmaler, nichts liegt darunter). */
+    #spielLeiste { display: none; position: absolute; z-index: 19; left: 0; top: 0; bottom: 0; width: 240px; box-sizing: border-box;
+                   padding: 18px 14px 150px; background: linear-gradient(180deg, rgba(12,16,34,.97), rgba(6,8,20,.97)); border-right: 2px solid rgba(120,160,255,.35);
+                   color: #fff; font-family: system-ui, sans-serif; flex-direction: column; align-items: center; gap: 12px; overflow: hidden; pointer-events: none; }
+    #schoner.spielt #spielLeiste { display: flex; }
+    #schoner.spielt #schonerHg { left: 240px !important; width: calc(100% - 240px) !important; }
+    #schoner.spielt #schonerSpielUhr:not(.zeit-um) { display: none !important; }
+    #schoner.spielt #schonerSpielEnde { left: 20px; bottom: 20px; width: 200px; }
+    #schoner.spielt #schonerSpielMehr { left: 20px; bottom: 82px; width: 200px; }
+    /* 01.12.2026 (Papa-Foto: Pfeiltasten lagen rechts unten auf Uhr und ⏻): Steuerkreuz unten IN der Spielleiste */
+    #schoner.spielt #spielTasten.ecke { left: 27px; right: auto; bottom: 146px; transform: none; z-index: 22; }
+    #schoner.spielt #spielTasten.ecke .st-gruppe { background: rgba(255,255,255,.06); }
+    #schoner.spielt #spielLeiste { padding-bottom: 300px; gap: 8px; }
+    #spielLeiste .sl-bild { width: 110px; height: 110px; border-radius: 50%; object-fit: cover; border: 4px solid #ffd84a; box-shadow: 0 0 18px rgba(255,216,74,.45); }
+    #spielLeiste .sl-emo { width: 110px; height: 110px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 3.6rem; background: rgba(255,255,255,.08); border: 4px solid #ffd84a; }
+    #spielLeiste .sl-name { font: 800 1.5rem system-ui, sans-serif; margin-top: -4px; }
+    #spielLeiste .sl-box { width: 100%; text-align: center; padding: 8px 6px; border-radius: 14px; background: rgba(255,255,255,.06); }
+    #spielLeiste .sl-k { font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; opacity: .65; }
+    #spielLeiste .sl-zeit { font: 800 2.3rem ui-monospace, monospace; }
+    #spielLeiste .sl-zeit.knapp { color: #ff6b6b; }
+    #spielLeiste .sl-balken { height: 8px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 4px; }
+    #spielLeiste .sl-balken i { display: block; height: 100%; background: linear-gradient(90deg, #3ddc84, #ffd84a); }
+    #spielLeiste .sl-punkte { font: 900 2.6rem system-ui, sans-serif; color: #ffd84a; transition: transform .15s; }
+    #spielLeiste .sl-punkte.hoch { transform: scale(1.18); }
+    #spielLeiste .sl-leben { font-size: 1.6rem; letter-spacing: 2px; }
+    #spielLeiste .sl-rang { font: 800 1.4rem system-ui, sans-serif; }
+    #spielLeiste .sl-klein { font-size: .9rem; opacity: .85; margin-top: 2px; }
     /* 26.11.2026 (Wunsch): Bildschirm-Tasten für die Spiele, unten in der Mitte */
     #spielTasten { display: none; position: absolute; z-index: 21; left: 50%; bottom: 22px; transform: translateX(-50%); gap: 14px; align-items: flex-end; touch-action: none; user-select: none; }
     #schoner.spielt #spielTasten:not(:empty) { display: flex; }
@@ -1263,11 +1292,12 @@
       }
     }
     // 26.11.2026 (Wunsch „Score für Papa, Lena, Max, Mama“): wer spielt, wird vorher gewählt; Punkte am Ende in die Bestenliste
-    var spielPerson = null, spielPaket = null, letzterGO = 0, bestUhr = null, letzteGOMeldung = 0, werSeit = 0;
+    var spielPerson = null, spielPaket = null, letzterGO = 0, bestUhr = null, letzteGOMeldung = 0, werSeit = 0, spielGekauft = false;   // spielGekauft: Extra-Zeit gekauft → eigene Liste
     var bestBox = document.getElementById("spielBest"), werBox = document.getElementById("spielWer");
     function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
     function bestenlisteZeigen(titel, punkte, d, dauer) {
-      var html = '<div class="sb-titel">' + esc(titel) + '</div><div class="sb-punkte">⭐ ' + punkte + ' Punkte' + (spielPerson ? ' · ' + esc(spielPerson.name) : '') + '</div>';
+      var html = '<div class="sb-titel">' + esc(titel) + '</div><div class="sb-punkte">⭐ ' + punkte + ' Punkte' + (spielPerson ? ' · ' + esc(spielPerson.name) : '') + '</div>' +
+                 (d && d.extra ? '<div class="sb-punkte" style="font-size:.9em;opacity:.85">⏱ Liste „mit Extra-Zeit“</div>' : '');
       if (d && d.rekord) { html += '<div class="sb-rekord">👑 Neuer Rekord!</div>'; }
       if (d && d.liste && d.liste.length) {
         html += '<ol>' + d.liste.map(function (z, i) {
@@ -1285,9 +1315,15 @@
         if (window.SPRACHE && !still) { SPRACHE.anlass("spiel", { punkte: punkte || 0, rekord: !!rekord, person_id: spielPerson ? spielPerson.id : null }); } };   // 26.11.: Lob/Sprüche
       if (!spielPerson || !punkte) { bestenlisteZeigen(titel, punkte || 0, null, dauer); sagen(false); return; }
       fetch("/spiele/punkte", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
-        body: JSON.stringify({ spiel: spielPaket, person_id: spielPerson.id, punkte: punkte }) })
+        body: JSON.stringify({ spiel: spielPaket, person_id: spielPerson.id, punkte: punkte, extra: spielGekauft }) })
         .then(function (r) { return r.json(); }).then(function (d) { bestenlisteZeigen(titel, punkte, d, dauer); sagen(d && d.rekord); })
         .catch(function () { bestenlisteZeigen(titel, punkte, null, dauer); sagen(false); });
+    }
+    // 01.12.2026 (Fehler „Zwischenstand landet beim Zeitkauf in der Bestenliste, der Butler lobt mitten im Spiel“): kurze Meldung
+    // OHNE Speichern und ohne Spruch – gespeichert wird erst am echten Spielende.
+    function kurzMelden(titel, text, dauer) {
+      bestBox.innerHTML = '<div class="sb-titel">' + esc(titel) + '</div>' + (text ? '<div class="sb-punkte">' + esc(text) + '</div>' : '');
+      bestBox.style.display = "block"; clearTimeout(bestUhr); bestUhr = setTimeout(function () { bestBox.style.display = "none"; }, dauer || 2500);
     }
     // 30.11.2026: schonerAus = der Schoner geht gerade aus (⏻) → keine neue Szene mehr anstoßen
     function nachSpielLeicht(schonerAus) {
@@ -1304,12 +1340,52 @@
       mehrKnopf.hidden = true; zeitKauf = null;
       if (window.PAD) { PAD.stopp(); }
       if (window.SPIELTON) { SPIELTON.schluss(); }   // 29.11.2026: Dauerklänge aus, nur noch Abschluss-/Rekord-Klang
-      spielUhr.style.display = "none"; box.classList.remove("spielt");
+      spielUhr.style.display = "none"; box.classList.remove("spielt"); window.dispatchEvent(new Event("resize"));
       punkteMelden(zeitUm ? "⏰ Zeit um!" : "🏁 Spiel beendet", st.punkte, undefined, "ende", !!schonerAus);
       nachSpielLeicht(schonerAus);
       setTimeout(spielKnopfPruefen, 300);
     }
     window.__spielStopp = function () { spielBeenden(false, true); };
+    // 01.12.2026: Spielleiste links – Spieler mit Bild, Zeit, Leben, Punkte, Rang (live gegen die Bestenliste), eigenes Konto
+    var leiste = document.getElementById("spielLeiste"), leisteDaten = null, leisteAlt = -1;
+    function leisteBauen() {
+      var p = spielPerson, bild = p && p.bild ? '<img class="sl-bild" src="' + esc(p.bild) + '" alt="">' : '<div class="sl-emo">' + esc((p && p.emoji) || "👤") + '</div>';
+      leiste.innerHTML = bild + '<div class="sl-name">' + esc(p ? p.name.split(" ")[0] : "Gast") + '</div>' +
+        '<div class="sl-box"><div class="sl-k">Zeit</div><div class="sl-zeit" data-f="zeit">5:00</div><div class="sl-balken"><i data-f="balken"></i></div></div>' +
+        '<div class="sl-box"><div class="sl-k">Punkte</div><div class="sl-punkte" data-f="punkte">0</div></div>' +
+        '<div class="sl-box" data-f="lebenBox"><div class="sl-k">Leben</div><div class="sl-leben" data-f="leben"></div></div>' +
+        '<div class="sl-box"><div class="sl-k">Rang</div><div class="sl-rang" data-f="rang">–</div><div class="sl-klein" data-f="rekord"></div></div>' +
+        '<div class="sl-box" data-f="kontoBox" style="display:none"><div class="sl-k">Mein Konto</div><div class="sl-rang" data-f="konto"></div><div class="sl-klein" data-f="eingeloest"></div></div>';
+      leisteDaten = null; leisteAlt = -1; leisteGesamt = SPIEL_MINUTEN * 60;
+      leisteHolen();
+    }
+    var leisteGesamt = 300;
+    function leisteHolen() {
+      var q = "/spiele/leiste.json?spiel=" + encodeURIComponent(spielPaket || "") + (spielPerson && spielPerson.id ? "&person_id=" + encodeURIComponent(spielPerson.id) : "");
+      fetch(q, { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (spielStopp && d && d.ok) { leisteDaten = d; } }).catch(function () {});
+    }
+    function leisteFeld(n) { return leiste.querySelector('[data-f="' + n + '"]'); }
+    function leisteStellen(rest, st) {
+      if (!leiste.firstChild) { return; }
+      var z = leisteFeld("zeit"); z.textContent = Math.floor(rest / 60) + ":" + String(rest % 60).padStart(2, "0"); z.classList.toggle("knapp", rest <= 30);
+      leisteGesamt = Math.max(leisteGesamt, rest);
+      leisteFeld("balken").style.width = Math.round(100 * rest / Math.max(1, leisteGesamt)) + "%";
+      var pk = leisteFeld("punkte"); if (st.punkte !== leisteAlt) { pk.textContent = st.punkte; if (leisteAlt >= 0) { pk.classList.add("hoch"); setTimeout(function () { pk.classList.remove("hoch"); }, 160); } leisteAlt = st.punkte; }
+      leisteFeld("lebenBox").style.display = st.leben === null ? "none" : "";
+      if (st.leben !== null) { leisteFeld("leben").textContent = "❤️".repeat(Math.max(0, st.leben)) + "🖤".repeat(Math.max(0, 3 - Math.max(0, st.leben))); }
+      if (leisteDaten) {
+        var ich = spielPerson && spielPerson.id, liste = (spielGekauft ? leisteDaten.liste_extra : leisteDaten.liste) || [], mein = 0, besser = 0, top = liste[0];
+        liste.forEach(function (x) { if (x.id === ich) { mein = x.punkte; } else if (x.punkte > st.punkte) { besser++; } });
+        var andere = liste.filter(function (x) { return x.id !== ich; }).length;
+        leisteFeld("rang").textContent = (besser === 0 ? "🏆 " : "") + "Platz " + (besser + 1) + " von " + (andere + 1) + (spielGekauft ? " ⏱" : "");
+        leisteFeld("rekord").textContent = (mein ? "Dein Rekord: " + mein : "Noch kein Rekord") + (top && top.id !== ich ? " · Top: " + top.name + " " + top.punkte : "");
+        var kb = leisteFeld("kontoBox");
+        if (leisteDaten.konto !== null && leisteDaten.konto !== undefined) {
+          kb.style.display = ""; leisteFeld("konto").textContent = "⭐ " + leisteDaten.konto;
+          leisteFeld("eingeloest").textContent = leisteDaten.eingeloest ? "heute eingelöst: " + leisteDaten.eingeloest + " ⭐ (+" + leisteDaten.eingeloest_min + " Min)" : "heute noch nichts eingelöst";
+        } else { kb.style.display = "none"; }
+      }
+    }
     // 26.11.2026 (Wunsch „Tasten zu den Spielen“): je nach Spiel ein Tastenfeld; gedrückt halten wirkt, solange der Finger liegt
     var PAD_AN = {{ 'true' if controller_an() else 'false' }}; window.PAD_AN = PAD_AN;   // 30.11.2026: Schalter System & Wartung → 🎮 Controller
     var TASTEN = {
@@ -1321,7 +1397,8 @@
       dreh_schub_feuer: [[["⟲", "links"], ["⟳", "rechts"]], [["▲", "schub"], ["🔥", "feuer"]]],
       schub: [[["▲ Schub", "schub", "breit"]]],
       flipper: [[["◀", "links", "breit"]], [["▶", "rechts", "breit"]]],
-      lr: [[["◀", "links"], ["▶", "rechts"]]]
+      lr: [[["◀", "links"], ["▶", "rechts"]]],
+      lr_feuer: [[["◀", "links"], ["▶", "rechts"]], [["🔥 FEUER", "feuer", "breit"]]]   // 01.12.2026 Sternen-Abwehr
     };
     function tastenBauen(paket) {
       var feld = document.getElementById("spielTasten"), art = window.HG && HG.tastenArt ? HG.tastenArt(paket) : null;
@@ -1355,9 +1432,9 @@
         body: JSON.stringify({ person_id: spielPerson.id, spiel: spielPaket }), signal: abbruch ? abbruch.signal : undefined })
         .then(function (r) { return r.json(); }).then(function (d) {
           if (d && d.ok && spielStopp) {
-            spielEnde += d.minuten * 60000; zeitKauf.punkte = d.punkte; zeitKauf.heute = d.heute;
-            punkteMelden("⏱ +" + d.minuten + " Minuten! (noch " + d.punkte + " ⭐)", st.punkte, 2500);
-          } else if (d && d.grund) { punkteMelden("😕 " + d.grund, st.punkte, 2500); if (zeitKauf && typeof d.punkte === "number") { zeitKauf.punkte = d.punkte; } }
+            spielEnde += d.minuten * 60000; zeitKauf.punkte = d.punkte; zeitKauf.heute = d.heute; leisteGesamt += d.minuten * 60; leisteHolen();
+            spielGekauft = true; kurzMelden("⏱ +" + d.minuten + " Minuten!", "noch " + d.punkte + " ⭐ · zählt jetzt in der Liste „mit Extra-Zeit“", 3000);
+          } else if (d && d.grund) { kurzMelden("😕 " + d.grund, "", 2500); if (zeitKauf && typeof d.punkte === "number") { zeitKauf.punkte = d.punkte; } }
         }).catch(function () {}).then(function () { kaufLaeuft = false; });
     });
     // 29.11.2026 (Papa): Spielname oben einblenden, solange ein Spiel im Schoner läuft (Vorführung oder selbst gespielt)
@@ -1380,12 +1457,13 @@
     function spielLos(person) {
       werBox.style.display = "none";
       if (spielStopp || !laeuft || !hgLein || !hgLein._stopp || hgLein.style.opacity !== "1" || !window.HG || !HG.spielen) { window.__spielLaeuft = false; spielKnopfPruefen(); return; }
-      spielPerson = person; spielPaket = hgLein._paket; letzterGO = 0; bestBox.style.display = "none";
+      spielPerson = person; spielPaket = hgLein._paket; letzterGO = 0; bestBox.style.display = "none"; spielGekauft = false;
       spielStopp = HG.spielen(hgLein, spielPaket, true); window.__spielLaeuft = true; tastenBauen(spielPaket);
       if (window.PAD && PAD_AN) { PAD.start(spielPaket, hgLein); }   // 30.11.2026: 🎮 Controller (nur wenn eingeschaltet)
       // 29.11.2026 (Wunsch „passende Töne, wenn das Spiel übernommen wird“): ab jetzt darf SPIELTON klingen – Start-Motiv
       if (window.SPIELTON) { SPIELTON.beginn(spielPaket); SPIELTON.spiele("start"); }
       box.classList.add("spielt"); spielKnopf.style.display = "none";
+      leisteBauen(); window.dispatchEvent(new Event("resize"));   // 01.12.2026: Spielfläche rückt neben die Leiste
       spielEnde = Date.now() + SPIEL_MINUTEN * 60000;
       // 01.12.2026: Konto der Person holen (Spielzeit mit eigenen Punkten verlängern) – Gast: nie
       zeitKauf = null; kaufLaeuft = false; mehrKnopf.hidden = true;
@@ -1397,6 +1475,7 @@
       var uhrStellen = function () {
         if (!hgLein._stopp || hgLein.style.opacity !== "1") { spielBeenden(false); return; }   // 29.11.2026: Szene weg → Spiel aus
         var rest = Math.max(0, Math.ceil((spielEnde - Date.now()) / 1000)), st = HG.stand ? HG.stand() : { punkte: 0, leben: null, gameover: 0 };
+        leisteStellen(rest, st);   // 01.12.2026: Spielleiste links
         spielUhr.textContent = "🎮 " + Math.floor(rest / 60) + ":" + String(rest % 60).padStart(2, "0") + "  ·  ⭐ " + st.punkte +
           (st.leben !== null ? "  ·  " + "❤️".repeat(Math.max(0, st.leben)) + "🖤".repeat(Math.max(0, 3 - Math.max(0, st.leben))) : "");
         if (st.gameover !== letzterGO) { letzterGO = st.gameover;   // 29.11.2026: Meldung höchstens alle 2 s, Fenster nur 3 s
@@ -3170,5 +3249,5 @@
     window.addEventListener("resize", function () { clearTimeout(uhr); uhr = setTimeout(messen, 300); });
   })();
 </script>
-{% if controller_an() %}<script src="/static/controller.js?v=2"></script>{% endif %}{# 30.11.2026: 🎮 nur wenn eingeschaltet #}
+{% if controller_an() %}<script src="/static/controller.js?v=3"></script>{% endif %}{# 30.11.2026: 🎮 nur wenn eingeschaltet #}
 {% endblock %}

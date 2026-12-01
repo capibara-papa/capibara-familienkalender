@@ -76,7 +76,7 @@
     };
   }
   if (window.HG && window.HG.PAKETE) { los(); return; }
-  var sc = document.createElement("script"); sc.src = "/static/hintergrund.js?v=62";   // am Handy (schlicht) ist es nicht geladen
+  var sc = document.createElement("script"); sc.src = "/static/hintergrund.js?v=64";   // am Handy (schlicht) ist es nicht geladen
   sc.onload = los;
   sc.onerror = function () { var b = document.getElementById("spHaken"); if (b) { b.textContent = "⚠️ Die Spieleliste ließ sich nicht laden – bitte Seite neu öffnen."; } };   // Gate 2
   document.head.appendChild(sc);

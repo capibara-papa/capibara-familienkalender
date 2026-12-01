@@ -169,7 +169,7 @@ def neu_titel_vorschlaege():
 # ersten Tag im Kalender.
 # ---------------------------------------------------------------------------
 DIENST_PAUSE_STUNDEN = 20
-_UMLAUF_RE = _re.compile(r"^\s*Umlauf\s+(\d+)")
+_UMLAUF_RE = _re.compile(r"^\W*Umlauf\s+(\d+)")   # 01.12.2026: auch mit „🆕 “ davor (neue Einträge aus dem Dienstplan)
 
 
 def _ist_dienst_ganztag(z):
@@ -189,11 +189,26 @@ def dienst_folgen(zeilen):
                 aus.append(z)
                 continue
             m = _UMLAUF_RE.match(z.get("titel") or "")
-            if m and _ist_dienst_ganztag(z):   # Umlauf nur am ersten Tag zeigen
-                erst = con.execute("SELECT min(substr(start, 1, 10)) FROM externe_termine WHERE quelle_id = ? AND titel LIKE ?",
-                                   (qid, "Umlauf " + m.group(1) + "%")).fetchone()[0]
-                if erst and erst < z["start"][:10]:
-                    continue
+            if m and _ist_dienst_ganztag(z):
+                # 01.12.2026 (Papa: „der Umlauf endet mit der Ankunft des letzten Fluges“): der Umlauf steht an jedem seiner
+                # Tage (so sah Papa ihn bisher – die alte Regel „nur am ersten Tag“ griff wegen „🆕“ im Titel nie); am LETZTEN
+                # Tag endet er mit der Landung des letzten Fluges (✈) an diesem Tag (z. B. 07:05); ohne Flug bleibt er ganztägig.
+                # nur die direkt angrenzenden Tage zählen (dieselbe Umlauf-Nummer kann Wochen später wiederkommen)
+                tag = z["start"][:10]
+                nachbarn = {r[0] for r in con.execute(
+                    "SELECT DISTINCT substr(start, 1, 10) FROM externe_termine WHERE quelle_id = ? AND titel LIKE ? "
+                    "AND substr(start, 12, 5) = '00:00' AND substr(start, 1, 10) IN (date(?, '-1 day'), date(?, '+1 day'))",
+                    (qid, "%Umlauf " + m.group(1) + " %", tag, tag))}   # Leerzeichen: 4711 ≠ 47110
+                vortag = (_datetime.fromisoformat(tag) - _timedelta(days=1)).date().isoformat()
+                folgetag = (_datetime.fromisoformat(tag) + _timedelta(days=1)).date().isoformat()
+                erst = vortag if vortag in nachbarn else None
+                if erst and folgetag not in nachbarn:   # letzter Tag eines mehrtägigen Umlaufs
+                    ankunft = con.execute(
+                        "SELECT max(ende) FROM externe_termine WHERE quelle_id = ? AND coalesce(ganztaegig, 0) = 0 AND titel LIKE '%✈%' "
+                        "AND substr(ende, 1, 10) = ? AND substr(start, 1, 10) >= ? AND ende > start",
+                        (qid, tag, erst)).fetchone()[0]
+                    if ankunft and "00:00" < ankunft[11:16] < "23:59":
+                        z = dict(z, ganztaegig=0, start=tag + "T00:00", ende=ankunft[:16], umlauf_ende=True)
             if z.get("fahrzeit") and len(z.get("start", "")) >= 16:
                 vorher = con.execute(
                     "SELECT max(ende) FROM externe_termine WHERE quelle_id = ? AND start < ? AND ende >= ? "

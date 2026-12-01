@@ -2042,8 +2042,11 @@ def test_dienst_folgen_umlauf(leute):
                     ("🛏 Layover BCN", "2030-03-07T13:00", "2030-03-08T05:55"),
                     ("Umlauf 4711 · BCN · 2 Tage", "2030-03-08T00:00", "2030-03-08T23:59"),
                     ("📋 Briefing FRA", "2030-03-08T04:55", "2030-03-08T05:55"),
+                    ("✈ LH 1129 BCN–FRA", "2030-03-08T06:30", "2030-03-08T08:40"),
                     ("📟 Standby", "2030-03-08T22:00", "2030-03-08T23:30"),
-                    ("📚 Training", "2030-03-11T10:00", "2030-03-11T14:00")):
+                    ("📚 Training", "2030-03-11T10:00", "2030-03-11T14:00"),
+                    ("Umlauf 4711 · BCN · 2 Tage", "2030-03-20T00:00", "2030-03-20T23:59"),     # gleiche Nummer später, 1 Tag
+                    ("✈ LH 1130 FRA–BCN", "2030-03-20T09:00", "2030-03-20T11:10")):
         con.execute("INSERT INTO externe_termine (quelle_id, titel, ort, start, ende) VALUES (?, ?, 'FRA', ?, ?)", (qid, t, a, b))
     con.commit()
     zeilen = [dict(z) for z in con.execute("SELECT * FROM externe_termine WHERE quelle_id = ? ORDER BY start", (qid,))]
@@ -2053,7 +2056,11 @@ def test_dienst_folgen_umlauf(leute):
     try:
         aus = N.dienst_folgen(zeilen)
         umlauf = [z for z in aus if z["titel"].startswith("Umlauf")]
-        assert [z["start"][:10] for z in umlauf] == ["2030-03-07"]                       # nur am ersten Tag
+        # 01.12.2026 (Papa): Umlauf an jedem Tag, am letzten Tag nur bis zur Landung des letzten Fluges
+        assert [(z["start"], z["ende"], bool(z.get("ganztaegig"))) for z in umlauf] == [
+            ("2030-03-07T00:00", "2030-03-07T23:59", False), ("2030-03-08T00:00", "2030-03-08T08:40", False),
+            ("2030-03-20T00:00", "2030-03-20T23:59", False)]   # eintägig: bleibt ganzer Tag
+        assert umlauf[1].get("umlauf_ende") and not umlauf[0].get("umlauf_ende")
         fz = {z["start"]: z["fahrzeit"] for z in aus if not z["titel"].startswith("Umlauf")}
         assert fz["2030-03-07T05:20"] == 180          # erste Fahrt bleibt
         assert fz["2030-03-08T04:55"] is None         # nach der Übernachtung: keine Fahrt von zu Hause
