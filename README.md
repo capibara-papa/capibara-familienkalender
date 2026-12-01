@@ -181,6 +181,9 @@ Das Radar misst nur die **Entfernung** (bis ca. 6 m, in Zonen zu 0,75 m) – nic
 dünne Wände. Im Kalender gibt es ein **Live-Radarbild zum Ausrichten** und eine Einstellung, **bis zu welcher Entfernung**
 es reagieren soll.
 
+🖨 **Gehäuse zum Selberdrucken:** Druckdateien (3MF/STL), OpenSCAD-Bauplan und Einbau-Anleitung liegen in
+[`3d-druck/radar-gehaeuse/`](3d-druck/radar-gehaeuse/).
+
 ---
 
 ## 🐧 Betriebssystem & Software
