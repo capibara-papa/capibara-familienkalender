@@ -95,3 +95,10 @@ def test_aus_und_nacht_halten_die_szene_an():
     assert "if (an && sh && sh._stopp && !window.__spielLaeuft) { sh._stopp();" in w
     assert 'if (document.documentElement.classList.contains("nacht-an")) { return; }' in w
     assert "window.__spielLaeuft = false; nachSpielLeicht(false); }" in w
+
+
+def test_kein_neuladen_mitten_im_spiel():
+    """30.11.2026 (Papa: „Bowling kann man nicht spielen“): der Schoner-Neulade-Takt wartet, solange ein Spiel läuft."""
+    sw = A.app.test_client().get("/static/seitenwechsel.js").data.decode("utf-8")
+    takt = sw[sw.index("var schonerSeit = 0;"):sw.index("location.replace(location.pathname")]
+    assert "if (window.__spielLaeuft) { schonerSeit = 0; return; }" in takt

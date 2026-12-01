@@ -210,8 +210,24 @@
   // Kacheln gleiten beim Auffrischen von der alten an die neue Stelle/Größe
   function kachelNamen(wurzel) {
     if (!wurzel) { return; }
-    var hoch = window.innerHeight, zaehl = {};
-    function sichtbar(el) { var r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < hoch; }
+    var hoch = window.innerHeight, zaehl = {}, rahmen = new Map();
+    // 01.12.2026 (Papa: „beim Neueinlesen unten hinter den Kacheln kurz der Kalender“ – mit Bildfolge nachgestellt): Teile mit
+    // eigenem Übergangsnamen werden OHNE den Zuschnitt ihres Scroll-Bereichs gezeichnet. Zellen, die unter der Kachelleiste
+    // abgeschnitten liegen, schoben sich so für ~0,5 s vor den Leisten-Hintergrund. Darum gleitet nur, was GANZ in seinem
+    // sichtbaren Ausschnitt (nächster Vorfahr mit overflow ≠ visible, sonst das Fenster) liegt.
+    function ausschnitt(el) {
+      for (var a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        if (rahmen.has(a)) { return rahmen.get(a); }
+        var cs = getComputedStyle(a);
+        if (cs.overflowY !== "visible" || cs.overflowX !== "visible") { var q = a.getBoundingClientRect(); rahmen.set(a, q); return q; }
+      }
+      return { top: 0, left: 0, bottom: hoch, right: window.innerWidth };
+    }
+    function sichtbar(el) {
+      var r = el.getBoundingClientRect(); if (!(r.width > 0 && r.bottom > 0 && r.top < hoch)) { return false; }
+      var q = ausschnitt(el);
+      return r.top >= q.top - 1 && r.bottom <= q.bottom + 1 && r.left >= q.left - 1 && r.right <= q.right + 1 && r.bottom <= hoch;
+    }
     var benutzt = {};   // jeder Name nur einmal (doppelte Namen würden das Gleiten abbrechen)
     function setzen(el, n) {
       n = n.replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -297,9 +313,11 @@
     var st = document.createElement("style");
     st.textContent =
       "html.sw-blend body, html.sw-blend body *, html.sw-still body, html.sw-still body * { view-transition-name: none !important; }" +
-      "html.sw-still::view-transition-old(root), html.sw-still::view-transition-new(root) { animation: none; }" +
+      // 01.12.2026 (Bildfolge: beim stillen Auffrischen alles kurz zu hell/rosa): ohne Animation lagen altes und neues Bild
+      // gleichzeitig voll sichtbar übereinander, und Chromium ADDIERT sie (plus-lighter) – das alte Bild jetzt einfach ausblenden
+      "html.sw-still::view-transition-old(root) { animation: none; opacity: 0; } html.sw-still::view-transition-new(root) { animation: none; mix-blend-mode: normal; }" +
       "html.sw-gleit body, html.sw-gleit body *:not([data-sw-name]) { view-transition-name: none !important; }" +
-      "html.sw-gleit::view-transition-old(root), html.sw-gleit::view-transition-new(root) { animation: none; }" +
+      "html.sw-gleit::view-transition-old(root) { animation: none; opacity: 0; } html.sw-gleit::view-transition-new(root) { animation: none; mix-blend-mode: normal; }" +
       "html.sw-gleit::view-transition-group(*) { animation-duration: .45s; animation-timing-function: cubic-bezier(.25,.8,.3,1); }" +
       "html.sw-gleit::view-transition-old(*), html.sw-gleit::view-transition-new(*) { animation-duration: .3s; }" +
       "html.sw-blend::view-transition-old(root) { animation: swAus .28s ease-in both; }" +
@@ -371,6 +389,9 @@
   oSI.call(window, function () {
     var an = document.documentElement.classList.contains("schoner-an");
     if (!an || window.FS_HUELLE) { schonerSeit = 0; return; }   // 24.11.: Musik-Hülle lädt nie neu
+    // 30.11.2026 (Papa: „Bowling kann man nicht spielen“): nie mitten im Spiel (oder bei „Wer spielt?“) neu laden –
+    // das hat das laufende Spiel weggeworfen. Erst wenn das Spiel vorbei ist, zählt die Schoner-Zeit neu.
+    if (window.__spielLaeuft) { schonerSeit = 0; return; }
     if (!schonerSeit) { schonerSeit = Date.now(); return; }
     if (Date.now() - schonerSeit < 15000) { return; }   // erst, wenn der Schoner schon eine Weile läuft
     var faellig = neuLadenFaellig || Date.now() - ladeZeit > 6 * 3600 * 1000 || new Date().toDateString() !== ladeTag;

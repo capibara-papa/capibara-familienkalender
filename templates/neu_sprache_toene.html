@@ -32,7 +32,8 @@
       <option value="">🗣 Familien-Stimme</option>
       {% for sk, sv in stimmen.items() %}<option value="{{ sk }}" {% if anlass_stimmen[k] == sk %}selected{% endif %}>{{ sv.emoji }} {{ sv.name }}</option>{% endfor %}
     </select>
-    <small>{{ text }}</small></div>
+    <small>{{ text }}</small>
+    {% if k == "begruessung" %}<label style="display:block; margin:4px 0 0 28px;"><input type="checkbox" name="begruessung_lustig" {% if lustig %}checked{% endif %}> 😜 Lustige Sprüche passend zur Stimme <small>(aus = nur „Hallo Papa!“)</small></label>{% endif %}</div>
   {% endfor %}
   <div class="st-zeile"><label>🌙 Ruhezeit von <input type="time" name="ruhe_von" value="{{ ruhe_von }}" style="width:auto"></label>
     <label>bis <input type="time" name="ruhe_bis" value="{{ ruhe_bis }}" style="width:auto"></label></div>

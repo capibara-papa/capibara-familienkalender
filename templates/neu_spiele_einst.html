@@ -1,0 +1,85 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 01.12.2026 (Idee #15, Papa: „in den Einstellungen Spiele allgemein und einzeln abschaltbar machen“) #}
+<script src="/static/neu.js"></script>
+{% with hid="h_spiele_einst", titel="🎮 Spiele ein- und ausschalten", punkte=[
+  "Die Spiele laufen im Bildschirmschoner am Wandbildschirm: 🎮 antippen, Spiel aussuchen, „Wer spielt?“.",
+  "Oben: ALLE Spiele an oder aus. Aus = kein 🎮-Knopf, keine Spiele in der Auswahl – für alle.",
+  "Unten: jedes Spiel einzeln. Ohne Haken taucht es nirgends mehr auf (nicht im Schoner-Wechsel, nicht in der Spielauswahl).",
+  "Am Wandbildschirm wirkt die Änderung beim nächsten Seitenwechsel bzw. wenn der Bildschirmschoner das nächste Mal startet.",
+  "Blau markierte Spiele lassen sich gut mit dem 🎮 Controller steuern (System & Wartung → Controller)."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+
+<div class="karte">
+  <h2>🎮 Spiele {{ "an" if spiele_an else "aus" }}</h2>
+  <p>{% if spiele_an %}Die Spiele sind für alle eingeschaltet.{% else %}Die Spiele sind für alle <b>aus</b> – kein 🎮 im Bildschirmschoner.{% endif %}</p>
+  <form method="post" action="/einstellungen/bereiche" style="margin:0;">
+    <input type="hidden" name="bereich" value="spiele">
+    <input type="hidden" name="zurueck" value="/einstellungen/spiele">
+    <input type="hidden" name="an" value="{{ '0' if spiele_an else '1' }}">
+    <button type="submit" style="width:auto;">{{ "⏸ Alle Spiele ausschalten" if spiele_an else "▶️ Spiele einschalten" }}</button>
+  </form>
+</div>
+
+<div class="karte" id="spListe"{% if not spiele_an %} style="opacity:.5; pointer-events:none;"{% endif %}>
+  <h2>✅ Welche Spiele?</h2>
+  <p id="spHinweis" style="display:none; background:#fff3cd; border-radius:8px; padding:8px 10px;"></p>
+  <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+    <button type="button" id="spAlle" class="klein" style="width:auto; margin:0;">☑️ alle an</button>
+    <button type="button" id="spKeine" class="klein" style="width:auto; margin:0;">⬜ alle ab</button>
+  </div>
+  <div id="spHaken" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:6px 14px;">Lade Spiele …</div>
+  <button type="button" id="spSpeichern" style="width:auto; margin-top:12px;">💾 Speichern</button>
+  <small id="spStand" style="margin-left:10px; color:#2e7d32;"></small>
+</div>
+<style>
+  #spHaken label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 8px; border-radius: 8px; background: #f5f7fb; }
+  #spHaken label.pad-gut { color: #1f6fc0; font-weight: bold; }
+</style>
+<script>
+(function () {
+  function los() {
+    var box = document.getElementById("spHaken"); if (!box) { return; }
+    var hgd = {}; try { hgd = JSON.parse(document.getElementById("hgDaten").textContent) || {}; } catch (e) { /* egal */ }
+    var disp = hgd.display || {}, aus = (disp.pakete_aus || []).slice();
+    var spielbar = window.HG.spielbar || [];
+    var spiele = window.HG.PAKETE.map(function (p) { return { id: p.id || p[0], name: p.name || p[1] || "" }; })
+      .filter(function (s) { return s.id && spielbar.indexOf(s.id) >= 0; })
+      .sort(function (x, y) { return x.name.localeCompare(y.name, "de"); });
+    var gut = function (id) { return !!(window.HG.tastenArt && window.HG.tastenArt(id)) || id === "spiel_bowling"; };
+    box.innerHTML = "";
+    spiele.forEach(function (s) {
+      var l = document.createElement("label"); if (gut(s.id)) { l.className = "pad-gut"; l.title = "🎮 geht gut mit dem Controller"; }
+      var c = document.createElement("input"); c.type = "checkbox"; c.value = s.id; c.checked = aus.indexOf(s.id) < 0;
+      l.appendChild(c); l.appendChild(document.createTextNode(" " + s.name)); box.appendChild(l);
+    });
+    function hinweis() {   // Gate 1 (Auflage 7): abgewähltes Spiel = „Hintergrund für alle“ → Hintergrund wäre leer
+      var h = document.getElementById("spHinweis"), ab = Array.prototype.filter.call(box.querySelectorAll("input"), function (c) { return !c.checked; }).map(function (c) { return c.value; });
+      var weg = disp.an && ab.indexOf(disp.paket) >= 0;
+      h.style.display = weg ? "block" : "none";
+      if (weg) { h.textContent = "⚠️ Dieses Spiel ist gerade der Hintergrund für alle – abgewählt wird der Hintergrund schwarz. Bitte unter 🎨 Hintergrund etwas anderes wählen."; }
+      return ab;
+    }
+    box.addEventListener("change", hinweis); hinweis();
+    document.getElementById("spAlle").onclick = function () { box.querySelectorAll("input").forEach(function (c) { c.checked = true; }); hinweis(); };
+    document.getElementById("spKeine").onclick = function () { box.querySelectorAll("input").forEach(function (c) { c.checked = false; }); hinweis(); };
+    document.getElementById("spSpeichern").onclick = async function () {
+      var ab = hinweis(), btn = this;
+      var neu = aus.filter(function (id) { return spielbar.indexOf(id) < 0; }).concat(ab);   // Nicht-Spiel-Einträge bleiben stehen
+      btn.disabled = true;
+      try {
+        var d = await window.fos("PUT", "/hintergrund", { pakete_aus: neu });
+        aus = (d && d.pakete_aus) || neu;
+        document.getElementById("spStand").textContent = "✅ Gespeichert – " + (spiele.length - ab.length) + " von " + spiele.length + " Spielen an.";
+      } catch (e) { /* fos zeigt die Meldung */ }
+      btn.disabled = false;
+    };
+  }
+  if (window.HG && window.HG.PAKETE) { los(); return; }
+  var sc = document.createElement("script"); sc.src = "/static/hintergrund.js?v=62";   // am Handy (schlicht) ist es nicht geladen
+  sc.onload = los;
+  sc.onerror = function () { var b = document.getElementById("spHaken"); if (b) { b.textContent = "⚠️ Die Spieleliste ließ sich nicht laden – bitte Seite neu öffnen."; } };   // Gate 2
+  document.head.appendChild(sc);
+})();
+</script>
+{% endblock %}

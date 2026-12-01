@@ -5,7 +5,10 @@
   "Steht in WebUntis ein Test oder eine Arbeit an, verteilt der Kalender kleine Lern-Häppchen (je etwa " ~ MINUTEN ~ " Minuten) auf die Tage davor: 3 für einen Test, 4 für eine Arbeit.",
   "Häppchen erledigt? Auf den Kreis tippen" ~ (" – das gibt +" ~ PUNKTE ~ " Punkte" if punkte_an() else "") ~ ". Nochmal tippen nimmt es zurück.",
   "Die Ampel zeigt, ob du im Plan bist: 🟢 alles gut, 🟡 ein Häppchen hängt hinterher, 🔴 mehr hängt hinterher oder der Test ist morgen.",
-  "Oben in der Wochenansicht steht am Gesicht „📚 2 heute“, wenn heute etwas zu lernen ist."
+  "Oben in der Wochenansicht steht am Gesicht „📚 2 heute“, wenn heute etwas zu lernen ist.",
+  "Planen (✏️ am Häppchen): Tag, Uhrzeit, wie lange (10 bis 60 Minuten) und was gelernt wird – z. B. „Vokabeln S. 45–47“.",
+  "➕ Häppchen fügt ein weiteres hinzu, „➕ Eigenen Test eintragen“ plant auch Tests, die nicht in WebUntis stehen." ~ (" Selbst hinzugefügte Häppchen von Kindern geben keine Punkte (damit niemand Punkte sammelt, ohne zu lernen)." if punkte_an() else ""),
+  "Löschen (🗑) können nur Eltern; erledigte Häppchen bleiben stehen."
 ] %}{% include "neu_hilfe.html" %}{% endwith %}
 <style>
   .lp-test { border-left: 8px solid #43a047; }
@@ -27,12 +30,32 @@
   .lp-wahl { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
   .lp-wahl a { padding: 8px 14px; border-radius: 20px; background: #eef2fa; text-decoration: none; color: inherit; }
   .lp-wahl a.an { background: var(--farbe-haupt); color: #fff; }
+  /* 01.12.2026 (Idee #11): planbar */
+  .lp-h .lp-notiz { display: block; font-size: .85rem; color: #333; margin-top: 2px; }
+  .lp-stift { margin-left: auto; width: auto !important; margin-top: 0 !important; padding: 4px 10px !important; background: #eef2fa !important; color: #333 !important; }
+  .lp-form { display: none; flex-basis: 100%; margin-top: 8px; padding: 10px; border-radius: 12px; background: #fff; border: 2px solid #dbe3f2; cursor: default; }
+  .lp-form.auf { display: block; }
+  .lp-form label { display: block; margin: 6px 0 2px; font-size: .85rem; color: #555; }
+  .lp-dauer { display: flex; gap: 6px; flex-wrap: wrap; }
+  .lp-dauer button { width: auto !important; margin: 0 !important; min-height: 44px; padding: 6px 12px !important; background: #eef2fa !important; color: #333 !important; }
+  .lp-dauer button.an { background: var(--farbe-haupt) !important; color: #fff !important; }
+  .lp-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .lp-knoepfe button, .lp-plus { width: auto !important; margin: 0 !important; }
+  .lp-plus { margin-top: 10px !important; background: #eef2fa !important; color: #333 !important; }
 </style>
 {% if current_user.ist_eltern and kinder %}
 <div class="lp-wahl">{% for k in kinder %}<a href="/lernplan?p={{ k.id }}" class="{{ 'an' if k.id == person.id else '' }}">{{ k.emoji }} {{ k.name.split(' ')[0] }}</a>{% endfor %}</div>
 {% endif %}
 <div class="karte"><h2 style="margin:0">📚 Lernplan von {{ person.name.split(' ')[0] }}</h2>
   {% if not tests %}<p style="margin:10px 0 0">Gerade steht kein Test und keine Arbeit an. 🎉 Sobald WebUntis einen ankündigt, erscheint hier der Plan.</p>{% endif %}
+  <details style="margin-top:10px;"><summary style="cursor:pointer; font-weight:bold;">➕ Eigenen Test eintragen</summary>
+    <div class="lp-form auf" id="lpNeuTest" data-person="{{ person.id }}">
+      <label>Fach</label><input type="text" name="fach" maxlength="40" placeholder="z. B. Mathe">
+      <label>Was?</label><div class="lp-dauer" data-wahl="art"><button type="button" data-w="Test" class="an">Test</button><button type="button" data-w="Arbeit">Arbeit</button><button type="button" data-w="Vokabeltest">Vokabeltest</button></div>
+      <label>Wann?</label><input type="date" name="datum" min="{{ heute.isoformat() }}">
+      <div class="lp-knoepfe"><button type="button" class="lp-speichern">💾 Test eintragen</button></div>
+    </div>
+  </details>
 </div>
 {% for t in tests %}
 <div class="karte lp-test {{ t.ampel }}">
@@ -43,16 +66,62 @@
   </div>
   <div class="lp-reihe">
     {% for h in t.haeppchen %}
-    <div class="lp-h {{ 'fertig' if h.erledigt }} {{ 'heute' if h.tag == heute and not h.erledigt }} {{ 'ueber' if h.tag < heute and not h.erledigt }}" data-id="{{ h.id }}" role="button" tabindex="0">
+    <div class="lp-h {{ 'fertig' if h.erledigt }} {{ 'heute' if h.tag == heute and not h.erledigt }} {{ 'ueber' if h.tag < heute and not h.erledigt }}" data-id="{{ h.id }}" role="button" tabindex="0" style="flex-wrap:wrap;">
       <span class="lp-k">{{ "✔" if h.erledigt else "" }}</span>
-      <span><b>Häppchen {{ h.nr }}/{{ h.anzahl }}</b> · {{ MINUTEN }} Min.<small>{{ "heute" if h.tag == heute else h.tag.strftime("%a %d.%m.").replace("Mon","Mo").replace("Tue","Di").replace("Wed","Mi").replace("Thu","Do").replace("Fri","Fr").replace("Sat","Sa").replace("Sun","So") }}</small></span>
+      <span><b>Häppchen {{ h.pos }}/{{ h.gesamt }}</b> · {{ h.minuten }} Min.{% if h.extra and punkte_an() %} <small style="display:inline">(ohne Punkte)</small>{% endif %}
+        <small>{{ "heute" if h.tag == heute else h.tag.strftime("%a %d.%m.").replace("Mon","Mo").replace("Tue","Di").replace("Wed","Mi").replace("Thu","Do").replace("Fri","Fr").replace("Sat","Sa").replace("Sun","So") }}{% if h.uhrzeit %} · {{ h.uhrzeit }} Uhr{% endif %}</small>
+        {% if h.notiz %}<span class="lp-notiz">📝 {{ h.notiz }}</span>{% endif %}</span>
+      <button type="button" class="lp-stift" title="Planen">✏️</button>
+      <div class="lp-form" data-id="{{ h.id }}">
+        {% if not h.erledigt %}
+        <label>Tag</label><input type="date" name="tag" value="{{ h.tag.isoformat() }}" min="{{ heute.isoformat() }}" max="{{ t.test_datum.isoformat() }}">
+        <label>Uhrzeit (frei lassen = egal)</label><input type="time" name="uhrzeit" value="{{ h.uhrzeit }}">
+        <label>Wie lange?</label><div class="lp-dauer" data-wahl="minuten">{% for m in MINUTEN_WAHL %}<button type="button" data-w="{{ m }}" class="{{ 'an' if m == h.minuten }}">{{ m }} Min.</button>{% endfor %}</div>
+        {% endif %}
+        <label>Was lernen?</label><input type="text" name="notiz" maxlength="200" value="{{ h.notiz }}" placeholder="z. B. Vokabeln S. 45–47">
+        <div class="lp-knoepfe"><button type="button" class="lp-speichern">💾 Speichern</button>
+          {% if current_user.ist_eltern and not h.erledigt %}<button type="button" class="lp-weg" style="background:#c62828 !important;">🗑 Löschen</button>{% endif %}</div>
+      </div>
     </div>
     {% endfor %}
   </div>
+  {% if t.haeppchen|length < 8 %}<button type="button" class="lp-plus" data-von="{{ t.haeppchen[0].id }}">➕ Häppchen{% if not current_user.ist_eltern and punkte_an() %} (ohne Punkte){% endif %}</button>{% endif %}
 </div>
 {% endfor %}
 <script>
 (function () {
+  // 01.12.2026 (Idee #11): Planen – Formular, Dauer-Knöpfe, Speichern/Löschen/Hinzufügen per JSON, danach Seite auffrischen
+  function senden(url, daten) {
+    return fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(daten) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .then(function (a) {
+        if (!a || !a.ok) { alert((a && a.fehler) || "Das ging leider nicht."); return; }
+        if (window.SW && SW.neuLaden) { SW.neuLaden(); } else { location.reload(); }
+      }).catch(function () { alert("Keine Verbindung – bitte nochmal."); });
+  }
+  document.querySelectorAll(".lp-dauer button").forEach(function (b) {
+    b.addEventListener("click", function (e) { e.stopPropagation(); b.parentNode.querySelectorAll("button").forEach(function (x) { x.classList.remove("an"); }); b.classList.add("an"); });
+  });
+  function wahl(f, name) { var b = f.querySelector('[data-wahl="' + name + '"] .an'); return b ? b.dataset.w : ""; }
+  function feld(f, name) { var i = f.querySelector('[name="' + name + '"]'); return i ? i.value : ""; }
+  document.querySelectorAll(".lp-stift").forEach(function (b) {
+    b.addEventListener("click", function (e) { e.stopPropagation(); b.parentNode.querySelector(".lp-form").classList.toggle("auf"); });
+  });
+  document.querySelectorAll(".lp-h .lp-form").forEach(function (f) {
+    f.addEventListener("click", function (e) { e.stopPropagation(); });   // Gate 1: Planen hakt NICHT ab
+    f.querySelector(".lp-speichern").addEventListener("click", function () {
+      senden("/lernplan/haeppchen/" + f.dataset.id, { tag: feld(f, "tag"), uhrzeit: feld(f, "uhrzeit"), minuten: wahl(f, "minuten"), notiz: feld(f, "notiz") });
+    });
+    var weg = f.querySelector(".lp-weg");
+    if (weg) { weg.addEventListener("click", function () { if (confirm("Dieses Häppchen löschen?")) { senden("/lernplan/haeppchen/" + f.dataset.id, { weg: true }); } }); }
+  });
+  document.querySelectorAll(".lp-plus").forEach(function (b) {
+    b.addEventListener("click", function () { senden("/lernplan/haeppchen/neu", { von: b.dataset.von }); });
+  });
+  var nt = document.getElementById("lpNeuTest");
+  if (nt) { nt.querySelector(".lp-speichern").addEventListener("click", function () {
+    senden("/lernplan/test", { person_id: nt.dataset.person, fach: feld(nt, "fach"), art: wahl(nt, "art"), datum: feld(nt, "datum") });
+  }); }
   document.querySelectorAll(".lp-h[data-id]").forEach(function (h) {
     h.addEventListener("click", function () {
       fetch("/lernplan/haken", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },

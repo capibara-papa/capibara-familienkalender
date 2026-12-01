@@ -1,0 +1,117 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 30.11.2026 (Papa: „PS4 Controller als Option ein/aus (Standard aus) und Howto dazu“): 🎮 Controller #}
+{% with hid="h_controller", titel="🎮 Spiele-Controller an der Wand – so geht's", punkte=[
+  "Was geht? Ein Spiele-Controller (z. B. PS4-DualShock 4, auch PS5 oder Xbox) steuert die Spiele im Bildschirmschoner – zusätzlich zum Finger, nicht statt ihm.",
+  "Einschalten: unten „▶️ Controller einschalten“. Danach einmal den Bildschirmschoner kurz allein laufen lassen (die Wand lädt sich dann neu).",
+  "Mit Kabel (geht sofort): Controller per USB-Kabel an den Wandbildschirm-Rechner stecken und einmal eine Taste drücken – der Browser erkennt ihn erst nach dem ersten Tastendruck.",
+  "Kabellos (Bluetooth): unten bei „🔗 Kabellos koppeln“ – am Controller Share + PS-Taste gleichzeitig gedrückt halten, bis die Lichtleiste schnell doppelt blinkt, dann „Koppeln“ tippen (sucht bis 15 Sekunden). Einmal gekoppelt, reicht danach die PS-Taste.",
+  "Spielen: Das Spiel startest du wie immer mit dem Finger (🎮 → Spiel wählen → „Wer spielt?“). Ab dann steuert der Controller.",
+  "Pfeil-Spiele (Snake, Keks-Igel, LeuchtBikes, Kisten, Zahlen): Steuerkreuz oder linker Stick.",
+  "Klötzchen: ◀ ▶ ▼ schieben, ✕ oder △ (oder ▲) drehen.",
+  "Zielen (Schleuder, Korb, Minigolf): ▲▼ Winkel, ◀▶ Kraft, ✕ = Feuer / Schlag.",
+  "Fliegen/Schub (Lander, Höhle, Asteroiden): ◀▶ lenken, ✕ / ▲ / R2 = Schub (Asteroiden: ✕ = Feuer, ▲ / R2 = Schub). Flipper: L1/◀ links, R1/▶ rechts.",
+  "Tipp-Spiele (Bowling, Memory, Minen, Vier gewinnt …): Stick bewegt einen weißen Kringel, ✕ tippt dort an. Bowling: L1 oder R1 gedrückt halten und ✕ = Wurf mit Kurve nach links bzw. rechts.",
+  "Hält gleichzeitig ein Finger dieselbe Bildschirm-Taste, kann der Controller sie loslassen – einfach nochmal drücken.",
+  "Aus: „⏸ Controller ausschalten“ – dann wird an der Wand gar nichts mehr vom Controller gelesen."
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+{% set an = controller_an() %}
+<div class="karte">
+  <h2>🎮 Controller {{ "an" if an else "aus" }}</h2>
+  <p>{% if an %}Die Spiele an der Wand lassen sich mit dem Controller steuern (nur solange ein Spiel läuft).
+     {% else %}Der Controller ist <b>aus</b> – die Wand liest ihn gar nicht.{% endif %}</p>
+  <form method="post" action="/system/controller">
+    {% if an %}<button type="submit" name="schalter" value="aus" style="width:auto;">⏸ Controller ausschalten</button>
+    {% else %}<button type="submit" name="schalter" value="an" style="width:auto;">▶️ Controller einschalten</button>{% endif %}
+  </form>
+</div>
+<div class="karte">
+  <h2>🔗 Kabellos koppeln (Bluetooth)</h2>
+  <ol style="margin:0 0 10px; padding-left:22px;">
+    <li>Am Controller <b>Share</b> und die <b>PS-Taste</b> gleichzeitig gedrückt halten, bis die Lichtleiste <b>schnell doppelt blinkt</b>.</li>
+    <li>Dann hier „🔗 Koppeln“ tippen – die Suche dauert bis zu 15 Sekunden.</li>
+  </ol>
+  <form method="post" action="/system/controller/koppeln" onsubmit="var b=this.querySelector('button'); b.disabled=true; b.textContent='⏳ Sucht den Controller … (bis 15 s)';">
+    <button type="submit" style="width:auto;">🔗 Koppeln</button>
+  </form>
+  {% set gk = controller_gekoppelt() %}
+  {% if gk is none %}<p>⚠️ Bluetooth ist am Wand-Rechner gerade nicht verfügbar.</p>
+  {% elif gk %}<h3 style="margin:14px 0 6px;">Gekoppelte Controller</h3>
+    {% for g in gk %}<form method="post" action="/system/controller/entfernen" style="display:flex; gap:10px; align-items:center; margin:4px 0;">
+      <span>{{ "🟢" if g.verbunden else "⚪" }} {{ g.name }} <small style="color:#888;">{{ "verbunden" if g.verbunden else "nicht verbunden – PS-Taste drücken" }}</small></span>
+      <input type="hidden" name="mac" value="{{ g.mac }}">
+      <button type="submit" class="klein" style="width:auto; margin:0;">🗑️ Entfernen</button>
+    </form>{% endfor %}
+  {% else %}<p style="color:#666;">Noch kein Controller gekoppelt.</p>{% endif %}
+</div>
+<div class="karte" id="padTest">
+  <h2>🧪 Tastentest</h2>
+  {# 01.12.2026 (Papa: „beim Tastentest wurde der rechte Stick nicht angezeigt“): beide Sticks, Steuerkreuz (auch als
+     „Hut-Schalter“-Achse), L2/R2 als Balken und alle Rohwerte – so sieht man jede Bewegung #}
+  <p id="padText">Controller anstecken und eine Taste drücken …</p>
+  <style>
+    .pt-feld { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 8px 0; }
+    .pt-stick { width: 110px; height: 110px; border-radius: 50%; background: #eef1f7; border: 3px solid #b9c0d4; position: relative; }
+    .pt-stick i { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #1f4fbf; left: 50%; top: 50%; }
+    .pt-stick.gedrueckt { border-color: #ffb300; }
+    .pt-stick b { position: absolute; left: 0; right: 0; bottom: -22px; text-align: center; font-size: .8rem; color: #555; font-weight: normal; }
+    .pt-kreuz { display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 34px); gap: 2px; }
+    .pt-kreuz span, .pt-knopf { display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #eee; font-size: 1.1rem; }
+    .pt-knopf { min-width: 40px; height: 34px; padding: 0 8px; }
+    .pt-an { background: #ffd84a !important; }
+    .pt-balken { width: 120px; height: 16px; background: #eee; border-radius: 8px; overflow: hidden; }
+    .pt-balken i { display: block; height: 100%; width: 0; background: #ffb300; }
+    #padRoh { font-family: monospace; font-size: .78rem; color: #666; word-break: break-all; }
+  </style>
+  <div class="pt-feld">
+    <div class="pt-kreuz"><span></span><span data-r="o">▲</span><span></span><span data-r="l">◀</span><span></span><span data-r="r">▶</span><span></span><span data-r="u">▼</span><span></span></div>
+    <div class="pt-stick" id="ptL"><i></i><b>Stick links</b></div>
+    <div class="pt-stick" id="ptR"><i></i><b>Stick rechts</b></div>
+    <div style="display:grid; grid-template-columns: repeat(2, auto); gap: 6px;">
+      <span class="pt-knopf" data-k="3">△</span><span class="pt-knopf" data-k="2">□</span>
+      <span class="pt-knopf" data-k="1">○</span><span class="pt-knopf" data-k="0">✕</span>
+    </div>
+    <div style="display:grid; gap: 6px;">
+      <div><span class="pt-knopf" data-k="4">L1</span> <span class="pt-knopf" data-k="5">R1</span></div>
+      <div>L2 <span class="pt-balken"><i id="ptL2"></i></span></div>
+      <div>R2 <span class="pt-balken"><i id="ptR2"></i></span></div>
+      <div><span class="pt-knopf" data-k="8">Share</span> <span class="pt-knopf" data-k="9">Options</span> <span class="pt-knopf" data-k="16">PS</span> <span class="pt-knopf" data-k="17">Touchpad</span></div>
+    </div>
+  </div>
+  <p id="padRoh"></p>
+  <script>
+    (function () {
+      var box = document.getElementById("padTest"), text = document.getElementById("padText"), roh = document.getElementById("padRoh");
+      if (!window.isSecureContext || !navigator.getGamepads) {
+        text.textContent = "Der Tastentest geht nur direkt am Wandbildschirm (dieser Browser darf keinen Controller lesen)."; return;
+      }
+      function hut(v) {   // Steuerkreuz als eine Achse (manche Linux-Verbindungen): -1 = oben … im Uhrzeigersinn, > 1 = nichts
+        if (typeof v !== "number" || v > 1.05 || v < -1.05) { return {}; }
+        var i = Math.round((v + 1) / (2 / 7)) % 8;
+        return { o: i === 0 || i === 1 || i === 7, r: i >= 1 && i <= 3, u: i >= 3 && i <= 5, l: i >= 5 && i <= 7 };
+      }
+      function setzen(id, x, y) { var d = document.querySelector("#" + id + " i"); d.style.left = (50 + (x || 0) * 40) + "%"; d.style.top = (50 + (y || 0) * 40) + "%"; }
+      var takt = setInterval(function () {
+        if (!document.body.contains(box)) { clearInterval(takt); return; }   // Seite verlassen → aufhören
+        var l = navigator.getGamepads(), g = null;
+        for (var i = 0; i < l.length; i++) { if (l[i] && l[i].connected) { g = l[i]; break; } }
+        if (!g) { text.textContent = "Kein Controller erkannt – anstecken und eine Taste drücken."; roh.textContent = ""; return; }
+        var gedr = function (j) { var b = g.buttons[j]; return !!b && (b.pressed || b.value > 0.5); };
+        text.textContent = "✅ Erkannt: " + g.id + (g.mapping === "standard" ? " (Standard-Belegung)" : " – ⚠️ eigene Belegung (unten die Rohwerte)") +
+          ({{ 'false' if controller_an() else 'true' }} ? " – ⚠️ Der Schalter oben steht auf AUS: in den Spielen reagiert der Controller erst, wenn du ihn einschaltest." : "");
+        setzen("ptL", g.axes[0], g.axes[1]); setzen("ptR", g.axes[2], g.axes[3]);
+        document.getElementById("ptL").classList.toggle("gedrueckt", gedr(10));
+        document.getElementById("ptR").classList.toggle("gedrueckt", gedr(11));
+        var h = g.axes.length > 9 ? hut(g.axes[9]) : {};
+        var kreuz = { o: gedr(12) || h.o, u: gedr(13) || h.u, l: gedr(14) || h.l, r: gedr(15) || h.r };
+        box.querySelectorAll("[data-r]").forEach(function (e) { e.classList.toggle("pt-an", !!kreuz[e.dataset.r]); });
+        box.querySelectorAll("[data-k]").forEach(function (e) { e.classList.toggle("pt-an", gedr(+e.dataset.k)); });
+        document.getElementById("ptL2").style.width = Math.round(((g.buttons[6] || {}).value || 0) * 100) + "%";
+        document.getElementById("ptR2").style.width = Math.round(((g.buttons[7] || {}).value || 0) * 100) + "%";
+        roh.textContent = "Achsen: " + Array.prototype.map.call(g.axes, function (v, j) { return j + "=" + v.toFixed(2); }).join(" ") +
+          " · Tasten gedrückt: " + (g.buttons.map(function (b, j) { return (b.pressed || b.value > 0.5) ? j : null; }).filter(function (x) { return x !== null; }).join(", ") || "keine");
+      }, 80);
+    })();
+  </script>
+</div>
+{% endblock %}

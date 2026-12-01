@@ -2650,7 +2650,7 @@ def test_sprache_und_toene(leute):
     """26.11.2026: 🔊 Sprache & Töne – nur am Wandbildschirm, Ruhezeit, Anlässe, Petzen nur bei Kindern, Begrüßung, Einstellungen."""
     import sys
     sp = sys.modules["bereich_sprache"]
-    sp._einst_setzen({"sprache_ruhe_von": "00:00", "sprache_ruhe_bis": "00:00", "sprache_an": "1"})   # Ruhezeit aus für den Test
+    sp._einst_setzen({"sprache_ruhe_von": "00:00", "sprache_ruhe_bis": "00:00", "sprache_an": "1", "sprache_spiele": "1", "sprache_kacheln": "1"})   # Ruhezeit aus, Anlässe an – unabhängig von den echten Einstellungen
     wand = A.app.test_client()
     lan = {"REMOTE_ADDR": "192.168.1.50"}
     assert wand.post("/sprache/anlass", json={"anlass": "kachel", "titel": "Dänemark Urlaub", "tage": 12}, environ_base=lan).get_json() == {"aus": True}

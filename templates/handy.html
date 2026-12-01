@@ -151,12 +151,12 @@
 <div class="zeile klick" onclick="zeigeTermin(this)" data-id="{{ z.id }}" data-titel="{{ z.titel }}"
      data-bearbeitbar="{{ '1' if z.erstellt_von is defined else '0' }}" data-ersteller="{{ z.erstellt_von if z.erstellt_von is defined and z.erstellt_von else '' }}"
      data-tag="{{ tg.name }}, {{ tg.datum.strftime('%d.%m.%Y') }}"
-     data-zeit="{% if z.ganztaegig %}ganztägig{% else %}{{ z.start[11:16] }}–{{ z.ende[11:16] }} Uhr{% endif %}"
+     data-zeit="{% if z.ganztaegig %}ganztägig{% elif z.anzeige_bis %}{{ z.start[8:10] }}.{{ z.start[5:7] }}. {{ z.start[11:16] }} – {{ z.ende[8:10] }}.{{ z.ende[5:7] }}. {{ z.ende[11:16] }} Uhr{% else %}{{ z.start[11:16] }}–{{ z.ende[11:16] }} Uhr{% endif %}"
      data-person="{% if z.pbeschr %}{{ z.pbeschr }}{% elif z.pname %}{{ z.pemoji }} {{ z.pname }}{% else %}👨‍👩‍👧‍👦 Ganze Familie{% endif %}"
      data-text="{{ z.beschreibung or '' }}" data-fahrzeit="{{ z.fahrzeit or '' }}" data-start="{{ z.start }}" data-ende="{{ z.ende }}"
-     data-zl-von="{% if not z.ganztaegig and z.start|length >= 16 %}{{ (z.start[11:13]|int) * 60 + (z.start[14:16]|int) }}{% endif %}"
+     data-zl-von="{% if not z.ganztaegig and z.anzeige_von %}0{% elif not z.ganztaegig and z.start|length >= 16 %}{{ (z.start[11:13]|int) * 60 + (z.start[14:16]|int) }}{% endif %}"
      data-ort="{{ z.ort or '' }}" data-link="{{ z.url or '' }}" data-quelle="{{ z.qname or '' }}" data-serie="{{ '1' if z.wiederholung else '' }}">
-  <div class="zeit">{% if z.ganztaegig %}ganztägig{% else %}{{ z.start[11:16] }}<small>bis {{ z.ende[11:16] }}</small>{% endif %}</div>
+  <div class="zeit">{% if z.ganztaegig %}ganztägig{% else %}{{ z.anzeige_von or z.start[11:16] }}<small>bis {{ z.anzeige_bis or z.ende[11:16] }}</small>{% endif %}</div>{# 01.12.2026: Teile über Mitternacht #}
   {% set pbi = personen_bilder() %}{% set pb = pbi.get(z.person_id) or pbi.get(z.pname) %}{# 20.11.: Foto statt Emoji #}
   <div class="punkt" style="border-color:{{ z.pfarbe or '#ccc' }};">{% if pb %}<img src="{{ pb }}" alt="">{% else %}{{ z.pemoji or '👨‍👩‍👧' }}{% endif %}</div>
   <div class="was"><b>{{ z.titel }}</b>{% if z.pname %}<br><small>{{ z.pname }}</small>{% endif %}</div>

@@ -94,6 +94,12 @@ def test_rechte_kind_eltern_aktionen_post(leute, monkeypatch):
         raise AssertionError(f"Kind hat einen Befehl ausgelöst: {a[:1]}")
     monkeypatch.setattr(subprocess, "run", nie)
     monkeypatch.setattr(subprocess, "Popen", nie)
+    # 30.11.2026: Die WLAN-Anzeige unten rechts liest einmal pro Minute „ip addr“ (nur Anzeige). Fiel der Minutenwechsel
+    # in diesen Test, wurde er zufällig rot (Wackel-Test) → Anzeige hier als frisch markieren.
+    import sys
+    nf = sys.modules.get("neu_funktionen")
+    if nf is not None:
+        monkeypatch.setitem(nf._RECHNER_CACHE, "zeit", float("inf"))
     c = _kind(leute)
     kind_id = str(leute["kind"][0]["id"])
     eltern_id = str(leute["eltern"][0]["id"]) if leute["eltern"] else kind_id

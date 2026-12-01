@@ -90,7 +90,7 @@ def einst_suchindex():
     liste = []
     for g in A.einst_bereiche():
         for s in g["seiten"]:
-            liste.append({"pfad": s["pfad"], "symbol": s["symbol"], "name": s["name"], "bereich": g["name"],
+            liste.append({"pfad": s["pfad"], "symbol": s["symbol"], "name": s["name"].replace("­", ""), "bereich": g["name"],   # 01.12.: Trennstellen raus
                           "text": A.EINST_TEXTE.get(s["pfad"], ""), "worte": STICHWORTE.get(s["pfad"], "")})
     return liste
 
@@ -206,7 +206,8 @@ def neu_bereiche():
             titel = ML.modul(einst)["titel"]
             A.protokoll("hat ein Modul " + ("eingeschaltet" if an else "ausgeschaltet"), None, titel)
             _flash(f"{titel}: " + ("eingeschaltet ✅" if an else "ausgeschaltet."))
-        return _redirect("/einstellungen/bereiche")
+        # 01.12.2026 (Idee #15): die Seite „🎮 Spiele“ nutzt denselben Schalter und kommt dorthin zurück
+        return _redirect("/einstellungen/spiele" if request.form.get("zurueck") == "/einstellungen/spiele" else "/einstellungen/bereiche")
     return render_template("neu_bereiche.html", bereiche=modul_karten())
 
 

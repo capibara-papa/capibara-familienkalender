@@ -231,8 +231,18 @@ def _neu_woche():
     return A.app.view_functions["woche"]()
 
 
+def _verteilen_wie_vorher(zeilen, erster, letzter):
+    """01.12.2026: Termine über Mitternacht werden jetzt je Tag zerlegt (test_ueber_nacht_01_12.py). Dieser Vergleich prüft
+    weiter Serien/Ferien/Ausnahmen – dafür wird die Verteilung je Tag wie vorher gemacht (nur nach Start-Tag)."""
+    j = {}
+    for z in zeilen:
+        j.setdefault(z["start"][:10], []).append(z)
+    return j
+
+
 def test_woche_gleich_wie_vorher(leute, monkeypatch):
     """30.11.2026: neue woche() gibt GENAU dieselben Daten an Vorlage und Handy wie die alte – mit viel weniger Abfragen."""
+    monkeypatch.setattr(A, "termine_nach_tagen", _verteilen_wie_vorher)
     import kern_einstellungen
     monkeypatch.setattr(A, "render_template", lambda _vorlage, **daten: daten)   # Vorlage nicht zeichnen, nur Daten
     _mit_zaehlung(monkeypatch)

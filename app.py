@@ -485,6 +485,59 @@ def _termine_aufbereiten(zeilen):
     return zeilen
 
 
+# 01.12.2026 (Papa, Foto eines Dienstplans: „wenn ein Termin in den nächsten Tag geht, soll dieser zerlegt werden und dann nur
+# bis zum Termin-Ende angezeigt werden“): Termine MIT Uhrzeit, die über Mitternacht gehen, erscheinen an jedem Tag als
+# eigener Teil – erster Tag „20:10–24:00“, mittlere Tage „00:00–24:00“, letzter Tag „00:00–21:55“. Die echten Felder
+# start/ende bleiben unverändert (Details, Bearbeiten, Grau-werden), nur anzeige_von/anzeige_bis kommen dazu.
+UEBER_NACHT_MAX_TAGE = 14
+UEBER_NACHT_SQL = ("OR (coalesce({t}.ganztaegig, 0) = 0 AND substr({t}.start,1,10) >= ? AND substr({t}.start,1,10) < ? "
+                   "AND substr({t}.ende,1,10) >= ?)")
+
+
+def _ueber_nacht_werte(erster_tag):
+    """SQL-Werte: Termine, die bis zu 14 Tage VOR dem ersten Tag begannen und erst ab ihm enden."""
+    from datetime import timedelta
+    return ((erster_tag - timedelta(days=UEBER_NACHT_MAX_TAGE)).isoformat(), erster_tag.isoformat(), erster_tag.isoformat())
+
+
+def termine_nach_tagen(zeilen, erster, letzter):
+    """{ 'JJJJ-MM-TT': [termin, …] } – Reihenfolge wie zeilen; Teile über Mitternacht stehen am Folgetag nach den ganztägigen."""
+    from datetime import date as _d, timedelta
+    je_tag, folge = {}, {}
+    for z in zeilen:
+        s10, ende = z["start"][:10], (z.get("ende") or "")
+        e10, e_uhr = ende[:10], ende[11:16]
+        mehr = (not z.get("ganztaegig")) and len(e10) == 10 and e10 > s10 and len(z["start"]) >= 16
+        if not mehr:
+            je_tag.setdefault(s10, []).append(z)
+            continue
+        try:
+            a, b = _d.fromisoformat(s10), _d.fromisoformat(e10)
+        except ValueError:
+            je_tag.setdefault(s10, []).append(z)
+            continue
+        if e_uhr in ("", "00:00"):            # endet genau um Mitternacht → kein Teil am Endtag
+            b -= timedelta(days=1)
+        b = min(b, a + timedelta(days=UEBER_NACHT_MAX_TAGE))
+        if b <= a:                            # z. B. 22:00 bis 00:00 → nur ein Tag, „bis 24:00“
+            je_tag.setdefault(s10, []).append(dict(z, anzeige_bis="24:00"))
+            continue
+        je_tag.setdefault(s10, []).append(dict(z, anzeige_bis="24:00"))
+        d = a + timedelta(days=1)
+        while d <= b:
+            if erster <= d <= letzter:
+                letzt = d == b and e_uhr not in ("", "00:00")
+                folge.setdefault(d.isoformat(), []).append(dict(z, anzeige_von="00:00", anzeige_bis=e_uhr if letzt else "24:00",
+                                                                folgeteil=True, fahrzeit=None))
+            d += timedelta(days=1)
+    for tag, teile in folge.items():
+        teile.sort(key=lambda x: x["ende"])          # was früher endet, steht oben
+        alt = je_tag.get(tag, [])
+        ganz = [x for x in alt if x.get("ganztaegig")]
+        je_tag[tag] = ganz + teile + [x for x in alt if not x.get("ganztaegig")]
+    return je_tag
+
+
 @app.route("/woche")
 def woche():
     from datetime import timedelta
@@ -505,8 +558,8 @@ def woche():
     zeilen = con.execute(
         "SELECT t.*, p.name AS pname, p.farbe AS pfarbe, p.emoji AS pemoji "
         "FROM termine t LEFT JOIN personen p ON p.id = t.person_id "
-        "WHERE substr(t.start,1,10) BETWEEN ? AND ? ORDER BY t.start",
-        (montag.isoformat(), sonntag.isoformat())).fetchall()
+        "WHERE substr(t.start,1,10) BETWEEN ? AND ? " + UEBER_NACHT_SQL.format(t="t") + " ORDER BY t.start",
+        (montag.isoformat(), sonntag.isoformat(), *_ueber_nacht_werte(montag))).fetchall()
     wiederk = con.execute(
         "SELECT t.*, p.name AS pname, p.farbe AS pfarbe, p.emoji AS pemoji, "
         "p.ferien_land AS pland FROM termine t LEFT JOIN personen p ON p.id = t.person_id "
@@ -528,8 +581,8 @@ def woche():
         "SELECT e.*, p.name AS pname, p.farbe AS pfarbe, p.emoji AS pemoji, q.name AS qname "
         "FROM externe_termine e JOIN kalender_quellen q ON q.id = e.quelle_id "
         "LEFT JOIN personen p ON p.id = q.person_id "
-        "WHERE substr(e.start,1,10) BETWEEN ? AND ?",
-        (montag.isoformat(), sonntag.isoformat())).fetchall()
+        "WHERE substr(e.start,1,10) BETWEEN ? AND ? " + UEBER_NACHT_SQL.format(t="e"),
+        (montag.isoformat(), sonntag.isoformat(), *_ueber_nacht_werte(montag))).fetchall()
     ext = _ext_aufbereiten(con, ext)   # test003: Müll-Abfuhren mit Tonne, Farbe und zuständiger Person
     zeilen = sorted(
         list(zeilen) + [{**dict(x), "wichtigkeit": 4, "erinnerung1_min": None,
@@ -560,9 +613,7 @@ def woche():
     _c.close()
     namen = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     frei = frei_tage(montag, sonntag)   # 30.11.2026: Ferien/Feiertage einmal für den Zeitraum statt je Tag
-    je_tag = {}                          # 30.11.2026: Termine einmal nach Tag verteilen (Reihenfolge bleibt)
-    for z in zeilen:
-        je_tag.setdefault(z["start"][:10], []).append(z)
+    je_tag = termine_nach_tagen(zeilen, montag, sonntag)   # 01.12.2026: über Mitternacht = je Tag ein Teil
     tage = []
     for i in range((sonntag - montag).days + 1):
         d = montag + timedelta(days=i)

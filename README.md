@@ -31,6 +31,49 @@ Browser. **Keine Cloud. Kein Abo. Keine Werbung.** Alles läuft auf einem kleine
 
 ---
 
+## 🚀 Updates – was ist neu?
+
+### 01.12.2026 – butterweich & kabellos 🧈🎮
+- 🌙 **Termine über Mitternacht – endlich glasklar!** Nachtflug 21:55 bis 07:05? Heute steht „21:55–24:00“, morgen „00:00–07:05“. Jeder Tag zeigt genau seinen Teil – an der Wand und am Handy. Perfekt für Schichtdienst und Langstrecke!
+- 🔇 **Leise raus:** Wer den Schoner mit ⏻ verlässt, bekommt keinen Spruch mehr hinterher – der Lob-Spruch kommt nur noch beim echten Spielende.
+- 🖨 **Radar-Gehäuse zum Selberdrucken!** Druckdatei, Bauplan und Anleitung jetzt direkt hier im Projekt – Ordner
+  `3d-druck/radar-gehaeuse/`. Klein, flach, und die USB-Buchse sitzt INNEN: Abziehen aus Versehen? Unmöglich! Zu viel Liebe zum Detail? **NÖ!**
+- 🔢 **Sudoku mit Röntgenblick!** Eine Zahl antippen – und ALLE gleichen Zahlen leuchten golden auf. Wo fehlt die 9 noch? Sieht man sofort! Und ist eine Zahl komplett, verschwindet sie aus der Leiste – Platz da für den Endspurt! Dazu der Fehlerzähler: ✅ 0 Fehler – wer schafft das perfekte Sudoku? Und mit 🔄 Neu starten gibt’s jederzeit ein frisches Rätsel.
+- 👋 **Termine wegtippen!** Der „Als Nächstes“-Kasten im Bildschirmschoner gleitet auf einen Tipp elegant nach rechts raus – und kommt erst beim nächsten Termin zurück. Ruhe beim Zocken!
+- 🔄 **Wasser sortieren mit Neustart-Knopf!** Verrannt? Ein Tipp unten rechts – frische Gläser, neues Glück. Nie wieder festhängen!
+- 🧈 **Kein Zucken mehr – nie wieder!** Wenn der Kalender sich neue Termine holt, merkt man das jetzt nur noch daran,
+  dass sie plötzlich da sind. Wir haben es Bild für Bild nachgemessen: vorher Zappeln, jetzt glatt wie Butter.
+- 🎮 **PS4-Controller jetzt kabellos!** Share + PS drücken, „🔗 Koppeln“ tippen – fertig. Beide Sticks, Steuerkreuz,
+  L2/R2 – der neue Tastentest zeigt jede Bewegung live. Und im Spielmenü leuchten die Controller-Spiele **blau**:
+  Keks-Igel, LeuchtBikes, Snake, Klötzchen, Bowling & Co. Zu viel Komfort? **NÖ!**
+- ⏱ **Länger zocken mit den eigenen Sternen!** Kurz vor Spielende erscheint „⭐ 1 → ⏱ +5 Min“ – ja, EIN Stern für fünf Minuten Extra-Zocken! Bezahlt wird mit
+  den selbst erarbeiteten Punkten, das Familien-Team-Ziel bleibt unangetastet. Mit Tageslimit, damit noch Zeit für
+  Hausaufgaben bleibt. Fair? **Total!**
+- 👾 **Spiele à la carte:** Neue Seite „Spiele“ – alle auf einmal aus (Hausaufgaben-Modus!) oder jedes der 33 Spiele
+  einzeln an- und abhaken. Controller-taugliche Spiele sind gleich blau markiert.
+- 📚 **Lernplan zum Selbst-Planen:** Jedes Lern-Häppchen bekommt Tag, Uhrzeit, Dauer (10–60 Min.) und einen Zettel
+  „was lernen“ – z. B. „Vokabeln S. 45–47“. Eigene Tests eintragen geht jetzt auch ohne WebUntis. Und Schummeln
+  mit Extra-Häppchen für Punkte? Geht nicht. 😎
+- 🍽 **Lange Essensnamen laufen** wie eine Leuchtreklame durch („Pfannkuchen mit Apfelmus und Zimt“ passt jetzt).
+- 🌈 **Essensplan in Farbe:** jeder Wochentag hat seinen eigenen Pastellton, heute leuchtet grün.
+- 🧭 **Menü bleibt, wo es hingehört:** Es klappt nicht mehr zu, wenn man eine PIN eingeben muss – und lange Wörter
+  wie „Wieder-herstellung“ werden sauber getrennt statt abgeschnitten.
+- 👋 **Der Capibara sagt jetzt einfach „Hallo Papa!“** – kurz, freundlich, ohne Vortrag. (Die frechen Sprüche gibt’s
+  auf Wunsch per Schalter zurück.)
+
+### 30.11.2026 – der Emoji-Urknall 🎉🤩🔥
+- 😀 **Heute richtig viele & tolle Emojis eingepflegt!** Die Emoji-Auswahl ist jetzt wie beim iPhone:
+  **1.898 Emojis** in 8 Kategorien – Smileys, Tiere, Essen, Aktivitäten, Reisen, Objekte, Symbole und **alle Flaggen** 🇩🇪🇦🇹🇨🇭.
+  Mit **Suche auf Deutsch**: „Hund“ 🐶, „Kuchen“ 🎂, „Glück“ 🍀 – und „Kaese“ findet trotzdem den 🧀. Etwas zu viel? **NÖ!**
+- 🎮 **Endlich PS4-Controller-Unterstützung dabei!** Mit Kabel sofort, kabellos per Bluetooth mit einem einzigen Knopf
+  „🔗 Koppeln“. Steuerkreuz, Stick, ✕ – alle Spiele hören aufs Pad. Mit Tastentest, damit man sieht, welcher Knopf leuchtet.
+  Am Anfang aus, ein Schalter unter *System & Wartung* – und los.
+- 🎳 **Bowling wie in echt:** schräg werfen, am Ende abknicken = **Kurve mit Drall**, gelbe Vorschau-Linie, echte Rinne 😱.
+  Mit Controller: L1/R1 halten + ✕ = Hakenwurf. Und überall fliegen Emojis: 💥✨ an den Pins, 🎳🔥⭐🤩 beim Strike.
+- 🧹 Nebenbei: Die Wand lädt sich nie mehr mitten im Spiel neu – wer zockt, wird nicht gestört.
+
+---
+
 ## 📅 Zuerst mal das Wichtigste: der Kalender
 
 <img src="github_bilder/capi_1.png" align="right" width="150" alt="Capibara mit dem Schild Familienkalender">
@@ -298,10 +341,11 @@ Der Monitor zeigt jetzt den Kalender in Vollbild. Touch-Monitore per USB funktio
 | 💾 Nächtliche Sicherung | USB-Stick „FAMILIESICH“ nennen, `betrieb/udev/90-familie-usb.rules` nach `/etc/udev/rules.d/`, Sicherungs-Dienste aus `betrieb/system-dienste/` einschalten |
 | 🪪 Kartenleser | Einfach einstecken (er meldet sich wie eine Tastatur). Im Kalender: Einstellungen → Anmeldung → „➕ Karte anlernen“ |
 | 📡 Radar | `betrieb/udev/91-familie-radar.rules` nach `/etc/udev/rules.d/` (Benutzername anpassen), `sudo udevadm control --reload && sudo udevadm trigger`, dann `familie-radar.service` wie in Schritt 5. Im Kalender: Wandbildschirm → Bewegungsmelder → 📡 Radar |
+| 🎮 Spiele-Controller | Mit USB-Kabel sofort. Kabellos: `sudo apt install bluez`, dann im Kalender System & Wartung → 🎮 Controller → „🔗 Koppeln“ (am Pad Share + PS halten, bis es blinkt) |
 | 📲 Handy-Nachrichten | ntfy-App installieren, im Kalender unter Benachrichtigungen verbinden (mit QR-Code) |
 | 🏡 Home Assistant | Langlebigen Zugangs-Token in HA erstellen und in eine Konfigurationsdatei mit Rechten 600 eintragen (Anleitung folgt – das wird vor der Veröffentlichung noch einfacher) |
 
-### Updates
+### Auf eine neue Version aktualisieren
 ```bash
 cd ~/familie/app && git pull && systemctl --user restart familie
 ```

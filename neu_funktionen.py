@@ -896,7 +896,9 @@ def _hg_kennung():
     try:
         d = hg_daten()
         e = d["display"]
-        return d["persoenlich"] or (e["paket"] if e["an"] else "aus")
+        # 01.12.2026 (Idee #15): auch abgewählte Spiele und „Spiele aus“ gehören dazu
+        aus = ",".join(sorted(e.get("pakete_aus") or []))
+        return (d["persoenlich"] or (e["paket"] if e["an"] else "aus")) + ("|s0" if d.get("spiele_aus") else "") + ("|" + aus if aus else "")
     except Exception:
         return ""
 
@@ -1262,6 +1264,7 @@ import bereich_erfolge  # noqa: E402,F401  (29.11.2026: 🏅 Stufen, Abzeichen, 
 import bereich_stimmung  # noqa: E402,F401  (29.11.2026: 😊 Stimmung des Tages)
 import bereich_schoner_termin  # noqa: E402,F401  (29.11.2026: 🕐 nächster Termin über der Diashow)
 import bereich_punkte  # noqa: E402,F401  (29.11.2026: 🔄 Punkte zurücksetzen mit Rückgängig)
+import bereich_controller  # noqa: E402,F401  (30.11.2026: 🎮 Spiele-Controller an der Wand)
 from bereich_termine import *  # noqa: E402,F401,F403
 from bereich_wandbildschirm import *  # noqa: E402,F401,F403
 from bereich_wege import *  # noqa: E402,F401,F403

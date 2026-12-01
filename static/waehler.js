@@ -332,6 +332,7 @@
     ".wa-emojis button{margin:0!important;padding:0!important;height:48px;font-size:1.8rem;background:none!important;border-radius:10px!important;width:100%}",
     ".wa-emojis button:hover{background:#e6e6eb!important}",
     ".wa-eigen{display:flex;gap:8px;padding:8px 12px 0}",
+    ".wa-suche{display:block;width:calc(100% - 20px)!important;margin:8px 10px 0!important;font-size:1.05rem}",
     ".wa-eigen input{flex:1;margin:0}",
     ".wa-eigen button{width:auto!important;margin:0!important}",
     "label:has(> input[type=checkbox]){display:flex;align-items:flex-start;gap:8px;margin:8px 0}",
@@ -348,17 +349,36 @@
     try { localStorage.setItem("emoji_zuletzt", JSON.stringify(l.slice(0, 24))); } catch (e) {}
   }
 
+  // 30.11.2026 (Papa: „mehr Emojis wie beim iPhone zum Auswählen“): alle ~1.900 Emojis (static/emoji_daten.js, erzeugt von
+  // werkzeuge/emoji_liste_bauen.py) mit deutscher Suche – erst beim ersten Öffnen geladen; klappt das nicht: alte Liste
+  var datenStatus = 0;   // 0 nie geladen, 1 lädt, 2 fertig (oder fehlgeschlagen)
+  function emojiDaten(weiter) {
+    if (window.EMOJI_DATEN || datenStatus === 2) { weiter(); return; }
+    var sc = document.createElement("script"); sc.src = "/static/emoji_daten.js?v=1";
+    var fertig = function () { datenStatus = 2; weiter(); };
+    sc.onload = fertig; sc.onerror = fertig; datenStatus = 1; document.head.appendChild(sc);
+  }
+  function einfach(t) {   // Gate 1: ä/ae → a, ö/oe → o, ü/ue → u, ß → ss (auf beiden Seiten gleich)
+    return (t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss")
+      .replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u");
+  }
   function emojiWaehler(inp) {
+    if (datenStatus === 1) { return; }   // lädt gerade (Doppeltipp)
+    if (!window.EMOJI_DATEN && datenStatus === 0) { emojiDaten(function () { emojiWaehler(inp); }); return; }
+    var D = window.EMOJI_DATEN;
     var b = blatt("Emoji");
     b.ok.style.visibility = "hidden";
     var tabs = el("div", "wa-tabs");
     var titel = el("div", "wa-titel");
-    var raster = el("div", "wa-emojis");
+    var raster = el("div", "wa-emojis kein-anim");   // kein-anim: sonst würden hunderte bewegte Emoji-Bilder geladen
     schwungAn(raster, "y");  // Schritt 77
+    var such = el("input", "wa-suche");
+    such.type = "search"; such.placeholder = "🔍 Suchen – z. B. Hund, Kuchen, Herz, Flagge";
+    if (D) { b.blatt.appendChild(such); }
     b.blatt.appendChild(tabs);
     b.blatt.appendChild(titel);
     b.blatt.appendChild(raster);
-    var gruppen = EMOJI.slice();
+    var gruppen = (D && D.gruppen ? D.gruppen : EMOJI).slice();
     var z = zuletzt();
     if (z.length) { gruppen.unshift(["🕘", "Zuletzt benutzt", z.join(" ")]); }
     function waehlen(x) {
@@ -367,7 +387,35 @@
       melden(inp);
       b.zu();
     }
+    function fuellen(liste) {   // Gate 1: in einem Schritt (ein Fragment) und EIN Klick-Empfänger am Raster
+      var teil = document.createDocumentFragment();
+      liste.forEach(function (x) {
+        if (!x) { return; }
+        var k = el("button", "", x); k.type = "button"; k.dataset.e = x;
+        if (D && D.suche[x]) { k.title = D.suche[x].split(" ").slice(0, 3).join(" "); }
+        teil.appendChild(k);
+      });
+      raster.textContent = ""; raster.appendChild(teil);
+      raster.scrollTop = 0;
+    }
+    raster.addEventListener("click", function (ev) { var k = ev.target.closest("button[data-e]"); if (k) { waehlen(k.dataset.e); } });
+    var aktuell = 0, suchUhr = null, NAMEN = {};
+    if (D) { Object.keys(D.suche).forEach(function (x) { NAMEN[x] = einfach(D.suche[x]); }); }   // einmal vereinfachen
+    such.addEventListener("input", function () { clearTimeout(suchUhr); suchUhr = setTimeout(suchen, 150); });   // Gate 1: entprellt
+    function suchen() {
+      var w = einfach(such.value).split(/\s+/).filter(Boolean);
+      if (!w.length) { zeigen(aktuell); return; }
+      var treffer = [];
+      D.gruppen.forEach(function (g) { g[2].split(" ").forEach(function (x) {
+        var t = NAMEN[x] || "";
+        if (w.every(function (q) { return t.indexOf(q) >= 0; })) { treffer.push(x); }
+      }); });
+      Array.prototype.forEach.call(tabs.children, function (t) { t.classList.remove("wa-an"); });
+      titel.textContent = treffer.length ? "🔍 " + treffer.length + " gefunden" : "🔍 Nichts gefunden – anderes Wort probieren";
+      fuellen(treffer.slice(0, 300));
+    }
     function zeigen(i) {
+      aktuell = i;
       Array.prototype.forEach.call(tabs.children, function (t, k) { t.classList.toggle("wa-an", k === i); });
       var tab = tabs.children[i];  // Schritt 129: gewählte Kategorie sanft in die Mitte rutschen lassen
       if (tab) {
@@ -375,19 +423,12 @@
         tabs.scrollTo({ left: tabs.scrollLeft + (tr.left - br.left) - (tabs.clientWidth - tr.width) / 2, behavior: "smooth" });
       }
       titel.textContent = gruppen[i][1];
-      raster.textContent = "";
-      gruppen[i][2].split(" ").forEach(function (x) {
-        if (!x) { return; }
-        var k = el("button", "", x);
-        k.addEventListener("click", function () { waehlen(x); });
-        raster.appendChild(k);
-      });
-      raster.scrollTop = 0;
+      fuellen(gruppen[i][2].split(" "));
     }
     gruppen.forEach(function (g, i) {
       var t = el("button", "", g[0]);
       t.title = g[1];
-      t.addEventListener("click", function () { zeigen(i); });
+      t.addEventListener("click", function () { such.value = ""; zeigen(i); });
       tabs.appendChild(t);
     });
     var eigen = el("div", "wa-eigen");

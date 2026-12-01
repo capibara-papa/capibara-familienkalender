@@ -1549,6 +1549,13 @@
   //   tipp = Zähler für kurze Tipps; wisch = "l"/"r"/"o"/"u" (wird vom Spiel verbraucht); spur = letzte Fingerpunkte.
   //   echt = ein Mensch hat per 🎮 übernommen (nicht nur „Sterne zum Anfassen“) – nur dann flüssigere Bildrate.
   const SPIEL = { id: null, echt: false, x: 0, y: 0, halten: false, tipp: 0, wisch: null, spur: [], knopf: {}, feuer: 0, punkte: 0, leben: null, gameover: 0 };
+  // 30.11.2026 (🎮 Controller, Gate 1): Tipp-Bremse und Spiel-Leinwand auf Modulebene – gemeinsam für Finger und Controller
+  let letzterTipp = 0, spielLein = null;
+  function antippen() { if (!SPIEL.id) return; const j = performance.now(); if (j - letzterTipp >= 120) { letzterTipp = j; SPIEL.tipp++; } }
+  function zeiger(fx, fy) {   // Anteile 0..1 der Leinwand (controller.js kennt die Leinwand nicht)
+    if (!SPIEL.id || !spielLein || !Number.isFinite(fx) || !Number.isFinite(fy)) return;
+    SPIEL.x = klemm(fx, 0, 1) * spielLein.width; SPIEL.y = klemm(fy, 0, 1) * spielLein.height;
+  }
   // 26.11.2026 (Wünsche „Score für Papa, Lena, Max, Mama“ und „ich kann nicht getroffen werden – keine Herausforderung“):
   // Punkte zählen nur, wenn jemand selbst spielt; diese Spiele haben 3 Leben, danach „Game Over“ (Punkte werden gespeichert).
   const LEBEN_SPIELE = ["retro_snake", "retro_asteroiden", "retro_abwehr", "retro_mauer", "spiel_hoehle", "spiel_frucht", "spiel_helix", "spiel_flipper", "spiel_lander", "spiel_leuchtbikes", "spiel_keksigel"];
@@ -2092,6 +2099,14 @@
     z.sterne.forEach(s => memorySymbol(c, "stern", s.x, s.y, 9 * m * s.l, "rgba(255,240,150," + s.l.toFixed(2) + ")"));
   };
 
+  // 01.12.2026: gemeinsamer „🔄 Neu starten“-Knopf (Wasser sortieren, Sudoku) – zeichnen + Treffer prüfen
+  function neuKnopf(c, kx, ky, kb, kh, m) {
+    c.save(); c.fillStyle = "rgba(255,255,255,0.16)"; c.strokeStyle = "rgba(200,225,255,0.8)"; c.lineWidth = 2.5 * m;
+    c.beginPath(); c.roundRect(kx, ky, kb, kh, kh / 2); c.fill(); c.stroke();
+    c.fillStyle = "#ffffff"; c.font = `bold ${30 * m}px sans-serif`; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText("🔄 Neu starten", kx + kb / 2, ky + kh / 2 + 1 * m); c.restore();
+  }
+  const aufNeuKnopf = (kx, ky, kb, kh, m) => SPIEL.x >= kx - 10 * m && SPIEL.x <= kx + kb + 10 * m && SPIEL.y >= ky - 10 * m && SPIEL.y <= ky + kh + 10 * m;
   // ---- 🧪 Wasser sortieren: Farben umgießen, bis jedes Glas nur noch eine Farbe hat (die Lösung rechnet das Spiel selbst)
   const WASSER_F = ["#ff4f6d", "#ffb03a", "#ffe14d", "#4fd97a", "#3fb8ff", "#8a6bff", "#ff6bd6"];
   MALER.spiel_wasser = function (c, w, h, t, p) {
@@ -2099,6 +2114,10 @@
     const gx = i => (w - NG * gb - (NG - 1) * ab) / 2 + i * (gb + ab), gy = h * 0.62 - gh / 2;
     const z = retroZustand(c, "wasser", w, h, () => ({ glaeser: null, plan: [], zug: null, takt: 1, fertig: 0, wahl: null, tipp: 0 }));
     const dt = retroDt(z, t);
+    // 01.12.2026 (Papa: „bei Wasser sortieren macht ein Button Sinn, der das Spiel neu starten lässt“): 🔄 unten rechts
+    // unten MITTIG (links „Spiel beenden“/„⭐ → +5 Min“, rechts Uhr + ⏻ Schoner-Aus, oben Uhr/Spielname) – tippen = neue Runde
+    const kb = 270 * m, kh = 76 * m, kx = (w - kb) / 2, ky = h - kh - 30 * m;   // Mitte unten: rechts unten liegt der ⏻-Aus-Knopf des Schoners (Papa 01.12.)
+    const aufKnopf = () => aufNeuKnopf(kx, ky, kb, kh, m);
     const oben = g => g[g.length - 1], oberste = g => { let n = 0; for (let i = g.length - 1; i >= 0 && g[i] === oben(g); i--) n++; return n; }, darf = (a, b) => a !== b && a.length && b.length < K && (!b.length || oben(b) === oben(a));   // 26.11.: nie in sich selbst gießen (Endlosschleife)
     const loesen = start => {   // Tiefensuche mit Gedächtnis; liefert Liste von Zügen [von, nach]
       const gesehen = new Set(), weg = [];
@@ -2121,7 +2140,9 @@
     if (z.neuIn > 0) { z.neuIn -= dt; if (z.neuIn <= 0) { z.glaeser = null; return; } }
     if (z.zug) { z.tipp = SPIEL.tipp; z.zug.a += dt / 0.9; if (z.zug.a >= 1) { const [a, b] = z.zug.ab; while (darf(z.glaeser[a], z.glaeser[b])) z.glaeser[b].push(z.glaeser[a].pop()); z.zug = null; z.takt = 0.25;
       if (selbst("spiel_wasser") && z.glaeser.every(g => !g.length || (g.length === K && g.every(v => v === g[0])))) { spielPunkt("spiel_wasser", 100, "level"); z.neuIn = 2.5; } } }
-    else if (selbst("spiel_wasser") && !(z.neuIn > 0)) { if (SPIEL.tipp !== z.tipp) { z.tipp = SPIEL.tipp; const i = [...Array(NG).keys()].find(j => SPIEL.x > gx(j) - ab / 2 && SPIEL.x < gx(j) + gb + ab / 2);
+    else if (selbst("spiel_wasser") && !(z.neuIn > 0)) { if (SPIEL.tipp !== z.tipp) { z.tipp = SPIEL.tipp;
+        if (aufKnopf()) { ton("spiel_wasser", "tipp"); z.glaeser = null; z.wahl = null; return; }   // 🔄 neue Runde
+        const i = [...Array(NG).keys()].find(j => SPIEL.x > gx(j) - ab / 2 && SPIEL.x < gx(j) + gb + ab / 2);
         if (i !== undefined) { if (z.wahl === null) { if (z.glaeser[i].length) { z.wahl = i; ton("spiel_wasser", "tipp"); } } else if (z.wahl === i) z.wahl = null; else { if (darf(z.glaeser[z.wahl], z.glaeser[i])) { z.zug = { ab: [z.wahl, i], a: 0 }; ton("spiel_wasser", "gluck"); } z.wahl = null; } } }
       // 26.11.: Sackgasse (kein Zug mehr möglich) → nach kurzer Pause neue Runde statt Stillstand
       if (!z.zug && !(z.neuIn > 0) && !z.glaeser.some((a, x) => z.glaeser.some((bb, y) => x !== y && darf(a, bb)))) z.neuIn = 2; }
@@ -2178,6 +2199,7 @@
           c.restore(); }
       }
     }
+    if (selbst("spiel_wasser")) neuKnopf(c, kx, ky, kb, kh, m);   // 🔄-Knopf (01.12.2026)
   };
 
   // ---- 🏀 Korbwurf: Würfe im Bogen auf den Korb, Ring und Brett lassen den Ball abprallen, das Netz schwingt
@@ -2495,14 +2517,19 @@
       const fuellen = i => { if (i === 81) return true; const l = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - 0.5);
         for (const v of l) if (passt(f, i, v)) { f[i] = v; if (fuellen(i + 1)) return true; f[i] = 0; } return false; };
       fuellen(0); z.loesung = f.slice(); const r = f.slice(); const reihe = [...Array(81).keys()].sort(() => Math.random() - 0.5); reihe.slice(0, 46).forEach(i => { r[i] = 0; });
-      z.feld = r; z.vorgabe = r.map(v => v > 0); z.fertig = 0; z.neu = {}; z.takt = 1.2; }
+      z.feld = r; z.vorgabe = r.map(v => v > 0); z.fertig = 0; z.neu = {}; z.takt = 1.2; z.fehler = 0; }
     const F = z.feld;
+    // 01.12.2026 (Papa: „ist eine Zahl fertig, soll sie rechts verschwinden“): alle 9 Stellen dieser Zahl richtig gefüllt
+    const zahlFertig = v => z.loesung.every((l, i) => l !== v || F[i] === v);
+    // 01.12.2026 (Papa: „Neu muss noch zu Sudoku“): 🔄 links unter dem Fehlerzähler (rechts Zahlenleiste, unten Schoner-Knöpfe)
+    const kb = 270 * m, kh = 76 * m, kx = Math.max(10 * m, fx - 30 * m - kb), ky = fy + 150 * m;
     if (z.fertig > 0) { z.fertig += dt; if (z.fertig > 4) z.loesung = null; }
     else if (selbst("spiel_sudoku")) { if (SPIEL.tipp !== z.tipp) { z.tipp = SPIEL.tipp;
+        if (aufNeuKnopf(kx, ky, kb, kh, m)) { ton("spiel_sudoku", "tipp"); z.loesung = null; z.wahl = -1; return; }
         const s = Math.floor((SPIEL.x - fx) / zg), r = Math.floor((SPIEL.y - fy) / zg);
         if (s >= 0 && s < 9 && r >= 0 && r < 9) { z.wahl = r * 9 + s; ton("spiel_sudoku", "tipp", { hoehe: 1.2 }); }
         const px = fx + gr + zg * 0.6, k = Math.floor((SPIEL.y - fy) / zg);
-        if (SPIEL.x > px && SPIEL.x < px + zg && k >= 0 && k < 9 && z.wahl >= 0 && !z.vorgabe[z.wahl]) { if (F[z.wahl] !== k + 1 && k + 1 === z.loesung[z.wahl]) spielPunkt("spiel_sudoku", 5); else ton("spiel_sudoku", "tipp", { hoehe: 0.7 }); F[z.wahl] = k + 1; z.neu[z.wahl] = t; } }
+        if (SPIEL.x > px && SPIEL.x < px + zg && k >= 0 && k < 9 && z.wahl >= 0 && !z.vorgabe[z.wahl] && !zahlFertig(k + 1)) { if (F[z.wahl] !== k + 1 && k + 1 === z.loesung[z.wahl]) spielPunkt("spiel_sudoku", 5); else { ton("spiel_sudoku", "tipp", { hoehe: 0.7 }); if (F[z.wahl] !== k + 1) { z.fehler = (z.fehler || 0) + 1; z.fehlerT = t; } } /* 01.12.2026 Papa: „Fehler zählen“ */ F[z.wahl] = k + 1; z.neu[z.wahl] = t; } }
       if (F.every((v, i) => v === z.loesung[i])) z.fertig = 0.01; }
     else { z.takt -= dt; if (z.takt <= 0) { z.takt = 0.32;   // KI: Feld mit den wenigsten Möglichkeiten zuerst
       let best = -1, bn = 10; F.forEach((v, i) => { if (v) return; let n = 0; for (let k = 1; k <= 9; k++) if (passt(F, i, k)) n++; if (n < bn) { bn = n; best = i; } });
@@ -2511,8 +2538,11 @@
     feinHimmel(c, w, h, ["#101826", "#1a2438", "#101826"]);
     c.fillStyle = "#f7f3ea"; c.beginPath(); c.roundRect(fx - 8 * m, fy - 8 * m, gr + 16 * m, gr + 16 * m, 12 * m); c.fill();
     c.textAlign = "center"; c.textBaseline = "middle";
+    // 01.12.2026 (Papa: „wenn ich eine Zahl im Spiel antippe, bitte alle der gleichen Zahl hervorheben“)
+    const gleich = selbst("spiel_sudoku") && z.wahl >= 0 && !(z.fertig > 0) ? F[z.wahl] : 0;
     F.forEach((v, i) => { const r = Math.floor(i / 9), s = i % 9, x = fx + s * zg, y = fy + r * zg;
       if (z.fertig > 0) { const welle = mod((r + s) / 16 - z.fertig * 0.6, 1); c.fillStyle = "hsla(" + Math.round(welle * 360) + ",80%,70%,0.55)"; c.fillRect(x, y, zg, zg); }
+      if (gleich && v === gleich) { c.fillStyle = "rgba(255,196,40,0.5)"; c.fillRect(x, y, zg, zg); }
       if (i === z.wahl) { c.fillStyle = "rgba(80,140,255,0.25)"; c.fillRect(x, y, zg, zg); }
       if (!v) return; const neu = z.neu[i] !== undefined ? klemm((t - z.neu[i]) / 0.3, 0, 1) : 1, gr2 = z.vorgabe[i] ? 1 : (1 + (1 - neu) * 0.6);
       if (z.neu[i] !== undefined && neu < 1) { c.fillStyle = "rgba(255,210,80," + (0.5 * (1 - neu)).toFixed(2) + ")"; c.fillRect(x, y, zg, zg); }
@@ -2520,8 +2550,16 @@
       c.fillStyle = z.vorgabe[i] ? "#1a2238" : v === z.loesung[i] ? "#2a6ad8" : "#d83a3a"; c.fillText(String(v), x + zg / 2, y + zg / 2 + 2 * m); });
     for (let k = 0; k <= 9; k++) { c.strokeStyle = k % 3 ? "rgba(26,34,56,0.3)" : "#1a2238"; c.lineWidth = k % 3 ? 1.2 * m : 3.5 * m;
       c.beginPath(); c.moveTo(fx + k * zg, fy); c.lineTo(fx + k * zg, fy + gr); c.moveTo(fx, fy + k * zg); c.lineTo(fx + gr, fy + k * zg); c.stroke(); }
-    if (selbst("spiel_sudoku")) { const px = fx + gr + zg * 0.6; for (let k = 0; k < 9; k++) { c.fillStyle = "#2a3a62"; c.beginPath(); c.roundRect(px, fy + k * zg + 3 * m, zg, zg - 6 * m, 8 * m); c.fill();
+    if (selbst("spiel_sudoku")) { const px = fx + gr + zg * 0.6; for (let k = 0; k < 9; k++) { if (z.loesung && zahlFertig(k + 1)) continue; c.fillStyle = gleich === k + 1 ? "#d89a10" : "#2a3a62"; c.beginPath(); c.roundRect(px, fy + k * zg + 3 * m, zg, zg - 6 * m, 8 * m); c.fill();
       c.fillStyle = "#ffffff"; c.font = "bold " + Math.round(zg * 0.5) + "px sans-serif"; c.fillText(String(k + 1), px + zg / 2, fy + k * zg + zg / 2); } }
+    if (selbst("spiel_sudoku")) {   // 01.12.2026 (Papa: „Fehler zählen“): links neben dem Feld, kurz rot aufblinkend
+      const blink = z.fehlerT !== undefined ? klemm(1 - (t - z.fehlerT) / 0.8, 0, 1) : 0, bx = fx - 30 * m, gross = 1 + blink * 0.35;
+      c.textAlign = "right"; c.textBaseline = "top";
+      c.fillStyle = "rgba(255,255,255,0.75)"; c.font = "bold " + Math.round(26 * m) + "px sans-serif"; c.fillText("Fehler", bx, fy);
+      c.fillStyle = blink > 0 ? "#ff5a5a" : (z.fehler ? "#ff9b9b" : "#7be38f"); c.font = "bold " + Math.round(64 * m * gross) + "px sans-serif";
+      c.fillText((z.fehler ? "❌ " : "✅ ") + (z.fehler || 0), bx, fy + 36 * m);
+      neuKnopf(c, kx, ky, kb, kh, m);
+    }
     c.textAlign = "start"; c.textBaseline = "alphabetic";
   };
 
@@ -2625,32 +2663,73 @@
   // ---- 🎳 Bowling: Kugel rollt mit leichtem Effet die Bahn hinunter, Pins fliegen durcheinander
   MALER.spiel_bowling = function (c, w, h, t, p) {
     const m = Math.min(w, h) / 1080, L = 18, B = 1.05, KR = 0.11, PR = 0.06;   // Bahn in Metern: 18 lang, 1,05 breit
-    const z = retroZustand(c, "bowling", w, h, () => ({ pins: null, kugel: null, wurf: 0, takt: 1.2, stand: 0, tipp: 0, zielX: 0 }));
+    const z = retroZustand(c, "bowling", w, h, () => ({ pins: null, kugel: null, wurf: 0, takt: 1.2, stand: 0, tipp: 0, zielX: 0, emo: [] }));
+    // 30.11.2026 (Wunsch Sohn: „viel mehr Emojis“): aufsteigende Emojis, höchstens 12 gleichzeitig, je ~1,2 s (Kiosk-Leistung)
+    // vorne = true: bx/by sind Anteile des Bildes (groß in der Mitte, für Strike/Spare/Rinne) – sonst Bahn-Meter (an den Pins)
+    const emoji = (zeichen, bx, by, gross, vorne) => { if (z.emo.length >= 12) z.emo.shift(); z.emo.push({ e: zeichen, x: bx, y: by, a: 0, g: gross || 1, v: !!vorne, dx: (Math.random() - 0.5) * 0.6 }); };
     const dt = retroDt(z, t);
     const aufstellen = () => { z.pins = []; for (let r = 0; r < 4; r++) for (let k = 0; k <= r; k++) z.pins.push({ x: (k - r / 2) * 0.3, y: L - 1.2 + r * 0.26, vx: 0, vy: 0, um: 0, kipp: 0, ri: 0 }); };
     if (!z.pins) { aufstellen(); z.wurf = 0; }
+    // 30.11.2026 (Wunsch Sohn: „nicht nur gerade – mit Spin und schräg“): Bildschirmpunkt → Bahn (Umkehr von proj unten),
+    // damit ein gerader Wisch vom Rand auch gerade wirft (Perspektive) und ein Tipp genau dort zielt, wo der Finger ist.
+    const zuBahn = (sx, sy) => { const s = klemm((sy + 0.2 * h) / (1.22 * h), 0.05, 1); return [(sx - w / 2) / (w * 0.55 * s), (1 / s - 1) / 0.1]; };
+    const wurfAus = sp => {   // Fingerweg → { x0, vx, spin } oder null (nach unten / zu flach)
+      if (!sp || sp.length < 2) return null;
+      const a = sp[0], e = sp[sp.length - 1], dxs = e[0] - a[0], dys = a[1] - e[1];
+      if (!(dys > 0.4 * Math.abs(dxs)) || !(dys > 20)) return null;
+      const ax = zuBahn(a[0], a[1])[0];
+      // Zielhilfe (Gate 1/2): ein senkrechter Wisch am Rand zielt leicht zur Mitte (Korrektur −(sx0−w/2)/(sy0+0,2h)),
+      // sonst ginge er durch die Perspektive in die Rinne – kinderfreundlich gewollt; 0,045 → Rinne aus der Mitte erst ab ~30°
+      const vxW = 9 * 0.045 * klemm(dxs / dys - (a[0] - w / 2) / (a[1] + 0.2 * h), -0.8, 0.8);
+      let lang = 0; for (let i = 1; i < sp.length; i++) lang += Math.hypot(sp[i][0] - sp[i - 1][0], sp[i][1] - sp[i - 1][1]);
+      let rest = 0, q = a; for (let i = sp.length - 1; i > 0; i--) { rest += Math.hypot(sp[i][0] - sp[i - 1][0], sp[i][1] - sp[i - 1][1]); if (rest >= 0.3 * lang) { q = sp[i - 1]; break; } }
+      let spin = 0;   // Drall: knickt das letzte Wegstück (30 % der Länge) gegenüber der Sehne ab, biegt die Kugel dorthin
+      if (Math.hypot(e[0] - q[0], e[1] - q[1]) >= 20) { let d = Math.atan2(e[0] - q[0], q[1] - e[1]) - Math.atan2(dxs, dys);
+        d = Math.atan2(Math.sin(d), Math.cos(d)); spin = klemm(d * 0.25, -0.12, 0.12); }   // höchstens ~0,23 m Kurve (im Browser abgestimmt)
+      return { x0: klemm(ax, -0.4, 0.4), vx: vxW, spin };
+    };
     if (!z.kugel) { z.takt -= dt; let los = null;
-      if (selbst("spiel_bowling")) { z.zielX = klemm((SPIEL.x - w / 2) / (w * 0.2), -0.45, 0.45); if (SPIEL.tipp !== z.tipp) { z.tipp = SPIEL.tipp; los = [z.zielX, 0]; ton("spiel_bowling", "wisch", { richtung: "runter" }); } }
+      if (selbst("spiel_bowling")) {
+        z.zielX = Number.isFinite(SPIEL.x) && Number.isFinite(SPIEL.y) ? klemm(zuBahn(SPIEL.x, SPIEL.y)[0], -0.4, 0.4) : 0;   /* ±0,4 = nie schon in der Wand */
+        z.vorschau = SPIEL.halten ? wurfAus(SPIEL.spur) : null;
+        if (SPIEL.wisch) { const wurf = SPIEL.wisch !== "u" ? wurfAus(SPIEL.spur) : null;
+          if (wurf) los = [wurf.x0, wurf.spin, wurf.vx]; else if (SPIEL.wisch === "o") los = [z.zielX, 0, 0];   // ↑-Taste / kurze Spur: gerade
+          SPIEL.wisch = null; }
+        if (!los && SPIEL.tipp !== z.tipp) los = [z.zielX, SPIEL.knopf.drall_l ? -0.12 : SPIEL.knopf.drall_r ? 0.12 : 0, 0];   // 🎮 L1/R1 = Kurve
+        if (los) { z.tipp = SPIEL.tipp; SPIEL.spur = []; z.vorschau = null; ton("spiel_bowling", "wisch", { richtung: "runter" }); } }
       else { z.zielX = Math.sin(t * 1.3) * 0.3; if (z.takt <= 0) { const steh = z.pins.filter(q => !q.um), mx = steh.length ? steh.reduce((a, q) => a + q.x, 0) / steh.length : 0;
         los = [klemm(mx * 0.4 + 0.12 + (Math.random() - 0.5) * 0.12, -0.4, 0.4), -0.08 - Math.random() * 0.08]; } }
-      if (los) z.kugel = { x: los[0], y: 0.5, vx: 0, vy: 9, spin: los[1], dreh: 0 }; }
-    else { const k = z.kugel, n = 6;
+      if (los) z.kugel = { x: los[0], y: 0.5, vx: los[2] || 0, vy: 9, spin: los[1], dreh: 0, zeit: 0, rinne: 0 }; }
+    else { const k = z.kugel, n = 6; k.zeit += dt;
+      if (selbst("spiel_bowling")) { z.tipp = SPIEL.tipp; SPIEL.wisch = null; if (!SPIEL.halten) SPIEL.spur = []; }   // Gate 2 (B): alte Spur nicht für ↑ nachnutzen   // Gate 1 (30.11.): Tippen/Wischen während des Rollens verfällt
       for (let s = 0; s < n; s++) { const st = dt / n;
-        k.vx += k.spin * (k.y / L) * 4 * st; k.x += k.vx * st; k.y += k.vy * st; k.dreh += k.vy * st * 3;
-        if (Math.abs(k.x) > B / 2 - KR) { k.x = Math.sign(k.x) * (B / 2 - KR); k.vx = 0; k.vy *= 0.98; }
+        if (!k.rinne) k.vx += k.spin * (k.y / L) * 4 * st;
+        k.x += k.vx * st; k.y += k.vy * st; k.dreh += k.vy * st * 3;
+        // 30.11.2026 (Gate 1): echte Rinne – einmal drin, bleibt die Kugel dort und trifft keinen Pin mehr (vorher räumte
+        // die Wandkugel die äußeren Pins ab; und die Wandbremse je Teilschritt ließ das Spiel hängen)
+        if (!k.rinne && Math.abs(k.x) > B / 2 - KR) { k.rinne = 1; ton("spiel_bowling", "wisch", { richtung: "runter" }); emoji("😱", 0.5 + Math.sign(k.x) * 0.3, 0.55, 2.2, true); }
+        if (k.rinne) { k.x = Math.sign(k.x) * (B / 2 + 0.1); k.vx = 0; }
         const alle = [k, ...z.pins];
         z.pins.forEach(q => { if (q.vx || q.vy) { q.x += q.vx * st; q.y += q.vy * st; q.vx *= 1 - 1.5 * st; q.vy *= 1 - 1.5 * st; q.ri += (Math.hypot(q.vx, q.vy)) * st * 4; } });
-        for (let i = 0; i < alle.length; i++) for (let j = i + 1; j < alle.length; j++) { const a = alle[i], b = alle[j], ra = a === k ? KR : PR, rb = PR;
-          const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d > ra + rb || d === 0) continue;
+        for (let i = k.rinne ? 1 : 0; i < alle.length; i++) for (let j = i + 1; j < alle.length; j++) { const a = alle[i], b = alle[j], ra = a === k ? KR : PR, rb = PR;
+          const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (!(d <= ra + rb) || d === 0) continue;
           const nx = dx / d, ny = dy / d, v = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; if (v <= 0) continue;
           const ma = a === k ? 7 : 1.5, mb = 1.5, imp = 2 * v / (ma + mb);
           a.vx -= imp * mb * nx; a.vy -= imp * mb * ny; b.vx += imp * ma * nx; b.vy += imp * ma * ny;
-          [a, b].forEach(q => { if (q !== k && !q.um) { q.um = 1; q.kipp = Math.atan2(q.vy, q.vx); ton("spiel_bowling", "holz", { hoehe: 1.5 + Math.random() * 0.4 }); } }); }
+          [a, b].forEach(q => { if (q !== k && !q.um) { q.um = 1; q.kipp = Math.atan2(q.vy, q.vx); ton("spiel_bowling", "holz", { hoehe: 1.5 + Math.random() * 0.4 });
+            if (Math.random() < 0.6) emoji(Math.random() < 0.5 ? "💥" : "✨", q.x, q.y, 0.8); } }); }
+        k.vy = Math.max(k.vy, 3);   // Kugel bleibt nie stehen
       }
       z.pins.forEach(q => { if (q.um && q.um < 2) q.um = Math.min(2, q.um + dt * 4); });
-      if (k.y > L + 1) { z.kugel = null; z.takt = 1.4; z.wurf++;
+      if (k.y > L + 1 || k.zeit > 10 || !Number.isFinite(k.y)) { z.kugel = null;   // Sicherung: Wurf endet immer
+        z.takt = 1.4; z.wurf++;
         const umgefallen = z.pins.filter(q => q.um).length; spielPunkt("spiel_bowling", umgefallen, umgefallen === z.pins.length ? "gross" : (umgefallen ? "punkt" : false), { stufe: umgefallen });
-        if (z.wurf >= 2 || umgefallen === z.pins.length) { z.stand = umgefallen === 10 && z.wurf === 1 ? 2 : 0; setTimeout(() => {}, 0); z.pins = null; }
+        if (umgefallen === 10 && z.wurf === 1) ["🎳", "🔥", "⭐", "🤩", "🔥", "⭐"].forEach((e, i) => emoji(e, 0.2 + i * 0.12, 0.5 + (i % 2) * 0.12, 2.4, true));   // Strike
+        else if (umgefallen > 0 && umgefallen === z.pins.length && z.wurf === 2) ["🙌", "🎉", "👏"].forEach((e, i) => emoji(e, 0.35 + i * 0.15, 0.5, 2.2, true));   // Spare
+        else if (umgefallen >= 7) emoji("😎", 0.5, 0.5, 2.2, true);
+        else if (umgefallen >= 1) emoji(umgefallen >= 4 ? "👍" : "🙂", 0.5, 0.5, 1.8, true);
+        else if (!k.rinne) emoji("😅", 0.5, 0.5, 2, true);
+        if (z.wurf >= 2 || umgefallen === z.pins.length) { z.stand = umgefallen === 10 && z.wurf === 1 ? 2 : 0; z.pins = null; }
         else z.pins = z.pins.filter(q => !q.um); } }
     // zeichnen: Bahn in Zentralperspektive
     const vx = w / 2, vy = -h * 0.2, hb = h * 1.02;
@@ -2676,7 +2755,21 @@
       const g = c.createRadialGradient(x - r * 0.3, y - r * 1.3, r * 0.1, x, y - r, r); g.addColorStop(0, "#8ab4ff"); g.addColorStop(1, "#1a3a9a"); c.fillStyle = g; c.beginPath(); c.arc(x, y - r, r, 0, TAU); c.fill();
       c.fillStyle = "#0a1030"; [0, 1, 2].forEach(i => { const a = k.dreh + i * 0.5; if (Math.sin(a) > 0) { c.beginPath(); c.arc(x + Math.cos(i * 0.9) * r * 0.25, y - r - Math.cos(a) * r * 0.5, r * 0.1, 0, TAU); c.fill(); } }); }
     if (z.kugel && !kugelGemalt) kugelZ();
-    if (!z.kugel) { const [x, y, s] = proj(z.zielX, 0.6); c.strokeStyle = "rgba(255,255,255,0.5)"; c.lineWidth = 3 * m; c.setLineDash([10 * m, 10 * m]); const [x2, y2] = proj(z.zielX, 10); c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke(); c.setLineDash([]); }
+    if (!z.kugel && !z.vorschau) { const [x, y, s] = proj(z.zielX, 0.6); c.strokeStyle = "rgba(255,255,255,0.5)"; c.lineWidth = 3 * m; c.setLineDash([10 * m, 10 * m]); const [x2, y2] = proj(z.zielX, 10); c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke(); c.setLineDash([]); }
+    if (selbst("spiel_bowling") && !z.kugel) { c.fillStyle = "rgba(255,255,255,0.85)"; c.font = "bold " + Math.round(36 * m) + "px sans-serif"; c.textAlign = "center";   // 30.11. (Papa: „Bowling geht nicht“)
+      c.fillText("👆 Tippen = gerade · schräg wischen = schräg · am Ende abknicken = Kurve", w / 2, h * 0.94); c.textAlign = "start";
+      const v = z.vorschau;   // Vorschau beim Wischen: dieselbe Rechnung wie der Wurf (x = x0 + vx·t + spin·t³/3, t = y/9)
+      if (v) { c.strokeStyle = "rgba(255,230,90,0.9)"; c.lineWidth = 4 * m; c.setLineDash([12 * m, 10 * m]); c.beginPath();
+        let rinneX = null;   // wie im Wurf: einmal in der Rinne, bleibt die Linie dort
+        for (let i = 0; i <= 24; i++) { const y = 0.5 + i / 24 * (L - 1.5), tt = (y - 0.5) / 9;
+          let x = v.x0 + v.vx * tt + v.spin * tt * tt * tt / 3; if (rinneX === null && Math.abs(x) > B / 2 - KR) rinneX = Math.sign(x) * (B / 2 + 0.1);
+          if (rinneX !== null) x = rinneX; const [px, py] = proj(x, y); if (i) c.lineTo(px, py); else c.moveTo(px, py); }
+        c.stroke(); c.setLineDash([]); } }
+    if (z.emo.length) { c.save(); c.textAlign = "center"; c.textBaseline = "middle";   // Emojis steigen auf und verblassen
+      z.emo = z.emo.filter(q => (q.a += dt) < 1.2);
+      z.emo.forEach(q => { const [ex, ey, es] = q.v ? [q.x * w + q.dx * q.a * 80 * m, q.y * h, 1] : proj(q.x + q.dx * q.a, q.y); c.globalAlpha = klemm(1.4 - q.a, 0, 1);
+        c.font = Math.round(70 * m * q.g * Math.max(es, 0.7) * (1 + q.a * 0.4)) + "px sans-serif"; c.fillText(q.e, ex, ey - q.a * 160 * m); });
+      c.restore(); }
     if (z.stand > 0) { z.stand -= dt; c.fillStyle = "rgba(255,220,80," + Math.min(1, z.stand).toFixed(2) + ")"; c.font = "bold " + Math.round(120 * m) + "px sans-serif"; c.textAlign = "center"; c.fillText("STRIKE!", w / 2, h * 0.3); c.textAlign = "start"; }
   };
 
@@ -4080,10 +4173,12 @@
     "spiel_kisten", "spiel_turm", "retro_cowboy", "spiel_vier", "spiel_schleuder", "spiel_schiffe", "spiel_echo",
     "spiel_wasser", "ruhe_schwarm", "natur_aquarium", "ruhe_bonsai", "spiel_maulwurf"];
   function spielen(canvas, id, echt) {
-    Object.assign(SPIEL, { id, echt: !!echt, tipp: 0, halten: false, wisch: null, spur: [], knopf: {}, feuer: 0, punkte: 0, gameover: 0,
+    Object.assign(SPIEL, { id, echt: !!echt, x: canvas.width / 2, y: canvas.height / 2, tipp: 0, halten: false, wisch: null, spur: [], knopf: {}, feuer: 0, punkte: 0, gameover: 0,
       leben: LEBEN_SPIELE.indexOf(id) >= 0 ? 3 : null });
     const lage = e => { const q = canvas.getBoundingClientRect(); SPIEL.x = (e.clientX - q.left) * canvas.width / q.width; SPIEL.y = (e.clientY - q.top) * canvas.height / q.height; };
-    let start = null, letzterTipp = 0;   // 29.11.2026: Tipp-Bremse – höchstens alle 120 ms ein Tipp (zwei Finger, Dauertippen)
+    let start = null, spurId = null; spielLein = canvas;   // 30.11.2026: spurId = Finger, dessen Weg in SPIEL.spur steht (Bowling-Drall)
+    const spurPunkt = e => { if (e.pointerId !== spurId) return; const sp = SPIEL.spur; sp.push([SPIEL.x, SPIEL.y]);
+      if (sp.length > 80) SPIEL.spur = sp.filter((q, i) => i === 0 || i === sp.length - 1 || i % 2 === 0); };   // 29.11.2026: Tipp-Bremse – höchstens alle 120 ms ein Tipp (zwei Finger, Dauertippen)
     // 30.11.2026 (Wunsch Papa „Joystick: egal wo man tippt erscheint ein Kreis, nach unten ziehen = nach unten“): nur bei
     // echtem Spiel mit Pfeil-Tasten. Ziehen wirkt genau wie das Halten der passenden Bildschirm-Pfeiltaste (taste()).
     // Totzone mit Rückkehr (unter 16 px = loslassen, ab 24 px = Richtung), Achsenwechsel erst bei klarem Überwiegen (1,5×),
@@ -4115,13 +4210,14 @@
         const q = canvas.parentElement.getBoundingClientRect();
         stick = { id: e.pointerId, x: e.clientX, y: e.clientY, r: null, benutzt: false };
         ringEl.style.left = (e.clientX - q.left) + "px"; ringEl.style.top = (e.clientY - q.top) + "px"; knaufEl.style.transform = ""; ringEl.style.display = "block"; }
-      lage(e); SPIEL.halten = true; start = [e.clientX, e.clientY]; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* egal */ } };
-    const zug = e => { if (STICK) { if (!stick || e.pointerId !== stick.id) return; stickZug(e); } lage(e); };
+      const erster = !SPIEL.halten; lage(e); if (erster) { spurId = e.pointerId; SPIEL.spur = [[SPIEL.x, SPIEL.y]]; }
+      SPIEL.halten = true; start = [e.clientX, e.clientY]; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* egal */ } };
+    const zug = e => { if (STICK) { if (!stick || e.pointerId !== stick.id) return; stickZug(e); } lage(e); if (SPIEL.halten) spurPunkt(e); };
     const auf = e => {
       if (STICK) { if (!stick || e.pointerId !== stick.id) return; if (stickLos()) { lage(e); SPIEL.halten = false; start = null; return; } }
-      lage(e); SPIEL.halten = false; if (!start) return; const dx = e.clientX - start[0], dy = e.clientY - start[1]; start = null;
+      lage(e); spurPunkt(e); if (e.pointerId === spurId) spurId = null; SPIEL.halten = false; if (!start) return; const dx = e.clientX - start[0], dy = e.clientY - start[1]; start = null;
       if (Math.hypot(dx, dy) > 40) SPIEL.wisch = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "r" : "l") : (dy > 0 ? "u" : "o");
-      else { const j = performance.now(); if (j - letzterTipp >= 120) { letzterTipp = j; SPIEL.tipp++; } } };
+      else antippen(); };
     canvas.addEventListener("pointerdown", ab); canvas.addEventListener("pointermove", zug); canvas.addEventListener("pointerup", auf); canvas.addEventListener("pointercancel", auf);
     if (STICK) canvas.addEventListener("lostpointercapture", auf);
     // 29.11.2026 (Keks-Igel: „Wischen oder Pfeiltasten“): Pfeiltasten wirken wie die Bildschirm-Pfeile (gedrückt halten = halten)
@@ -4130,7 +4226,7 @@
     const tAuf = e => { const n = PFEIL[e.key]; if (n) taste(n, false); };
     window.addEventListener("keydown", tAb); window.addEventListener("keyup", tAuf);
     const alt = canvas.style.touchAction; canvas.style.touchAction = "none";
-    return function stopp() { stickLos(); if (ringEl) ringEl.remove(); canvas.removeEventListener("lostpointercapture", auf);   // gehaltene Joystick-Richtung freigeben
+    return function stopp() { stickLos(); if (ringEl) ringEl.remove(); if (spielLein === canvas) spielLein = null; canvas.removeEventListener("lostpointercapture", auf);   // gehaltene Joystick-Richtung freigeben
       SPIEL.id = null; SPIEL.echt = false; SPIEL.halten = false; canvas.style.touchAction = alt;
       if (self.SPIELTON) { try { SPIELTON.alleStopp(); } catch (e) { /* egal */ } }   // 29.11.2026: Schub/Puls verklingen lassen
       canvas.removeEventListener("pointerdown", ab); canvas.removeEventListener("pointermove", zug); canvas.removeEventListener("pointerup", auf); canvas.removeEventListener("pointercancel", auf);
@@ -4163,7 +4259,7 @@
       else if (d.art === "sichtbar") versteckt = !!d.versteckt;
     };
   } else {
-    window.HG = { PAKETE, starten, spielbar: SPIELBAR, anfassbar: ANFASSBAR, leicht: LEICHT, spielen, taste, tastenArt: id => TASTEN_ART[id] || null,
+    window.HG = { PAKETE, starten, spielbar: SPIELBAR, anfassbar: ANFASSBAR, leicht: LEICHT, spielen, taste, antippen, zeiger, tastenArt: id => TASTEN_ART[id] || null,
       stand: () => ({ punkte: SPIEL.punkte, leben: SPIEL.leben, gameover: SPIEL.gameover }),
       neueRunde: () => { SPIEL.punkte = 0; if (SPIEL.leben !== null) SPIEL.leben = 3; }, _maler: MALER };   // _maler: nur für Prüfseiten
   }

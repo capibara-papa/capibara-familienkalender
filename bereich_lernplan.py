@@ -37,15 +37,25 @@ def _tabelle(con):
     con.execute("CREATE INDEX IF NOT EXISTS lernplan_person ON lernplan (person_id, tag)")
     # 29.11.2026 (Punkte aus/an): wie viele Punkte dieses Häppchen gerade gutgeschrieben hat. NULL = von vor dieser
     # Spalte: erledigt ⇒ PUNKTE. So zieht Zurücknehmen nie Punkte ab, die es (bei Punkte AUS) nie gab.
+    _spalte(con, "punkte_gebucht", "INTEGER")
+    # 01.12.2026 (Idee #11, Papa: „Lernplan planbar – Text dazu, Zeiten verändern, wie lange und wann man lernt“):
+    # uhrzeit „HH:MM“ (leer = egal), minuten (leer = MINUTEN), notiz „was lernen“, extra = vom Kind nachträglich angelegt
+    # (gibt KEINE Punkte – Gate 1: kein Punkte-Farmen), eigen = Test von Hand eingetragen (nicht aus WebUntis)
+    for name, typ in (("uhrzeit", "TEXT"), ("minuten", "INTEGER"), ("notiz", "TEXT"), ("extra", "INTEGER"), ("eigen", "INTEGER")):
+        _spalte(con, name, typ)
+
+
+def _spalte(con, name, typ):
+    """Spalte einmal anlegen – robust gegen zwei gleichzeitige Arbeiter und kurz gesperrte Datenbank."""
     for versuch in range(3):
-        if "punkte_gebucht" in {z[1] for z in con.execute("PRAGMA table_info(lernplan)")}:
-            break
+        if name in {z[1] for z in con.execute("PRAGMA table_info(lernplan)")}:
+            return
         try:
-            con.execute("ALTER TABLE lernplan ADD COLUMN punkte_gebucht INTEGER")
-            break
+            con.execute(f"ALTER TABLE lernplan ADD COLUMN {name} {typ}")
+            return
         except sqlite3.OperationalError as f:
             if "duplicate column" in str(f):
-                break   # zwei Arbeiter gleichzeitig: der andere war schneller
+                return   # zwei Arbeiter gleichzeitig: der andere war schneller
             if versuch == 2:
                 raise   # z. B. dauerhaft gesperrt: sauber melden statt später still an der fehlenden Spalte scheitern
             _time.sleep(0.5)   # kurz gesperrt (anderer Schreiber) → erneut versuchen
@@ -130,14 +140,17 @@ def plan_lesen(con, pid, heute=None):
     heute = heute or _date.today()
     _tabelle(con)
     tests = {}
-    for z in con.execute("SELECT * FROM lernplan WHERE person_id = ? AND test_datum >= ? ORDER BY test_datum, nr",
-                         (pid, heute.isoformat())):
+    for z in con.execute("SELECT * FROM lernplan WHERE person_id = ? AND test_datum >= ? "
+                         "ORDER BY test_datum, test_key, tag, coalesce(uhrzeit, ''), id", (pid, heute.isoformat())):
         t = tests.setdefault(z["test_key"], {"fach": z["fach"], "art": z["art"], "test_datum": _date.fromisoformat(z["test_datum"]),
-                                              "haeppchen": []})
+                                              "haeppchen": [], "key": z["test_key"], "eigen": bool(z["eigen"])})
         t["haeppchen"].append({"id": z["id"], "nr": z["nr"], "anzahl": z["anzahl"], "tag": _date.fromisoformat(z["tag"]),
-                               "erledigt": bool(z["erledigt"])})
+                               "erledigt": bool(z["erledigt"]), "uhrzeit": z["uhrzeit"] or "", "minuten": z["minuten"] or MINUTEN,
+                               "notiz": z["notiz"] or "", "extra": bool(z["extra"])})
     raus = []
     for t in tests.values():
+        for i, h in enumerate(t["haeppchen"], 1):   # 01.12.2026: Nummer aus der Reihenfolge (nach Tag/Uhrzeit), nie umnummerieren
+            h["pos"], h["gesamt"] = i, len(t["haeppchen"])
         faellig = [h for h in t["haeppchen"] if h["tag"] < heute and not h["erledigt"]]
         offen = [h for h in t["haeppchen"] if not h["erledigt"]]
         t["tage_bis"] = (t["test_datum"] - heute).days
@@ -186,7 +199,7 @@ def lernplan_seite():
         if not person:
             abort(404)
         return render_template("neu_lernplan.html", person=dict(person), kinder=kinder, tests=plan_lesen(con, ziel),
-                               heute=_date.today(), PUNKTE=PUNKTE, MINUTEN=MINUTEN)
+                               heute=_date.today(), PUNKTE=PUNKTE, MINUTEN=MINUTEN, MINUTEN_WAHL=MINUTEN_WAHL)
     finally:
         con.close()
 
@@ -214,8 +227,11 @@ def lernplan_haken():
         con.execute("UPDATE lernplan SET erledigt = ?, erledigt_am = CASE WHEN ? THEN datetime('now','localtime') END WHERE id = ?",
                     (1 if an else 0, 1 if an else 0, z["id"]))
         gebucht = z["punkte_gebucht"] if z["punkte_gebucht"] is not None else (PUNKTE if z["erledigt"] else 0)
-        grund = f"📚 Lernen {z['fach']} ({z['nr']}/{z['anzahl']})"
-        if an:
+        pos, gesamt = _position(con, z)
+        grund = f"📚 Lernen {z['fach']} ({pos}/{gesamt})"
+        if an and z["extra"]:
+            pass   # 01.12.2026 (Gate 1): vom Kind selbst angelegte Häppchen geben keine Punkte
+        elif an:
             # nur, was noch fehlt (sonst doppelt nach „AN abhaken → AUS zurück → AN abhaken“); AUS: 0
             gebucht += A.punkte_bewegen(con, z["person_id"], max(0, PUNKTE - gebucht), grund, "lernplan", von=current_user.id)
         else:
@@ -227,6 +243,156 @@ def lernplan_haken():
         con.commit()
         alle = con.execute("SELECT count(*) FROM lernplan WHERE test_key = ? AND erledigt = 0", (z["test_key"],)).fetchone()[0] == 0
         return jsonify({"ok": True, "erledigt": an, "test_fertig": an and alle, "name": (z["pname"] or "").split(" ")[0]})
+    finally:
+        con.close()
+
+
+def _position(con, z):
+    """„2/4“ eines Häppchens – aus der Reihenfolge (Tag, Uhrzeit, id) seines Tests berechnet."""
+    reihe = [r[0] for r in con.execute("SELECT id FROM lernplan WHERE test_key = ? AND person_id = ? ORDER BY tag, coalesce(uhrzeit, ''), id",
+                                       (z["test_key"], z["person_id"]))]
+    return (reihe.index(z["id"]) + 1 if z["id"] in reihe else z["nr"]), len(reihe) or z["anzahl"]
+
+
+MINUTEN_WAHL = (10, 15, 20, 30, 45, 60)
+MAX_HAEPPCHEN = 8
+_UHR = _re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _haeppchen(con, hid):
+    z = con.execute("SELECT * FROM lernplan WHERE id = ?", (hid,)).fetchone()
+    if not z:
+        abort(404)
+    if not current_user.ist_eltern and int(current_user.id) != int(z["person_id"]):
+        abort(403)
+    return z
+
+
+def _tag_pruefen(text, test_datum, heute):
+    try:
+        tag = _date.fromisoformat(str(text or "")[:10])
+    except ValueError:
+        return None
+    return tag if heute <= tag <= test_datum else None
+
+
+@A.app.route("/lernplan/haeppchen/<int:hid>", methods=["POST"])
+@login_required
+def lernplan_haeppchen_aendern(hid):
+    """01.12.2026 (Idee #11): Tag, Uhrzeit, Dauer, Notiz ändern – oder {weg: true} (nur Eltern, nicht erledigt, nicht das letzte
+    Häppchen eines WebUntis-Tests; das letzte eines EIGENEN Tests löscht den Test). Erledigte: nur die Notiz."""
+    d = request.get_json(silent=True)
+    d = d if isinstance(d, dict) else {}
+    con = db.verbindung()
+    try:
+        _tabelle(con)
+        z = _haeppchen(con, hid)
+        heute = _date.today()
+        A.sperre(con)
+        z = con.execute("SELECT * FROM lernplan WHERE id = ?", (hid,)).fetchone()   # Gate 2: nach der Sperre frisch lesen
+        if not z:
+            con.rollback()
+            return jsonify({"ok": False}), 404
+        if d.get("weg"):
+            if not current_user.ist_eltern:
+                con.rollback()
+                return jsonify({"ok": False, "fehler": "Löschen dürfen nur Eltern."}), 403
+            if z["erledigt"]:
+                con.rollback()
+                return jsonify({"ok": False, "fehler": "Erledigte Häppchen bleiben stehen."}), 400
+            anzahl = con.execute("SELECT count(*) FROM lernplan WHERE test_key = ? AND person_id = ?", (z["test_key"], z["person_id"])).fetchone()[0]
+            if anzahl <= 1 and not z["eigen"]:
+                con.rollback()
+                return jsonify({"ok": False, "fehler": "Das letzte Häppchen eines WebUntis-Tests bleibt (sonst käme der Plan neu)."}), 400
+            con.execute("DELETE FROM lernplan WHERE id = ?", (hid,))
+            con.commit()
+            return jsonify({"ok": True})
+        notiz = " ".join(str(d.get("notiz") or "").split())[:200]
+        if z["erledigt"]:
+            con.execute("UPDATE lernplan SET notiz = ? WHERE id = ?", (notiz or None, hid))
+            con.commit()
+            return jsonify({"ok": True})
+        tag = _tag_pruefen(d.get("tag"), _date.fromisoformat(z["test_datum"]), heute)
+        uhr = str(d.get("uhrzeit") or "").strip()
+        try:
+            minuten = int(d.get("minuten") or MINUTEN)
+        except (TypeError, ValueError):
+            minuten = 0
+        if not tag or (uhr and not _UHR.match(uhr)) or minuten not in MINUTEN_WAHL:
+            con.rollback()
+            return jsonify({"ok": False, "fehler": "Tag (zwischen heute und dem Test), Uhrzeit oder Dauer passen nicht."}), 400
+        con.execute("UPDATE lernplan SET tag = ?, uhrzeit = ?, minuten = ?, notiz = ? WHERE id = ?",
+                    (tag.isoformat(), uhr or None, minuten, notiz or None, hid))
+        con.commit()
+        return jsonify({"ok": True})
+    finally:
+        con.close()
+
+
+@A.app.route("/lernplan/haeppchen/neu", methods=["POST"])
+@login_required
+def lernplan_haeppchen_neu():
+    """01.12.2026 (Idee #11): weiteres Häppchen zu einem Test (von = id eines Häppchens dieses Tests). Kind: ohne Punkte."""
+    d = request.get_json(silent=True)
+    d = d if isinstance(d, dict) else {}
+    if not str(d.get("von") or "").isdigit():
+        return jsonify({"ok": False}), 400
+    con = db.verbindung()
+    try:
+        _tabelle(con)
+        z = _haeppchen(con, int(d["von"]))
+        heute, test_datum = _date.today(), _date.fromisoformat(z["test_datum"])
+        A.sperre(con)
+        anzahl = con.execute("SELECT count(*) FROM lernplan WHERE test_key = ? AND person_id = ?", (z["test_key"], z["person_id"])).fetchone()[0]
+        if anzahl >= MAX_HAEPPCHEN:
+            con.rollback()
+            return jsonify({"ok": False, "fehler": f"Höchstens {MAX_HAEPPCHEN} Häppchen je Test."}), 400
+        tag = _tag_pruefen(d.get("tag"), test_datum, heute) or (heute if heute <= test_datum else None)
+        if not tag:
+            con.rollback()
+            return jsonify({"ok": False, "fehler": "Der Test ist schon vorbei."}), 400
+        con.execute("INSERT INTO lernplan (person_id, test_key, fach, art, test_datum, tag, nr, anzahl, extra, eigen) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (z["person_id"], z["test_key"], z["fach"], z["art"], z["test_datum"], tag.isoformat(), anzahl + 1, anzahl + 1,
+                     0 if current_user.ist_eltern else 1, z["eigen"]))
+        con.commit()
+        return jsonify({"ok": True})
+    finally:
+        con.close()
+
+
+@A.app.route("/lernplan/test", methods=["POST"])
+@login_required
+def lernplan_test_neu():
+    """01.12.2026 (Idee #11): eigenen Test/eigene Arbeit eintragen (auch ohne WebUntis). Gleiches Schlüssel-Format wie WebUntis –
+    kündigt WebUntis denselben Test später an, entsteht kein zweiter Plan. Vom Kind angelegt: Häppchen ohne Punkte."""
+    d = request.get_json(silent=True)
+    d = d if isinstance(d, dict) else {}
+    fach = " ".join(str(d.get("fach") or "").split())[:40]
+    art = d.get("art") if d.get("art") in ("Test", "Arbeit", "Vokabeltest") else None
+    try:
+        pid = int(d.get("person_id") or current_user.id) if current_user.ist_eltern else int(current_user.id)
+        datum = _date.fromisoformat(str(d.get("datum") or "")[:10])
+    except (TypeError, ValueError):   # Gate 2: auch Listen/Objekte statt Zahl → sauber ablehnen
+        return jsonify({"ok": False, "fehler": "Person oder Datum passen nicht."}), 400
+    heute = _date.today()
+    if not fach or not art or not (heute < datum <= heute + _td(days=120)):
+        return jsonify({"ok": False, "fehler": "Fach, Art und ein Datum in den nächsten 120 Tagen angeben."}), 400
+    con = db.verbindung()
+    try:
+        _tabelle(con)
+        if not con.execute("SELECT 1 FROM personen WHERE id = ? AND coalesce(archiviert, 0) = 0", (pid,)).fetchone():
+            return jsonify({"ok": False}), 400
+        key = f"{pid}|{fach.lower()}|{datum.isoformat()}"
+        A.sperre(con)
+        if con.execute("SELECT 1 FROM lernplan WHERE test_key = ?", (key,)).fetchone():
+            con.rollback()
+            return jsonify({"ok": False, "fehler": "Diesen Test gibt es schon."}), 409
+        tage = plan_tage(datum, art, heute) or [heute]
+        for i, tag in enumerate(tage, 1):
+            con.execute("INSERT INTO lernplan (person_id, test_key, fach, art, test_datum, tag, nr, anzahl, extra, eigen) VALUES (?,?,?,?,?,?,?,?,?,1)",
+                        (pid, key, fach, art, datum.isoformat(), tag.isoformat(), i, len(tage), 0 if current_user.ist_eltern else 1))
+        con.commit()
+        return jsonify({"ok": True})
     finally:
         con.close()
 

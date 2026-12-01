@@ -62,9 +62,10 @@ MENUE = [
         ("/einstellungen/woche", "🗓", "Wochenansicht", "eltern"),
         ("/hintergruende-familie", "🌄", "Hintergrund für alle", "eltern"),
         ("/gestaltung-familie", "🎛", "Gestaltung für alle", "eltern"),
-        ("/fotos", "🖼", "Bildschirmschoner & Fotos", "eltern"),
-        ("/system/bewegungsmelder", "👀", "Bewegungsmelder", "eltern"),
+        ("/fotos", "🖼", "Bildschirm­schoner & Fotos", "eltern"),
+        ("/system/bewegungsmelder", "👀", "Bewegungs­melder", "eltern"),
         ("/putzmodus", "🧽", "Putzmodus", "alle"),
+        ("/einstellungen/spiele", "👾", "Spiele", "eltern"),   # 01.12.2026 (Idee #15): alle/einzeln abschaltbar – hinten, damit die Nummern bleiben
     ]),
     ("🔔 Ton & Nachrichten", ALLE, [
         ("/benachrichtigungen", "📱", "Handy-Erinnerungen", "eltern"),
@@ -81,11 +82,12 @@ MENUE = [
     ]),
     ("🔧 System & Wartung", ALLE, [
         ("/systemstatus", "🩺", "Systemstatus & Updates", "eltern"),
-        ("/sicherung", "💾", "Sicherung & Wiederherstellung", "eltern"),
+        ("/sicherung", "💾", "Sicherung & Wieder­herstellung", "eltern"),
         ("/historie", "📖", "Einstellungs-Protokoll", "eltern"),
         ("/claude-ideen", "🤖", "Ideen für Claude", "eltern"),
         ("/claude-arbeit", "🛠", "Was macht Claude gerade?", "eltern"),
         ("/system/radar", "📡", "Radar", "eltern"),   # 30.11.2026 (Papa: gehört zu System & Wartung)
+        ("/system/controller", "🎮", "Controller", "eltern"),   # 30.11.2026 (Papa: „PS4 Controller als Option ein/aus“)
         ("/system", "🔌", "Ausschalten / Neustart", "eltern"),   # immer Letzter (rot)
     ]),
 ]
@@ -139,6 +141,21 @@ def _sichtbar(pfad):
     return current_user.ist_eltern or pfad in FUER_KINDER
 
 
+def _menue_pfad():
+    """01.12.2026 (Idee #16, Papa: „geht man auf 2.6, geht das Menü weg“): welcher Menüpunkt gerade „aktiv“ ist.
+    - PIN-Abfrage vor System-Seiten (/pin?weiter=/system/radar) zählt als die Seite dahinter → Menü bleibt offen.
+    - NUR_LINK-Seiten (Rucksack, Vorschläge) nur dann, wenn sie AUS DEM MENÜ geöffnet wurden (?menue=1) – über den
+      Kreis links bleiben sie breit wie bisher."""
+    p = request.path
+    if p == "/pin":
+        w = (request.args.get("weiter") or "").split("?", 1)[0]
+        if w.startswith("/") and not w.startswith("//"):
+            return w
+    if p in NUR_LINK and request.args.get("menue") != "1":
+        return None
+    return p
+
+
 def einst_bereiche():
     """Alle Abschnitte für die angemeldete Person – Sichtbarkeit je Eintrag, ausgeschaltete Bereiche fehlen."""
     try:
@@ -146,10 +163,11 @@ def einst_bereiche():
             return []
         aus = set(N.neu_aus_pfade())
         aus |= set(N.module_aus_einstellungen())   # G1a: „Einstellungen dazu“ ausgeschalteter Module (module_liste.py)
-        liste = []
+        liste, jetzt = [], _menue_pfad()
         # 29.11.2026 (Papa: „Menü bitte nummerieren“): feste Nummern aus dem ganzen Baum – „5.7 Putzmodus“ heißt für alle gleich
         for i, (n, gruppe, seiten) in enumerate(A.EINST_BEREICHE, 1):
-            s = [{"pfad": p, "symbol": sy, "name": t, "nr": f"{i}.{j}", "aktiv": p == request.path and p not in NUR_LINK}
+            s = [{"pfad": p, "symbol": sy, "name": t, "nr": f"{i}.{j}", "aktiv": p == jetzt,
+                  "href": p + "?menue=1" if p in NUR_LINK else p}
                  for j, (p, sy, t) in enumerate(seiten, 1) if _sichtbar(p) and p not in aus]
             if s:
                 liste.append({"name": f"{i}. {n}", "titel": n, "eltern": gruppe, "seiten": s})
@@ -159,9 +177,9 @@ def einst_bereiche():
 
 
 def einst_navigation():
-    """Linke Spalte – nur auf Einstellungsseiten (nicht auf NUR_LINK-Seiten), sonst None."""
+    """Linke Spalte – nur auf Einstellungsseiten (NUR_LINK-Seiten nur aus dem Menü geöffnet, siehe _menue_pfad), sonst None."""
     try:
-        if not current_user.is_authenticated or request.path in NUR_LINK:
+        if not current_user.is_authenticated:
             return None
         liste = einst_bereiche()
         if not any(s["aktiv"] for g in liste for s in g["seiten"]):

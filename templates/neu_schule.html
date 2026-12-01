@@ -48,7 +48,7 @@
 
 <div class="sc-kinder">
   {% for k in kinder %}
-  <a href="/schule?kind={{ k.id }}" class="{{ 'an' if k.id == gewaehlt }}"
+  <a href="/schule?kind={{ k.id }}{% if request.args.get('menue') == '1' %}&amp;menue=1{% endif %}" class="{{ 'an' if k.id == gewaehlt }}"
      style="border-color:{{ k.farbe }};{% if k.id == gewaehlt %} background:{{ k.farbe }};{% endif %}">{{ k.emoji }} {{ k.name }}</a>
   {% endfor %}
 </div>

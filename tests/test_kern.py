@@ -136,8 +136,18 @@ def _d2_vergleich(bis_tage):
     return neu
 
 
-def test_kern_termine_gleich_woche(leute):
+def _verteilen_wie_vorher(zeilen, erster, letzter):
+    """01.12.2026: Termine über Mitternacht werden jetzt je Tag zerlegt (test_ueber_nacht_01_12.py). Dieser Vergleich prüft
+    weiter Serien/Ferien/Ausnahmen – dafür wird die Verteilung je Tag wie vorher gemacht (nur nach Start-Tag)."""
+    j = {}
+    for z in zeilen:
+        j.setdefault(z["start"][:10], []).append(z)
+    return j
+
+
+def test_kern_termine_gleich_woche(leute, monkeypatch):
     """29.11. (D2): termine_zeitraum(heute, heute+183) = was die Wochenansicht zeigt – mit Prüf-Serien aller Arten."""
+    monkeypatch.setattr(A, "termine_nach_tagen", _verteilen_wie_vorher)
     import kern_termine as KT
     _d2_vergleich(60)   # erst die unveränderte Prüfkopie ohne Prüf-Serien (60 Tage)
     heute = date.today()

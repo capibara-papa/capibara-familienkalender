@@ -100,7 +100,7 @@
 
 <div class="karte"><div id="hgGalerie"></div></div>
 
-<script src="/static/hintergrund.js?v=55"></script>
+<script src="/static/hintergrund.js?v=62"></script>
 <script>
 (function () {
   const ELTERN = {{ 'true' if familie else 'false' }};   // 22.11.: Regler nur auf der Familien-Seite
@@ -158,8 +158,10 @@
     const spiel = p => (HG.spielbar || []).indexOf(p.id) >= 0;
     const kachel = p => `<div class="hg-kachel" data-id="${p.id}"${p.id.startsWith("farbe_") ? " data-farbe=\"1\"" : ""}><canvas></canvas><div>${esc(p.name)}<span></span></div></div>`;
     let html = '<div class="hg-gitter">' + HG.PAKETE.filter(p => !spiel(p)).map(kachel).join("") + "</div>";
+    let abgewaehlt = []; try { abgewaehlt = (JSON.parse(document.getElementById("hgDaten").textContent).display || {}).pakete_aus || []; } catch (x) { /* egal */ }
     const spiele = {{ 'HG.PAKETE.filter(spiel)' if bereich_an('spiele') else '[]' }};   // G1c: Modul „Spiele“ aus → keine Spiele
-    if (spiele.length) html += '<div class="hg-trenner">🎮 Spiele <small>– mit dem versteckten 🎮 im Schoner 5 Minuten selbst spielbar</small></div><div class="hg-gitter">' + spiele.map(kachel).join("") + "</div>";
+    const spieleZeigen = spiele.filter(p => abgewaehlt.indexOf(p.id) < 0);   // 01.12.2026 (Idee #15): abgewählte Spiele weg
+    if (spieleZeigen.length) html += '<div class="hg-trenner">🎮 Spiele <small>– mit dem versteckten 🎮 im Schoner 5 Minuten selbst spielbar</small></div><div class="hg-gitter">' + spieleZeigen.map(kachel).join("") + "</div>";
     box.innerHTML = html;
     const fk = box.querySelector("[data-farbe]"); if (fk) fk.dataset.id = farbId();   // gewählte eigene Farbe zeigen
     // Vorschauen nur laufen lassen, solange sie sichtbar sind (spart Rechenleistung)

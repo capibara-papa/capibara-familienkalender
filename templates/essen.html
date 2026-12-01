@@ -2,8 +2,14 @@
 {% block inhalt %}
 {# Schritt 184: Essensplan - Plan der nächsten 14 Tage, Wünsche der Kinder, Rezepte, Einkaufsliste #}
 <style>
-  .es-tag { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eee; flex-wrap: wrap; }
-  .es-tag.heute { background: #eef7ee; border-radius: 10px; padding: 8px; }
+  /* 01.12.2026 (Idee #10: „der heutige Tag rutscht nach rechts – alle Tage leicht farbig oder Farbe raus“): jeder Wochentag
+     hat seine eigene helle Farbe und ALLE Tage denselben Innenabstand – nichts verrutscht mehr; heute = kräftiger Rand links */
+  .es-tag { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0; border-radius: 10px; flex-wrap: wrap;
+            border-left: 5px solid transparent; }
+  .es-tag.wt-0 { background: #eef4ff; } .es-tag.wt-1 { background: #f1fbef; } .es-tag.wt-2 { background: #fff8e6; }
+  .es-tag.wt-3 { background: #fdf0f6; } .es-tag.wt-4 { background: #eefaf9; } .es-tag.wt-5 { background: #f4f0ff; }
+  .es-tag.wt-6 { background: #fff1ea; }
+  .es-tag.heute { border-left-color: #2e9d4a; box-shadow: 0 0 0 2px #2e9d4a33; }
   .es-datum { width: 78px; flex: 0 0 78px; line-height: 1.15; }
   .es-datum b { font-size: 1.05rem; }
   .es-essen { flex: 1; min-width: 160px; display: flex; align-items: center; gap: 8px; }
@@ -28,7 +34,7 @@
   <h2>🍽 Essensplan</h2>
   <p><small>{% if eltern %}Rezept auswählen oder frei eintragen, dann 💾. Leer speichern löscht den Tag.{% else %}Das gibt es die nächsten Tage. Unten kannst du dir etwas wünschen!{% endif %}</small></p>
   {% for t in tage %}
-  <div class="es-tag{% if t.heute %} heute{% endif %}">
+  <div class="es-tag wt-{{ t.datum.weekday() }}{% if t.heute %} heute{% endif %}">
     <div class="es-datum"><b>{{ t.kurz }}</b><br><small>{{ t.datum.strftime('%d.%m.') }}{% if t.heute %} · heute{% endif %}</small></div>
     <div class="es-essen">
       {% if t.essen %}

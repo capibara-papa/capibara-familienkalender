@@ -52,7 +52,7 @@
     .aufgabe a { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; }
   }
 </style>
-<script src="/static/seitenwechsel.js?v=18"></script>
+<script src="/static/seitenwechsel.js?v=20"></script>
 <script src="/static/morgengruss.js?v=3" defer></script><script src="/static/roehre.js?v=1" defer></script>{# 25.11.2026: Morgengruß mit Capybara (nur Wandbildschirm) #}
 <script src="{{ basis_js('02_eine_ruhe_uhr') }}"></script>
 <style>
@@ -624,7 +624,7 @@ html.von-unten main { transform: translateY(110vh); }  /* Schritt 149: Kalender 
           {% if g.eltern and not kl.trenner %}<div class="kl-trenner">🏠 Allgemein – für alle</div>{% set kl.trenner = true %}{% endif %}
           <div class="kl-gruppe">{{ g.name }}</div>
           {% for s in g.seiten %}
-          <a href="{{ s.pfad }}"{% if s.pfad == "/system" %} style="background:var(--farbe-gefahr); color:#fff; font-weight:bold;"{% endif %}>{% if s.nr %}<b class="kl-nr">{{ s.nr }}</b> {% endif %}{{ s.symbol }} {{ s.name }}</a>
+          <a href="{{ s.href or s.pfad }}"{% if s.pfad == "/system" %} style="background:var(--farbe-gefahr); color:#fff; font-weight:bold;"{% endif %}>{% if s.nr %}<b class="kl-nr">{{ s.nr }}</b> {% endif %}{{ s.symbol }} {{ s.name }}</a>
           {% endfor %}
           {% endfor %}
         </div>
@@ -1043,7 +1043,7 @@ html.von-unten main { transform: translateY(110vh); }  /* Schritt 149: Kalender 
   {% set rt = namespace(alle=false) %}
   <div class="en-reiter ich">👤 {{ einst_reiter_name() }}<small>gilt nur für dich</small></div>
   {% for g in einst_bereiche() %}
-  {% if g.eltern and not rt.alle %}<div class="en-reiter alle">🏠 Allgemein<small>gilt für die ganze Familie</small></div>{% set rt.alle = true %}{% endif %}
+  {% if g.eltern and not rt.alle %}<div class="en-schwarz" aria-hidden="true"></div>{# 01.12.2026 (Idee #12): Balken auch zwischen „Meine Einstellungen“ und „Allgemein“ #}<div class="en-reiter alle">🏠 Allgemein<small>gilt für die ganze Familie</small></div>{% set rt.alle = true %}{% endif %}
   {# Schritt 244: nur die Überschrift ist zu sehen, Antippen klappt die Seiten des Bereichs auf #}
   {% set hier = g.seiten|selectattr("aktiv")|list %}
   {% set ist_system = "System" in g.name %}
@@ -1052,7 +1052,7 @@ html.von-unten main { transform: translateY(110vh); }  /* Schritt 149: Kalender 
   <button type="button" class="en-gruppe" aria-expanded="{{ 'true' if hier else 'false' }}"><span>{{ g.name }}</span><span class="en-pfeil" aria-hidden="true">›</span></button>
   <div class="en-seiten">
   {% for s in g.seiten %}
-  <a href="{{ s.pfad }}" class="en-seite{% if s.aktiv %} aktiv{% endif %}{% if s.pfad == '/system' %} gefahr{% endif %}">{% if s.nr %}<b class="en-nr">{{ s.nr }}</b>{% endif %}<span>{{ s.symbol }}</span> {{ s.name }}</a>
+  <a href="{{ s.href or s.pfad }}" class="en-seite{% if s.aktiv %} aktiv{% endif %}{% if s.pfad == '/system' %} gefahr{% endif %}">{% if s.nr %}<b class="en-nr">{{ s.nr }}</b>{% endif %}<span>{{ s.symbol }}</span> {{ s.name }}</a>
   {% if s.aktiv %}<div class="en-unter" id="einstUnter"></div>{% endif %}
   {% endfor %}
   </div>
@@ -1093,6 +1093,9 @@ html.von-unten main { transform: translateY(110vh); }  /* Schritt 149: Kalender 
   #einstPanel .en-seiten .en-seite:has(.en-nr)::before { content: none; }
   .en-nr, .kl-nr { min-width: 2.2em; font-weight: bold; color: #4a5470; font-variant-numeric: tabular-nums; }
   #einstPanel .en-unter a::before { content: "- "; font-weight: bold; color: #777; }
+  /* 01.12.2026 (Idee #9, Foto vom Wandmonitor: „Sicherung & Wiederherstellu…“ abgeschnitten): die Wand zeichnet mit der
+     breiteren DejaVu-Schrift – lange Wörter dürfen umbrechen (weiches Trennzeichen bzw. zur Not irgendwo), nie abgeschnitten */
+  #einstPanel .en-seite, #einstPanel .en-gruppe span, #epTreffer a { overflow-wrap: anywhere; hyphens: manual; min-width: 0; }
   #einstPanel .en-schwarz { height: 8px; background: #000; margin: 18px 8px 10px; border-radius: 4px; }
   @keyframes enAuf { from { opacity: 0; } to { opacity: 1; } }
 </style>
@@ -1255,7 +1258,7 @@ html.von-unten main { transform: translateY(110vh); }  /* Schritt 149: Kalender 
 </style>
 <div id="erinnerungen"></div>
 <script src="{{ basis_js('35_skript') }}"></script>
-<script src="/static/waehler.js?v=8"></script>
+<script src="/static/waehler.js?v=9"></script>
 <script src="/static/erinnerung_wahl.js?v=1"></script>  <!-- 22.11.: Erinnerung „Zum Beginn“ + eigene Minuten -->
 {# Schritt 96: animierte Emojis + Emoji-Auswahl #}
 <style>

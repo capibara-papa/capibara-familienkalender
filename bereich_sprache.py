@@ -448,6 +448,10 @@ def _tageszeit(stimme):
 
 
 def text_begruessung(stimme, n):
+    # 01.12.2026 (Papa: „der Capibara lallt lustige Sachen – lass ihn nur Hallo du sagen, nicht was ansteht“):
+    # Standard ist ein schlichtes „Hallo <Name>!“. Die Sprüche je Stimme gibt es nur noch mit sprache_begruessung_lustig = 1.
+    if _einst("sprache_begruessung_lustig", "0") != "1":
+        return f"Hallo {n}!" if n else "Hallo!"
     g = _tageszeit(stimme)
     return _w({
         "schwarm": [f"Na sieh mal an, {n}. Auch schon da?", f"Oh. {n}. Ich hatte gehofft, du kommst heute nicht.",
@@ -797,6 +801,7 @@ def sprache_toene():
                 if _re.fullmatch(r"\d{2}:\d{2}", f.get(k, "")):
                     werte["sprache_" + k] = f[k]
             werte["sprache_edge"] = "1" if f.get("edge") else "0"
+            werte["sprache_begruessung_lustig"] = "1" if f.get("begruessung_lustig") else "0"   # 01.12.2026: Standard aus
             werte["spiel_toene"] = "1" if f.get("spiel_toene") else "0"   # 🎵 Spiel-Töne (29.11.2026), nur Eltern
             for k in STIMMEN:   # 🏛 Raum je Stimme (27.11.2026)
                 werte["sprache_raum_" + k] = "1" if f.get("raum_" + k) else "0"
@@ -815,7 +820,7 @@ def sprache_toene():
     return render_template("neu_sprache_toene.html", stimmen=STIMMEN, anlaesse=ANLAESSE,
                            schalter={k: an_roh(k) for k, _, _ in ANLAESSE}, an_alles=_einst("sprache_an", "1") == "1",
                            anlass_stimmen={k: _einst("sprache_anlass_" + k, "") for k, _, _ in ANLAESSE},
-                           edge_an=_einst("sprache_edge", "0") == "1", spiel_toene_an=_einst("spiel_toene", "1") == "1",
+                           edge_an=_einst("sprache_edge", "0") == "1", lustig=_einst("sprache_begruessung_lustig", "0") == "1", spiel_toene_an=_einst("spiel_toene", "1") == "1",
                            raum={k: raum_an(k) for k in STIMMEN},
                            familie=_einst("sprache_stimme_familie", "butler"), meine=stimme_fuer(current_user.id),
                            ruhe_von=_einst("sprache_ruhe_von", "21:00"), ruhe_bis=_einst("sprache_ruhe_bis", "07:00"),

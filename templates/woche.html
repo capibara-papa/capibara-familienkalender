@@ -221,6 +221,14 @@
                                 max-width: none; min-width: 0; padding: 4px; font-size: .7rem; white-space: normal; border-radius: 10px; }
   .sk-datum .sk-essen.nurtext .essen-nurtext { white-space: normal; }
   .sk-datum .essen-unter { position: static; order: 6; transform: none; margin: 4px 0 0; max-width: 100%; box-sizing: border-box; }
+  /* 01.12.2026 (Idee #17: „Essen links am Wochentag, zu lang → soll scrollen, Prozessorlast beachten“): nur zu lange Namen
+     laufen langsam hin und her – reine transform-Animation (Grafikchip, keine Neuberechnung), Pause an beiden Enden,
+     steht im Turbo-Modus/ruhigen Browser still und während der Bildschirmschoner läuft */
+  .essen-lauf { display: inline-block; white-space: nowrap; }
+  .essen-unter.laeuft { text-overflow: clip; }
+  .essen-unter.laeuft .essen-lauf { animation: essenLauf var(--dauer, 8s) ease-in-out infinite alternate; will-change: transform; }
+  @keyframes essenLauf { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--weg, 0px)); } }
+  html.schoner-an .essen-unter.laeuft .essen-lauf, html.turbo .essen-unter.laeuft .essen-lauf { animation-play-state: paused; }
   #skPlan .sk-rumpf, #skPlan .sk-kopf { padding-left: 0; }
   /* 18.11.2026 (Wunsch): mehr Luft zwischen den Spalten; Plan nutzt die ganze Breite – links und rechts je ca. 1 cm Rand */
   #skPlan .sk-rumpf, #skPlan .sk-kopf { column-gap: 12px; }   /* 18.11.: so breit wie zwischen den Countdown-Karten (12 px) */
@@ -245,10 +253,10 @@
 <div class="sk-e termin-klick{% if e.ha_key %} ha-e{% if e.ha_fertig %} ha-fertig{% endif %}{% endif %}" style="border-color:{{ farbe }}; --pf:{{ farbe }};" onclick="zeigeTermin(this)"
      data-id="{{ e.id }}" data-bearbeitbar="{{ '1' if e.erstellt_von is defined else '0' }}" data-ersteller="{{ e.erstellt_von if e.erstellt_von is defined and e.erstellt_von else '' }}"
      data-titel="{{ e.titel|gross }}" data-tag="{{ t.name }}, {{ t.datum.strftime('%d.%m.%Y') }}"
-     data-zeit="{% if e.ganztaegig %}ganztägig{% else %}{{ e.start[11:16] }}–{{ e.ende[11:16] }} Uhr{% endif %}"
+     data-zeit="{% if e.ganztaegig %}ganztägig{% elif e.anzeige_bis %}{{ e.start[8:10] }}.{{ e.start[5:7] }}. {{ e.start[11:16] }} – {{ e.ende[8:10] }}.{{ e.ende[5:7] }}. {{ e.ende[11:16] }} Uhr{% else %}{{ e.start[11:16] }}–{{ e.ende[11:16] }} Uhr{% endif %}"
      data-person="{% if e.pbeschr %}{{ e.pbeschr }}{% elif e.pname %}{{ e.pemoji }} {{ e.pname }}{% else %}👨‍👩‍👧‍👦 Ganze Familie{% endif %}"
      data-text="{{ e.beschreibung or '' }}" data-fahrzeit="{{ e.fahrzeit or '' }}" data-start="{{ e.start }}" data-ende="{{ e.ende }}" data-ort="{{ e.ort or '' }}" data-link="{{ e.url or '' }}" data-quelle="{{ e.qname or '' }}" data-serie="{{ '1' if e.wiederholung else '' }}">
-  <span class="sk-zeit">{% if e.ganztaegig %}ganztägig{% else %}{{ e.start[11:16] }}<span class="sk-extra">–{{ e.ende[11:16] }}</span>{% endif %}</span>
+  <span class="sk-zeit">{% if e.ganztaegig %}ganztägig{% else %}{{ e.anzeige_von or e.start[11:16] }}<span class="sk-extra">–{{ e.anzeige_bis or e.ende[11:16] }}</span>{% endif %}</span>
   {% if e.ha_key %}<button type="button" class="ha-haken" title="Hausaufgabe erledigt?" aria-label="Hausaufgabe abhaken"
     data-id="{{ e.id }}" data-name="{{ e.ha_name }}" onclick="event.stopPropagation(); haHaken(this)">{{ '✔' if e.ha_fertig else '' }}</button>{% endif %}
   <span class="sk-titel">{% if e.tonne_farbe %}{{ tonne_bild(e.tonne_farbe) }} {% endif %}{{ e.titel|gross }}</span>{% if e.beschreibung %}<span class="sk-extra"> 📝</span>{% endif %}{% if e.fahrzeit and e.start|length >= 16 %}{% set lm = (e.start[11:13]|int) * 60 + (e.start[14:16]|int) - e.fahrzeit %}<span class="sk-extra sk-fahrt">🚗 {{ "%02d:%02d"|format((lm // 60) % 24, lm % 60) }}</span>{% endif %}
@@ -431,7 +439,7 @@
       {% if t.heute %}<div class="sk-heute rahmen-{{ heute_rahmen() }}" style="grid-row: {{ z }};"></div>{% endif %}
       <div class="sk-datum{% if t.heute %} heute heute-z{% endif %}{% if we %} we{% endif %}{% if alt %} sk-alt{% endif %}" data-z="{{ z }}" data-datum="{{ t.datum.isoformat() }}" style="grid-row: {{ z }}; grid-column: 1;">
         <b>{{ t.name[:2] }}</b><span>{{ t.datum.strftime('%d.%m.') }}</span><small>KW {{ t.datum.isocalendar()[1] }}</small>
-        {% set es = essen_k.get(t.datum.isoformat()) %}{% if es %}<a class="sk-essen form-{{ essen_form() }}{% if es.anzeige == "text" %} nurtext{% endif %}" href="{{ '/rezept/' ~ es.rezept_id ~ '?tag=' ~ t.datum.isoformat() if es.rezept_id else '/essen' }}" title="🍽 {{ es.titel }}" data-essen="{{ t.datum.isoformat() }}" data-etitel="{{ es.titel }}" data-tagname="{{ t.name }}, {{ t.datum.strftime('%d.%m.') }}" onclick="event.stopPropagation()">{% if es.anzeige == "text" %}<span class="essen-nurtext">{{ es.titel|truncate(14, True, "…", 0) }}</span>{% elif es.bild %}<img src="{{ es.bild }}" alt="">{% else %}{{ es.emoji }}{% endif %}</a>{% if es.anzeige == "bild_text" %}<span class="essen-unter">{{ es.titel|truncate(16, True, "…", 0) }}</span>{% endif %}{% endif %}  {# Schritt 184 #}
+        {% set es = essen_k.get(t.datum.isoformat()) %}{% if es %}<a class="sk-essen form-{{ essen_form() }}{% if es.anzeige == "text" %} nurtext{% endif %}" href="{{ '/rezept/' ~ es.rezept_id ~ '?tag=' ~ t.datum.isoformat() if es.rezept_id else '/essen' }}" title="🍽 {{ es.titel }}" data-essen="{{ t.datum.isoformat() }}" data-etitel="{{ es.titel }}" data-tagname="{{ t.name }}, {{ t.datum.strftime('%d.%m.') }}" onclick="event.stopPropagation()">{% if es.anzeige == "text" %}<span class="essen-nurtext">{{ es.titel|truncate(14, True, "…", 0) }}</span>{% elif es.bild %}<img src="{{ es.bild }}" alt="">{% else %}{{ es.emoji }}{% endif %}</a>{% if es.anzeige == "bild_text" %}<span class="essen-unter"><span class="essen-lauf">{{ es.titel }}</span></span>{% endif %}{% endif %}  {# Schritt 184 #}
       </div>
       {# eine Spalte je Person #}
       {% for p in skp %}
@@ -993,6 +1001,7 @@
   {% endif %}
   <div id="schonerSpielUhr" aria-live="polite"></div>
   <button type="button" id="schonerSpielEnde" title="Spiel beenden" aria-label="Spiel beenden">✖ Beenden</button>
+  <button type="button" id="schonerSpielMehr" hidden title="Mit eigenen Punkten länger spielen">⭐ → ⏱ +5 Min</button>{# 01.12.2026 #}
   <div id="spielTasten" aria-label="Spieltasten"></div>
   <div id="spielWer"></div>
   <div id="spielBest" aria-live="polite"></div>
@@ -1006,6 +1015,11 @@
     #schonerSpielEnde { display: none; position: absolute; z-index: 21; left: 30px; bottom: 30px;  /* unten links: dort sind 🖼 und 🎮 beim Spielen ausgeblendet; oben liegen Erinnerungen */ width: auto; margin: 0; padding: 6px 16px;
                         border-radius: 22px; border: 2px solid rgba(255,255,255,.6); background: rgba(160,30,40,.8); color: #fff; font: bold 1.15rem sans-serif; min-height: 48px; cursor: pointer; }
     #schoner.spielt #schonerSpielEnde { display: block; }
+    /* 01.12.2026 (Papa: „Punkte einsetzbar, um länger spielen zu können“): neben „Beenden“, nur in den letzten 90 s */
+    #schonerSpielMehr { position: absolute; z-index: 21; left: 190px; bottom: 30px; width: auto; margin: 0; padding: 6px 16px; border-radius: 18px;
+                        min-height: 48px; font: bold 1.15rem sans-serif; cursor: pointer;   /* Gate 2: so groß wie „Beenden“ (Finger) */
+                        background: #ffd84a; color: #4a3500; font-weight: bold; border: 2px solid #fff3; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+    #schonerSpielMehr[hidden], #schoner:not(.spielt) #schonerSpielMehr { display: none; }
     /* 26.11.2026 (Wunsch): Bildschirm-Tasten für die Spiele, unten in der Mitte */
     #spielTasten { display: none; position: absolute; z-index: 21; left: 50%; bottom: 22px; transform: translateX(-50%); gap: 14px; align-items: flex-end; touch-action: none; user-select: none; }
     #schoner.spielt #spielTasten:not(:empty) { display: flex; }
@@ -1034,6 +1048,9 @@
     #spielWer img, #spielWer i { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; font: normal 3rem/84px sans-serif; font-style: normal; display: block; }
     /* 30.11.2026: „Was spielst du?“ – viele Spiele als Namens-Knöpfe, bei Bedarf scrollbar */
     #spielWer .sw-spiele { max-width: min(1100px, 86vw); max-height: 58vh; overflow-y: auto; overscroll-behavior: contain; gap: 10px; }
+    /* 01.12.2026 (Papa: „Spiele, die mit dem Controller gehen, im Menü mit leicht anderer Schriftfarbe“) */
+    button.pad-gut, .pad-gut { color: #3fa9ff !important; }
+    #spielWer .sw-pad-hinweis { margin: -8px 0 12px; font-size: 1rem; opacity: .85; }
     #spielWer .sw-spiele button { width: auto; min-width: 150px; min-height: 56px; padding: 10px 16px; flex-direction: row; justify-content: center; }
     #spielWer .sw-ab { margin-top: 16px; width: auto; padding: 8px 22px; border-radius: 16px; background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.4); }
     #spielBest { pointer-events: none; }
@@ -1081,6 +1098,13 @@
     // 29.11.2026: „Als Nächstes“ über der Uhr – Liste alle 5 Min. vom Kalender, Restzeit jede Minute selbst gerechnet
     (function () {
       var kasten = document.getElementById("schonerNaechste"), liste = [];
+      // 01.12.2026 (Papa: „die Termine im Spiel nerven – bitte antippen lassen, dann gehen sie rechts raus“): Tipp = Kasten
+      // gleitet nach rechts weg; er kommt erst wieder, wenn ein ANDERER Termin vorne steht oder nach 60 Minuten.
+      var wegFuer = null, wegSeit = 0;
+      function vorneKey() { var t = liste.filter(function (x) { return new Date(x.beginn).getTime() > Date.now() - 5 * 60000; })[0]; return t ? t.titel + "|" + t.beginn : ""; }
+      kasten.addEventListener("click", function (e) {
+        e.stopPropagation(); wegFuer = vorneKey(); wegSeit = Date.now(); kasten.classList.add("weg");
+      });
       function rest(iso) {
         var m = Math.round((new Date(iso) - new Date()) / 60000);
         if (m <= 0) { return "jetzt"; }
@@ -1099,6 +1123,7 @@
         });
         kasten.innerHTML = html ? '<div class="sn-k">Als Nächstes</div>' + html : "";
         kasten.hidden = !html;
+        if (wegFuer !== null && (wegFuer !== vorneKey() || Date.now() - wegSeit > 60 * 60000)) { wegFuer = null; kasten.classList.remove("weg"); }
       }
       function holen() {
         fetch("/schoner/naechste.json", { credentials: "same-origin" }).then(function (r) { return r.json(); })
@@ -1252,11 +1277,12 @@
       bestBox.innerHTML = html; bestBox.style.display = "block";
       clearTimeout(bestUhr); bestUhr = setTimeout(function () { bestBox.style.display = "none"; }, dauer || 6000);
     }
-    function punkteMelden(titel, punkte, dauer, endKlang) {
+    function punkteMelden(titel, punkte, dauer, endKlang, still) {   // still: kein Spruch (⏻)
       var sagen = function (rekord) {
         // 29.11.2026 (Spiel-Töne): neuer Rekord = festliches Motiv, sonst der übergebene Abschluss-Klang (z. B. „ende“)
         if (window.SPIELTON && (rekord || endKlang)) { SPIELTON.spiele(rekord ? "rekord" : endKlang); }
-        if (window.SPRACHE) { SPRACHE.anlass("spiel", { punkte: punkte || 0, rekord: !!rekord, person_id: spielPerson ? spielPerson.id : null }); } };   // 26.11.: Lob/Sprüche
+        // 01.12.2026 (Papa: „wenn ich aus dem Bildschirmschoner gehe, kommt immer die Animation von Butler“ → j): beim ⏻ kein Spruch
+        if (window.SPRACHE && !still) { SPRACHE.anlass("spiel", { punkte: punkte || 0, rekord: !!rekord, person_id: spielPerson ? spielPerson.id : null }); } };   // 26.11.: Lob/Sprüche
       if (!spielPerson || !punkte) { bestenlisteZeigen(titel, punkte || 0, null, dauer); sagen(false); return; }
       fetch("/spiele/punkte", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
         body: JSON.stringify({ spiel: spielPaket, person_id: spielPerson.id, punkte: punkte }) })
@@ -1275,14 +1301,17 @@
       if (!spielStopp) { nachSpielLeicht(schonerAus); spielKnopfPruefen(); return; }
       var st = window.HG && HG.stand ? HG.stand() : { punkte: 0 };
       clearInterval(spielTakt); spielStopp(); spielStopp = null; window.__spielLaeuft = false;
+      mehrKnopf.hidden = true; zeitKauf = null;
+      if (window.PAD) { PAD.stopp(); }
       if (window.SPIELTON) { SPIELTON.schluss(); }   // 29.11.2026: Dauerklänge aus, nur noch Abschluss-/Rekord-Klang
       spielUhr.style.display = "none"; box.classList.remove("spielt");
-      punkteMelden(zeitUm ? "⏰ Zeit um!" : "🏁 Spiel beendet", st.punkte, undefined, "ende");
+      punkteMelden(zeitUm ? "⏰ Zeit um!" : "🏁 Spiel beendet", st.punkte, undefined, "ende", !!schonerAus);
       nachSpielLeicht(schonerAus);
       setTimeout(spielKnopfPruefen, 300);
     }
     window.__spielStopp = function () { spielBeenden(false, true); };
     // 26.11.2026 (Wunsch „Tasten zu den Spielen“): je nach Spiel ein Tastenfeld; gedrückt halten wirkt, solange der Finger liegt
+    var PAD_AN = {{ 'true' if controller_an() else 'false' }}; window.PAD_AN = PAD_AN;   // 30.11.2026: Schalter System & Wartung → 🎮 Controller
     var TASTEN = {
       pfeile: [[["◀", "l"], ["▲", "o"], ["▼", "u"], ["▶", "r"]]],
       kloetzchen: [[["◀", "l"], ["⟳", "drehen"], ["▶", "r"]], [["⬇", "u"]]],
@@ -1313,6 +1342,24 @@
       });
     }
     document.getElementById("schonerSpielEnde").addEventListener("click", function (e) { e.stopPropagation(); spielBeenden(false); spielKnopfPruefen(); });   // 26.11.: sofort beenden
+    // 01.12.2026: Spielzeit mit eigenen ⭐ verlängern (Server bucht, prüft Tageslimit/Doppeltipp; Team-Ziel bleibt unberührt)
+    var mehrKnopf = document.getElementById("schonerSpielMehr"), zeitKauf = null, kaufLaeuft = false;
+    mehrKnopf.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (kaufLaeuft || !zeitKauf || !spielStopp || !spielPerson) { return; }
+      kaufLaeuft = true; mehrKnopf.hidden = true;
+      var st = HG.stand ? HG.stand() : { punkte: 0 };
+      var abbruch = window.AbortController ? new AbortController() : null;   // Gate 2: hängender Kauf blockiert das Spielende höchstens 8 s
+      if (abbruch) { setTimeout(function () { abbruch.abort(); }, 8000); }
+      fetch("/spiele/verlaengern", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ person_id: spielPerson.id, spiel: spielPaket }), signal: abbruch ? abbruch.signal : undefined })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (d && d.ok && spielStopp) {
+            spielEnde += d.minuten * 60000; zeitKauf.punkte = d.punkte; zeitKauf.heute = d.heute;
+            punkteMelden("⏱ +" + d.minuten + " Minuten! (noch " + d.punkte + " ⭐)", st.punkte, 2500);
+          } else if (d && d.grund) { punkteMelden("😕 " + d.grund, st.punkte, 2500); if (zeitKauf && typeof d.punkte === "number") { zeitKauf.punkte = d.punkte; } }
+        }).catch(function () {}).then(function () { kaufLaeuft = false; });
+    });
     // 29.11.2026 (Papa): Spielname oben einblenden, solange ein Spiel im Schoner läuft (Vorführung oder selbst gespielt)
     (function () {
       var schild = document.getElementById("schonerSpielName"), zuletzt = "";
@@ -1335,10 +1382,17 @@
       if (spielStopp || !laeuft || !hgLein || !hgLein._stopp || hgLein.style.opacity !== "1" || !window.HG || !HG.spielen) { window.__spielLaeuft = false; spielKnopfPruefen(); return; }
       spielPerson = person; spielPaket = hgLein._paket; letzterGO = 0; bestBox.style.display = "none";
       spielStopp = HG.spielen(hgLein, spielPaket, true); window.__spielLaeuft = true; tastenBauen(spielPaket);
+      if (window.PAD && PAD_AN) { PAD.start(spielPaket, hgLein); }   // 30.11.2026: 🎮 Controller (nur wenn eingeschaltet)
       // 29.11.2026 (Wunsch „passende Töne, wenn das Spiel übernommen wird“): ab jetzt darf SPIELTON klingen – Start-Motiv
       if (window.SPIELTON) { SPIELTON.beginn(spielPaket); SPIELTON.spiele("start"); }
       box.classList.add("spielt"); spielKnopf.style.display = "none";
       spielEnde = Date.now() + SPIEL_MINUTEN * 60000;
+      // 01.12.2026: Konto der Person holen (Spielzeit mit eigenen Punkten verlängern) – Gast: nie
+      zeitKauf = null; kaufLaeuft = false; mehrKnopf.hidden = true;
+      if (spielPerson && spielPerson.id) {
+        fetch("/spiele/konto.json?person_id=" + encodeURIComponent(spielPerson.id), { credentials: "same-origin" })
+          .then(function (r) { return r.json(); }).then(function (d) { if (spielStopp && d && d.an) { zeitKauf = d; } }).catch(function () {});
+      }
       spielUhr.classList.remove("zeit-um"); spielUhr.style.display = "block";
       var uhrStellen = function () {
         if (!hgLein._stopp || hgLein.style.opacity !== "1") { spielBeenden(false); return; }   // 29.11.2026: Szene weg → Spiel aus
@@ -1348,7 +1402,10 @@
         if (st.gameover !== letzterGO) { letzterGO = st.gameover;   // 29.11.2026: Meldung höchstens alle 2 s, Fenster nur 3 s
           if (Date.now() - letzteGOMeldung >= 2000) { letzteGOMeldung = Date.now(); punkteMelden("💥 Game Over", st.punkte, 3000); }
           HG.neueRunde(); }   // Punkte sichern, weiter mit voller Kraft
-        if (rest <= 0) { spielBeenden(true); } };
+        var kannKaufen = !!zeitKauf && !kaufLaeuft && rest > 5 && rest <= 90 && zeitKauf.punkte >= zeitKauf.kosten && zeitKauf.heute < zeitKauf.limit;
+        if (kannKaufen) { mehrKnopf.textContent = "⭐ " + zeitKauf.kosten + " → ⏱ +" + zeitKauf.minuten + " Min"; }
+        mehrKnopf.hidden = !kannKaufen;
+        if (rest <= 0 && !kaufLaeuft) { spielBeenden(true); } };   // Gate 2: nie mitten im Kauf beenden (sonst ⭐ weg, Zeit nicht da)
       uhrStellen(); spielTakt = setInterval(uhrStellen, 250);
     }
     // 30.11.2026: läuft gerade keine spielbare Szene (leichte Szene oder Foto) → erst „Was spielst du?“, dann „Wer spielt?“
@@ -1357,12 +1414,14 @@
       if (!laeuft || spielStopp || !liste.length) { return; }
       // Auflage 1: Merker + Zeit setzen, sonst setzt spielKnopfPruefen zurück und zeigen() wechselt weiter
       window.__spielLaeuft = true; werSeit = Date.now(); spielKnopf.style.display = "none";
-      werBox.innerHTML = '<div class="sw-frage">Was spielst du?</div><div class="sw-leute sw-spiele"></div><button type="button" class="sw-ab">Abbrechen</button>';
+      werBox.innerHTML = '<div class="sw-frage">Was spielst du?</div>' + (window.PAD_AN && window.PAD ? '<div class="sw-pad-hinweis">🎮 <span class="pad-gut">blau</span> = geht gut mit dem Controller</div>' : '') +
+      '<div class="sw-leute sw-spiele"></div><button type="button" class="sw-ab">Abbrechen</button>';
       werBox.style.display = "block";
       werBox.querySelector(".sw-ab").onclick = function (ev) { ev.stopPropagation(); spielBeenden(false); };
       var reihe = werBox.querySelector(".sw-spiele");
       liste.forEach(function (s) {
         var b = document.createElement("button"); b.type = "button"; b.setAttribute("data-spiel", s.id); b.textContent = s.name;
+        if (window.PAD_AN && window.PAD && PAD.gut && PAD.gut(s.id)) { b.classList.add("pad-gut"); b.title = "🎮 geht gut mit dem Controller"; }   // 01.12.2026 (Papa)
         b.onclick = function (ev) { ev.stopPropagation(); spielGewaehlt(s.id); };
         reihe.appendChild(b);
       });
@@ -1466,7 +1525,9 @@
             if (spiele) {
               spieleZurWahl().forEach(function (s) {   // alphabetisch, ohne abgewählte (pakete_aus)
                 if (!trenner) { trenner = document.createElement("div"); trenner.className = "sw-trenner"; trenner.textContent = "🎮 Spiele"; pakete.appendChild(trenner); }
-                var b = document.createElement("button"); b.type = "button"; b.setAttribute("data-spiel", s.id); b.textContent = s.name; pakete.appendChild(b);
+                var b = document.createElement("button"); b.type = "button"; b.setAttribute("data-spiel", s.id); b.textContent = s.name;
+                if (window.PAD_AN && window.PAD && PAD.gut && PAD.gut(s.id)) { b.classList.add("pad-gut"); b.title = "🎮 geht gut mit dem Controller"; }
+                pakete.appendChild(b);
               });
               return;
             }
@@ -2105,6 +2166,8 @@
   #schonerNaechste .sn-t { font-weight: 700; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #schonerNaechste .sn-w { flex: none; font-size: .95rem; color: #ffd24a; font-weight: 700; }
   #schoner.spielt #schonerNaechste { display: none !important; }
+  #schonerNaechste { cursor: pointer; transition: transform .6s cubic-bezier(.5,0,.75,0), opacity .6s; }   /* 01.12.2026: antippen = rechts raus */
+  #schonerNaechste.weg { transform: translateX(calc(100% + 60px)); opacity: 0; pointer-events: none; }
   #schonerUhr.regenbogen-uhr { background: linear-gradient(90deg, #ff3b3b, #ff9f1a, #ffe11a, #3ddc4a, #1ab8ff, #6a5cff, #e04bff, #ff3b3b);
     background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
     filter: drop-shadow(0 2px 6px rgba(0,0,0,.8)); animation: regenbogenLauf 6s linear infinite; }
@@ -2854,7 +2917,7 @@
   // Flug-Einträge erkennen („✈ LH 172 FRA–BER“) und während des Flugs eine Karte mit fliegendem Flugzeug zeigen
   (function () {
     var reihe = document.querySelector(".unten-reihe");
-    // 26.11.2026 (Meldung „Flieger-Kachel schief“): „Umlauf 67247 · MUC–HAM“ galt als Flug „67 247“ – die Fluggesellschaft
+    // 26.11.2026 (Meldung „Flieger-Kachel schief“): „Umlauf 12345 · AAA–BBB“ galt als Flug „12 345“ – die Fluggesellschaft
     // braucht mindestens einen Buchstaben (LH, X3, 4U), und ganztägige oder über 20 Stunden lange Einträge sind nie ein Flug
     var RE = /\b([A-Z]{2}|[A-Z][0-9]|[0-9][A-Z])\s?(\d{1,4})\b[^A-Z]*\b([A-Z]{3})\s*[–—-]\s*([A-Z]{3})\b/;
     var fluege = [], gesehen = {};
@@ -3091,4 +3154,21 @@
   })();
 </script>
 {% endif %}
+<script>
+  // 01.12.2026 (Idee #17): Essens-Namen links am Tag – nur die zu langen bekommen die Laufschrift (einmal messen, nicht dauernd)
+  (function () {
+    function messen() {
+      document.querySelectorAll(".sk-datum .essen-unter").forEach(function (u) {
+        var l = u.querySelector(".essen-lauf"); if (!l) { return; }
+        u.classList.remove("laeuft"); var cs = getComputedStyle(u);   // Gate 2: Innenrand nicht mitzählen
+        var weg = l.scrollWidth - (u.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0));
+        if (weg > 2) { u.style.setProperty("--weg", -(weg + 4) + "px"); u.style.setProperty("--dauer", Math.max(4, Math.min(14, weg / 12)) + "s"); u.classList.add("laeuft"); }
+      });
+    }
+    messen(); if (document.fonts && document.fonts.ready) { document.fonts.ready.then(messen); }   // Gate 2: nach dem Laden der Schrift
+    var uhr = null;
+    window.addEventListener("resize", function () { clearTimeout(uhr); uhr = setTimeout(messen, 300); });
+  })();
+</script>
+{% if controller_an() %}<script src="/static/controller.js?v=2"></script>{% endif %}{# 30.11.2026: 🎮 nur wenn eingeschaltet #}
 {% endblock %}

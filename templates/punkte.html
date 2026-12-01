@@ -43,6 +43,19 @@
 </div>
 {% endif %}
 
+{% if current_user.ist_eltern %}{% set zk = zeitkauf_einst() %}
+<div class="karte">
+  <h2>🎮 Spielzeit mit Punkten</h2>
+  <p><small>Kurz vor Spielende erscheint „⭐ → ⏱ +5 Min“: Das Kind bezahlt mit seinen <b>eigenen</b> Punkten, höchstens 3× am Tag.
+     Das Familien-Team-Ziel und die Stufen bleiben unberührt.</small></p>
+  <form method="post" action="/spiele/zeitkauf" style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:0;">
+    <label style="margin:0;"><input type="checkbox" name="an" {% if zk.schalter %}checked{% endif %}> an</label>
+    <label style="margin:0;">Preis für +5 Minuten:
+      <select name="kosten" style="width:auto;">{% for k in ZEIT_KOSTEN_WAHL %}<option value="{{ k }}" {% if k == zk.kosten %}selected{% endif %}>{{ k }} ⭐</option>{% endfor %}</select></label>
+    <button type="submit" style="width:auto; margin:0;">💾 Speichern</button>
+  </form>
+</div>
+{% endif %}
 <div class="karte">
   <h2>🎁 Belohnungen</h2>
   {% if not belohnungen %}<p>Noch keine Belohnungen angelegt.</p>{% endif %}
