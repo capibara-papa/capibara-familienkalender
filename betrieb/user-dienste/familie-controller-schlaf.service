@@ -1,0 +1,16 @@
+# 02.12.2026 (Papa: „Controller nach 5 min nichts tun ausschalten lassen“): 🎮 trennt einen Spiele-Controller nach N Minuten
+# ohne Benutzung (Einstellung controller_aus_min, Seite System & Wartung → Controller). Liest nur /dev/input (Gruppe input).
+# Einrichten: cp nach ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now familie-controller-schlaf
+[Unit]
+Description=Familienkalender: Controller nach Ruhezeit ausschalten
+After=default.target
+
+[Service]
+WorkingDirectory=/home/BENUTZER/familie/app
+ExecStart=/home/BENUTZER/familie/venv/bin/python /home/BENUTZER/familie/app/controller_schlaf.py
+Restart=always
+RestartSec=15
+Nice=10
+
+[Install]
+WantedBy=default.target

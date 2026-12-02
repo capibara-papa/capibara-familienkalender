@@ -14,6 +14,17 @@ import db
 from neu_funktionen import (STICHWORTE, _nur_eltern)  # noqa: E501
 
 
+CONTROLLER_AUS_WAHL = (0, 5, 10, 15)   # muss zu controller_schlaf.WAHL_MIN passen
+
+
+def controller_aus_min():
+    try:
+        w = int(A._einst_wert("controller_aus_min") or 5)
+    except (TypeError, ValueError):
+        w = 5
+    return w if w in CONTROLLER_AUS_WAHL else 5
+
+
 def controller_an():
     """Standard AUS – nur wenn Papa den Schalter umlegt, kommt controller.js auf die Wand."""
     try:
@@ -27,6 +38,18 @@ def controller_an():
 def neu_controller_seite():
     _nur_eltern()
     if request.method == "POST":
+        if request.form.get("aus_min") is not None:   # 02.12.2026: Ausschalten nach N Minuten ohne Benutzung
+            try:
+                m = int(request.form.get("aus_min"))
+            except ValueError:
+                m = -1
+            if m in CONTROLLER_AUS_WAHL:
+                con = db.verbindung()
+                con.execute("INSERT OR REPLACE INTO einstellungen (schluessel, wert) VALUES ('controller_aus_min', ?)", (str(m),))
+                con.commit()
+                con.close()
+                _flash("💤 Gespeichert: " + ("der Controller bleibt an." if m == 0 else f"der Controller geht nach {m} Minuten ohne Benutzung aus."))
+            return _redirect("/system/controller")
         if request.form.get("schalter") in ("an", "aus"):
             an = request.form["schalter"] == "an"
             con = db.verbindung()
@@ -65,6 +88,47 @@ def neu_controller_entfernen():
     return _redirect("/system/controller")
 
 
+# 01.12.2026 (Papa: „der Controller geht nach ein, zwei Runden aus – kannst du den Akkustand anzeigen lassen“): der Linux-Treiber
+# (hid-playstation / hid-sony) legt für jeden verbundenen PS-Controller /sys/class/power_supply/<…controller…>/ an.
+AKKU_ORDNER = "/sys/class/power_supply"
+
+
+def controller_akku(ordner=None):
+    """[{name, prozent, laedt}] aller verbundenen Controller-Akkus – leer, wenn keiner verbunden ist."""
+    import os
+    basis = ordner or AKKU_ORDNER
+    aus = []
+    try:
+        namen = sorted(os.listdir(basis))
+    except OSError:
+        return aus
+    for n in namen:
+        if "controller" not in n.lower():
+            continue
+        try:
+            with open(os.path.join(basis, n, "capacity"), encoding="utf-8") as f:
+                prozent = max(0, min(100, int(f.read().strip())))
+        except (OSError, ValueError):
+            continue
+        try:
+            with open(os.path.join(basis, n, "status"), encoding="utf-8") as f:
+                status = f.read().strip()
+        except OSError:
+            status = ""
+        aus.append({"name": n, "prozent": prozent, "laedt": status in ("Charging", "Full")})
+    return aus
+
+
+@A.app.route("/system/controller/akku.json")
+def neu_controller_akku():
+    from flask import jsonify
+    from flask_login import current_user
+    from neu_funktionen import ist_kiosk
+    if not (ist_kiosk() or current_user.is_authenticated):
+        return jsonify({"ok": False}), 403
+    return jsonify({"ok": True, "akkus": controller_akku()})
+
+
 def controller_gekoppelt():
     import bluetooth_koppeln as BT
     return BT.gekoppelte()
@@ -72,4 +136,5 @@ def controller_gekoppelt():
 
 A.EINST_TEXTE["/system/controller"] = "🎮 Spiele-Controller (z. B. PS4) an der Wand: Schalter, Anleitung und Tastentest."
 STICHWORTE["/system/controller"] = "controller gamepad ps4 playstation dualshock joystick spiele steuern bluetooth kabel tasten"
-A.app.jinja_env.globals.update(controller_an=controller_an, controller_gekoppelt=controller_gekoppelt)
+A.app.jinja_env.globals.update(controller_an=controller_an, controller_gekoppelt=controller_gekoppelt, controller_akku=controller_akku,
+                               controller_aus_min=controller_aus_min, CONTROLLER_AUS_WAHL=CONTROLLER_AUS_WAHL)

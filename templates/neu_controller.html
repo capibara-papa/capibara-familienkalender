@@ -13,7 +13,8 @@
   "Fliegen/Schub (Lander, Höhle, Asteroiden): ◀▶ lenken, ✕ / ▲ / R2 = Schub (Asteroiden: ✕ = Feuer, ▲ / R2 = Schub). Flipper: L1/◀ links, R1/▶ rechts.",
   "Tipp-Spiele (Bowling, Memory, Minen, Vier gewinnt …): Stick bewegt einen weißen Kringel, ✕ tippt dort an. Bowling: L1 oder R1 gedrückt halten und ✕ = Wurf mit Kurve nach links bzw. rechts.",
   "Hält gleichzeitig ein Finger dieselbe Bildschirm-Taste, kann der Controller sie loslassen – einfach nochmal drücken.",
-  "Aus: „⏸ Controller ausschalten“ – dann wird an der Wand gar nichts mehr vom Controller gelesen."
+  "Aus: „⏸ Controller ausschalten“ – dann wird an der Wand gar nichts mehr vom Controller gelesen.",
+  "Strom sparen: Wird der Controller ein paar Minuten nicht benutzt (keine Taste, kein Stick), trennt der Rechner die Verbindung und der Controller geht von selbst aus. Wieder an: PS-Taste. Die Minuten stellst du unten ein („nie“ = bleibt an)."
 ] %}{% include "neu_hilfe.html" %}{% endwith %}
 {% set an = controller_an() %}
 <div class="karte">
@@ -23,6 +24,14 @@
   <form method="post" action="/system/controller">
     {% if an %}<button type="submit" name="schalter" value="aus" style="width:auto;">⏸ Controller ausschalten</button>
     {% else %}<button type="submit" name="schalter" value="an" style="width:auto;">▶️ Controller einschalten</button>{% endif %}
+  </form>
+  {# 02.12.2026 (Papa: „Controller nach 5 min nichts tun ausschalten lassen“) – Dienst familie-controller-schlaf #}
+  <form method="post" action="/system/controller" style="margin-top:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <label for="ausMin" style="margin:0;">💤 Ausschalten nach</label>
+    <select id="ausMin" name="aus_min" style="width:auto; margin:0;">
+      {% for m in CONTROLLER_AUS_WAHL %}<option value="{{ m }}" {% if m == controller_aus_min() %}selected{% endif %}>{{ "nie" if m == 0 else m ~ " Min. ohne Benutzung" }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="klein" style="width:auto; margin:0;">💾 Speichern</button>
   </form>
 </div>
 <div class="karte">
@@ -38,7 +47,8 @@
   {% if gk is none %}<p>⚠️ Bluetooth ist am Wand-Rechner gerade nicht verfügbar.</p>
   {% elif gk %}<h3 style="margin:14px 0 6px;">Gekoppelte Controller</h3>
     {% for g in gk %}<form method="post" action="/system/controller/entfernen" style="display:flex; gap:10px; align-items:center; margin:4px 0;">
-      <span>{{ "🟢" if g.verbunden else "⚪" }} {{ g.name }} <small style="color:#888;">{{ "verbunden" if g.verbunden else "nicht verbunden – PS-Taste drücken" }}</small></span>
+      <span>{{ "🟢" if g.verbunden else "⚪" }} {{ g.name }} <small style="color:#888;">{{ "verbunden" if g.verbunden else "nicht verbunden – PS-Taste drücken" }}</small>
+        {% if g.verbunden %}{% for a in controller_akku() %} <b style="color:{{ '#c62828' if a.prozent < 20 and not a.laedt else '#2e7d32' }};">🔋 {{ a.prozent }} %{{ " ⚡ lädt" if a.laedt }}</b>{% endfor %}{% endif %}</span>
       <input type="hidden" name="mac" value="{{ g.mac }}">
       <button type="submit" class="klein" style="width:auto; margin:0;">🗑️ Entfernen</button>
     </form>{% endfor %}
@@ -59,7 +69,8 @@
     .pt-kreuz span, .pt-knopf { display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #eee; font-size: 1.1rem; }
     .pt-knopf { min-width: 40px; height: 34px; padding: 0 8px; }
     .pt-an { background: #ffd84a !important; }
-    .pt-balken { width: 120px; height: 16px; background: #eee; border-radius: 8px; overflow: hidden; }
+    .pt-balken { display: inline-block; vertical-align: middle; width: 120px; height: 16px; background: #eee; border-radius: 8px; overflow: hidden; }   /* 02.12.2026: inline-block, sonst unsichtbar (Papa) */
+    .pt-weg { opacity: .45; font-size: .8rem; }
     .pt-balken i { display: block; height: 100%; width: 0; background: #ffb300; }
     #padRoh { font-family: monospace; font-size: .78rem; color: #666; word-break: break-all; }
   </style>
@@ -75,7 +86,7 @@
       <div><span class="pt-knopf" data-k="4">L1</span> <span class="pt-knopf" data-k="5">R1</span></div>
       <div>L2 <span class="pt-balken"><i id="ptL2"></i></span></div>
       <div>R2 <span class="pt-balken"><i id="ptR2"></i></span></div>
-      <div><span class="pt-knopf" data-k="8">Share</span> <span class="pt-knopf" data-k="9">Options</span> <span class="pt-knopf" data-k="16">PS</span> <span class="pt-knopf" data-k="17">Touchpad</span></div>
+      <div><span class="pt-knopf" data-k="8">Share</span> <span class="pt-knopf" data-k="9">Options</span> <span class="pt-knopf" data-k="16">PS</span> <span class="pt-knopf" data-k="17" id="ptTouch">Touchpad</span></div>
     </div>
   </div>
   <p id="padRoh"></p>
@@ -106,6 +117,9 @@
         var kreuz = { o: gedr(12) || h.o, u: gedr(13) || h.u, l: gedr(14) || h.l, r: gedr(15) || h.r };
         box.querySelectorAll("[data-r]").forEach(function (e) { e.classList.toggle("pt-an", !!kreuz[e.dataset.r]); });
         box.querySelectorAll("[data-k]").forEach(function (e) { e.classList.toggle("pt-an", gedr(+e.dataset.k)); });
+        // 02.12.2026 (Papa: „Touchpad – kommt nix“): unter Linux gibt der Browser das Touchpad nicht weiter (eigenes Gerät)
+        var tp = document.getElementById("ptTouch");
+        if (g.buttons.length <= 17 && !tp.classList.contains("pt-weg")) { tp.classList.add("pt-weg"); tp.textContent = "Touchpad – kann der Browser nicht lesen"; }
         document.getElementById("ptL2").style.width = Math.round(((g.buttons[6] || {}).value || 0) * 100) + "%";
         document.getElementById("ptR2").style.width = Math.round(((g.buttons[7] || {}).value || 0) * 100) + "%";
         roh.textContent = "Achsen: " + Array.prototype.map.call(g.axes, function (v, j) { return j + "=" + v.toFixed(2); }).join(" ") +

@@ -33,7 +33,12 @@ Browser. **Keine Cloud. Kein Abo. Keine Werbung.** Alles läuft auf einem kleine
 
 ## 🚀 Updates – was ist neu?
 
+### 02.12.2026 – Akku-Sparwunder 💤🎮
+- 💤 **Der Controller schläft von selbst ein!** 5 Minuten keine Taste, kein Stick – zack, Verbindung getrennt, Controller aus, Akku gerettet. PS-Taste drücken, weiter geht’s. Einstellbar: 5, 10, 15 Minuten oder nie.
+- 🎚️ **Tastentest verbessert:** L2 und R2 zeigen jetzt sichtbar, wie fest du drückst.
+
 ### 01.12.2026 – butterweich & kabellos 🧈🎮
+- 🔋 **Controller-Akku immer im Blick!** In der Spielleiste und unter System & Wartung → Controller steht jetzt der Ladestand – grün, gelb, und rot mit 🪫 unter 20 %. Nie wieder mitten im Bosskampf überrascht!
 - 🎮 **Steuerkreuz im Cockpit!** Die Pfeiltasten sitzen jetzt unten in der Spielleiste – nichts verdeckt mehr Uhr oder Aus-Knopf. Und die Stimme spricht ab sofort ganz dezent: nur Ton, keine Einblendung mehr.
 - 🏍️ **LeuchtBikes im Neon-Gitter-Look!** Pechschwarze Arena mit glühendem Raster, Lichtwände mit Schattenkante und weißem Kern, lange Leucht-Maschinen mit Radringen – und beim Crash ein Lichtring. Science-Fiction pur, mitten im Wohnzimmer!
 - ⏱️ **Fair Play mit Extra-Zeit!** Wer sich mit Sternen Spielzeit dazukauft, landet in einer eigenen Bestenliste „mit Extra-Zeit“ – die normale Rangliste bleibt blitzsauber. Zwei Wettbewerbe, doppelter Ehrgeiz!

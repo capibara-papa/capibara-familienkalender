@@ -1355,9 +1355,10 @@
         '<div class="sl-box"><div class="sl-k">Punkte</div><div class="sl-punkte" data-f="punkte">0</div></div>' +
         '<div class="sl-box" data-f="lebenBox"><div class="sl-k">Leben</div><div class="sl-leben" data-f="leben"></div></div>' +
         '<div class="sl-box"><div class="sl-k">Rang</div><div class="sl-rang" data-f="rang">–</div><div class="sl-klein" data-f="rekord"></div></div>' +
-        '<div class="sl-box" data-f="kontoBox" style="display:none"><div class="sl-k">Mein Konto</div><div class="sl-rang" data-f="konto"></div><div class="sl-klein" data-f="eingeloest"></div></div>';
+        '<div class="sl-box" data-f="kontoBox" style="display:none"><div class="sl-k">Mein Konto</div><div class="sl-rang" data-f="konto"></div><div class="sl-klein" data-f="eingeloest"></div></div>' +
+        '<div class="sl-box" data-f="akkuBox" style="display:none"><div class="sl-k">Controller-Akku</div><div class="sl-rang" data-f="akku"></div></div>';
       leisteDaten = null; leisteAlt = -1; leisteGesamt = SPIEL_MINUTEN * 60;
-      leisteHolen();
+      leisteHolen(); akkuHolen();
     }
     var leisteGesamt = 300;
     function leisteHolen() {
@@ -1365,6 +1366,18 @@
       fetch(q, { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { if (spielStopp && d && d.ok) { leisteDaten = d; } }).catch(function () {});
     }
     function leisteFeld(n) { return leiste.querySelector('[data-f="' + n + '"]'); }
+    // 01.12.2026 (Papa: „Akkustand vom Controller anzeigen“): nur wenn der Controller-Schalter an ist; alle 60 s neu
+    var akkuZuletzt = 0;
+    function akkuHolen() {
+      if (!PAD_AN) { return; }
+      akkuZuletzt = Date.now();
+      fetch("/system/controller/akku.json", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+        var box = leisteFeld("akkuBox"), a = d && d.akkus && d.akkus[0]; if (!box) { return; }
+        box.style.display = a ? "" : "none"; if (!a) { return; }
+        var f = leisteFeld("akku"); f.textContent = (a.laedt ? "⚡ " : a.prozent < 20 ? "🪫 " : "🔋 ") + a.prozent + " %";
+        f.style.color = a.prozent < 20 && !a.laedt ? "#ff6b6b" : a.prozent < 50 ? "#ffd84a" : "#7be38f";
+      }).catch(function () {});
+    }
     function leisteStellen(rest, st) {
       if (!leiste.firstChild) { return; }
       var z = leisteFeld("zeit"); z.textContent = Math.floor(rest / 60) + ":" + String(rest % 60).padStart(2, "0"); z.classList.toggle("knapp", rest <= 30);
@@ -1476,6 +1489,7 @@
         if (!hgLein._stopp || hgLein.style.opacity !== "1") { spielBeenden(false); return; }   // 29.11.2026: Szene weg → Spiel aus
         var rest = Math.max(0, Math.ceil((spielEnde - Date.now()) / 1000)), st = HG.stand ? HG.stand() : { punkte: 0, leben: null, gameover: 0 };
         leisteStellen(rest, st);   // 01.12.2026: Spielleiste links
+        if (Date.now() - akkuZuletzt > 60000) { akkuHolen(); }
         spielUhr.textContent = "🎮 " + Math.floor(rest / 60) + ":" + String(rest % 60).padStart(2, "0") + "  ·  ⭐ " + st.punkte +
           (st.leben !== null ? "  ·  " + "❤️".repeat(Math.max(0, st.leben)) + "🖤".repeat(Math.max(0, 3 - Math.max(0, st.leben))) : "");
         if (st.gameover !== letzterGO) { letzterGO = st.gameover;   // 29.11.2026: Meldung höchstens alle 2 s, Fenster nur 3 s
