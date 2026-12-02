@@ -430,7 +430,10 @@ europäisches Recht zugeschnitten und schließt die Haftung so weit aus, wie das
 Du darfst alles nutzen, ändern und weitergeben. Wer es verbessert und weitergibt, muss seine Verbesserungen
 ebenfalls offenlegen – so bleibt das Projekt für alle offen.
 
-Die Capibara-Bilder wurden mit ChatGPT erstellt und dürfen im Rahmen dieses Projekts verwendet werden.
+**Alles Eigene steht unter dieser einen Lizenz:** Code, Tests, Doku, die Capibara-Bilder (erstellt mit ChatGPT)
+und die 3D-Druckdateien. Ein paar fertige Fremd-Bausteine (z. B. für QR-Codes und Animationen) behalten ihre eigene,
+freie Lizenz (MIT, Apache-2.0, BSD, Unicode), die mit der EUPL verträglich ist. Den Lizenztext legen wir jeweils mit bei.
+Die komplette Liste steht in [`LIZENZEN.md`](LIZENZEN.md).
 
 ---
 ---
@@ -474,6 +477,6 @@ Favourites: **Cookie Hedgehog**, **Light Bikes** and **Water Sort**.
 **Join in:** ideas, bug reports and modules are welcome – you don’t have to be a pro (I’m not either). Plain-language
 issues are perfect. AI-assisted pull requests are welcome, as long as you say so.
 
-**License:** EUPL-1.2. The UI is currently German only.
+**License:** EUPL-1.2 for everything made for this project (code, tests, docs, capybara pictures, 3D files). A few bundled third-party libraries keep their own free licenses (MIT, Apache-2.0, BSD, Unicode) – see [`LIZENZEN.md`](LIZENZEN.md). The UI is currently German only.
 
 > 🚧 **Status:** the code is here, but the install guide hasn’t been tested on a fresh machine yet – please open an issue if something doesn’t work.

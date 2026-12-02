@@ -1,5 +1,9 @@
 # 📡 Radar-Gehäuse zum Selberdrucken
 
+> 🤖 **Offen und ehrlich:** Den Bauplan (OpenSCAD), die Druckdateien und diese Anleitung hat Claude (KI von Anthropic)
+> in meinem Auftrag und nach meinen Anweisungen gebaut. Die Idee, die Wünsche und die Entscheidungen kamen von mir.
+> **Lizenz:** EUPL-1.2 wie das ganze Projekt, siehe [`LIZENZEN.md`](../../LIZENZEN.md).
+
 Ein kleines, flaches Gehäuse für das Radar **HLK-LD2410C** mit USB-Adapter **CP2102** – und die USB-Verlängerung
 steckt **innen**, damit niemand das Radar aus Versehen abzieht.
 
