@@ -237,7 +237,7 @@ def neu_wandbildschirm():
     except Exception:
         mm = "unbekannt"
     zeilen.append({"symbol": "📐", "titel": "Auflösung", "wert": str(mm).split("@")[0].replace("x", " × "), "link": "/system"})
-    zeilen.append({"symbol": "⚡", "titel": "Leistung", "wert": "sparsam (kühler)" if kiosk_sparsam() else "volle Leistung", "link": "/system"})
+    zeilen.append({"symbol": "⚡", "titel": "Leistung", "wert": "❄️ ganz ruhig" if A.app.jinja_env.globals["kiosk_ruhig"]() else "sparsam (kühler)" if kiosk_sparsam() else "volle Leistung", "link": "/system"})
     n = A.nacht_einstellungen()
     nacht = (f"{n['von']}–{n['bis']} Uhr · " + ({"aus": f"Monitor aus nach {n['aus_min']} Min.", "dimmen": "gedimmt"}.get(n["modus"], n["modus"]))) if n["an"] else "aus"
     zeilen.append({"symbol": "🌙", "titel": "Nachtmodus", "wert": nacht, "link": "/fotos"})
@@ -598,9 +598,10 @@ SCHONER_BEWEGUNG = {"aus": "🚫 aus", "leicht": "🌊 leicht", "deutlich": "�
 
 
 def schoner_bewegung():
-    """Bewegung der Fotos im Bildschirmschoner (für die ganze Familie). Standard: leicht."""
+    """Bewegung der Fotos im Bildschirmschoner (für die ganze Familie). Standard seit 03.12.2026: aus
+    (Papa: „Bildschirmschoner Fotos Bewegung ausschaltbar machen und auf aus stellen“)."""
     w = A._einst_wert("schoner_bewegung")
-    return w if w in SCHONER_BEWEGUNG else "leicht"
+    return w if w in SCHONER_BEWEGUNG else "aus"
 
 
 A.app.jinja_env.globals.update(schoner_bewegung=schoner_bewegung, schoner_bewegung_wahl=SCHONER_BEWEGUNG)
@@ -822,6 +823,10 @@ def neu_bewegung_stand():
         return jsonify(_BEWEGUNG_PUFFER["daten"])
     try:
         z = _ha_lesen("/api/states/" + e["sensor"])
+        # 03.12.2026 (Papa „j“): Melder nicht angeschlossen/Batterie leer → HA meldet „unavailable“. Das ist „weiß nicht“,
+        # NICHT „niemand da“ – sonst geht der Bildschirm nach ein paar Minuten aus und nie mehr von selbst an (wie beim Radar).
+        if (z or {}).get("state") in ("unavailable", "unknown", None):
+            return jsonify({"fehler": "Bewegungsmelder nicht erreichbar"})
         seit = (_datetime.now().astimezone() - _datetime.fromisoformat(z["last_changed"])).total_seconds()
         daten = {"bewegung": z.get("state") == "on", "seit": max(0, int(seit)), "minuten": e["minuten"]}
     except Exception:

@@ -254,11 +254,61 @@ def neu_spiele_einstellungen():
         return redirect("/login")
     if not current_user.ist_eltern:
         abort(403)
-    return render_template("neu_spiele_einst.html", spiele_an=N.bereich_an_roh("spiele"))
+    return render_template("neu_spiele_einst.html", spiele_an=N.bereich_an_roh("spiele"), sz=N.spielfenster())
+
+
+@A.app.route("/spielfenster.json")
+def neu_spielfenster_json():
+    """03.12.2026: für den Wächter am Wandbildschirm (69_spielfenster.js) – nur „erlaubt ja/nein“, nichts Persönliches.
+    Pfad bewusst nicht unter /spiele (der wäre bei „Spiele aus“ gesperrt)."""
+    import neu_funktionen as N
+    return jsonify({"erlaubt": N.bereich_an("spiele")})
+
+
+@A.app.route("/einstellungen/spielfenster", methods=["POST"])
+def neu_spielfenster_setzen():
+    """03.12.2026 (Papa: „ab 18:30 keine Spiele mehr … variabel einstellbar … die Spiele für heute“): nur Eltern."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from flask import abort, flash, redirect
+    import neu_funktionen as N
+    if not current_user.is_authenticated:
+        return redirect("/login")
+    if not current_user.ist_eltern:
+        abort(403)
+    def _heute():
+        return datetime.now(ZoneInfo("Europe/Berlin")).date().isoformat()
+    aktion = request.form.get("aktion", "speichern")
+    con = db.verbindung()
+    try:
+        if aktion == "heute_aus":
+            con.execute("INSERT OR REPLACE INTO einstellungen (schluessel, wert) VALUES ('spiele_fenster_heute_aus', ?)",
+                        (_heute(),))
+            flash("⛔ Für heute keine Spiele mehr – ab morgen wieder wie eingestellt.")
+        elif aktion == "heute_wieder":
+            con.execute("DELETE FROM einstellungen WHERE schluessel = 'spiele_fenster_heute_aus'")
+            flash("▶️ Spiele heute wieder erlaubt (im Spielfenster).")
+        else:
+            roh_bis, roh_von = (request.form.get("bis") or "").strip(), (request.form.get("von") or "").strip()
+            bis, von = N._hhmm(roh_bis), N._hhmm(roh_von)
+            if (roh_bis and not bis) or (roh_von and not von):
+                flash("⚠️ Bitte die Uhrzeit als HH:MM eingeben, z. B. 18:30.")
+                return redirect("/einstellungen/spiele")
+            for k, v in (("spiele_fenster_bis", bis), ("spiele_fenster_von", von)):
+                if v:
+                    con.execute("INSERT OR REPLACE INTO einstellungen (schluessel, wert) VALUES (?, ?)", (k, v))
+                else:
+                    con.execute("DELETE FROM einstellungen WHERE schluessel = ?", (k,))
+            flash(f"🕡 Spielfenster: Spiele bis {bis} Uhr, wieder ab {von or '06:00'} Uhr." if bis else "🕡 Keine Abend-Sperre für Spiele.")
+        con.execute("UPDATE test003_live SET zaehler = zaehler + 1 WHERE id = 1")   # Wandbildschirm gleich auffrischen
+        con.commit()
+    finally:
+        con.close()
+    return redirect("/einstellungen/spiele")
 
 
 A.EINST_TEXTE["/einstellungen/spiele"] = "🎮 Spiele im Bildschirmschoner: alle an/aus und jedes Spiel einzeln ab- oder anwählen."
-N_STICH = "spiele spiel games abschalten ausschalten einzeln bildschirmschoner schoner bowling snake tetris klötzchen keks igel leuchtbikes controller"
+N_STICH = "spielfenster uhrzeit abends 18:30 sperre heute spiele spiel games abschalten ausschalten einzeln bildschirmschoner schoner bowling snake tetris klötzchen keks igel leuchtbikes controller"
 try:
     from neu_funktionen import STICHWORTE as _ST
     _ST["/einstellungen/spiele"] = N_STICH

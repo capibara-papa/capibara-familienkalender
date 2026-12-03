@@ -46,6 +46,16 @@
     try { if (e.viewTransition && sessionStorage.getItem("schnellRein")) { e.viewTransition.skipTransition(); } } catch (x) {}
   });
   // Schritt 216: Turbo umschalten (Eltern) und Seite neu laden
-  function turboUmschalten() {
-    fetch("/turbo", { method: "POST", credentials: "same-origin" }).then(function () { location.reload(); });
+  // 03.12.2026 (Papa: „konnte den Turbo nicht aktivieren“): sofort sichtbar umschalten, bis zum Neuladen gesperrt,
+  // Wunsch-Zustand mitschicken – ein zweiter Tipp während des Ladens schaltet nicht mehr zurück.
+  var turboLaeuft = false;
+  function turboUmschalten(knopf) {
+    if (turboLaeuft) { return; }
+    turboLaeuft = true;
+    var an = !document.documentElement.classList.contains("turbo");
+    document.querySelectorAll(".turbo-zeile, .wm-schalter-turbo").forEach(function (k) { k.classList.toggle("an", an); });
+    var f = new FormData(); f.append("an", an ? "1" : "0");
+    fetch("/turbo", { method: "POST", credentials: "same-origin", body: f, headers: { "X-Turbo": "1" } })
+      .then(function () { location.reload(); }).catch(function () { location.reload(); });
   }
+  window.turboUmschalten = turboUmschalten;

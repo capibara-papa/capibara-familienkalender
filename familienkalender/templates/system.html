@@ -78,9 +78,13 @@
     <form method="post" action="/system/kiosk-leistung" style="margin:14px 0 6px; padding:10px; border-radius:12px; background:var(--flaeche); text-align:left;">
       <label style="margin:0 0 4px; font-weight:bold;">⚡ Leistung des Wandbildschirms</label>
       <select name="leistung" onchange="this.form.submit()">
-        <option value="spar" {% if kiosk_sparsam() %}selected{% endif %}>🌿 Sparsam – kühler und leiser (empfohlen)</option>
-        <option value="voll" {% if not kiosk_sparsam() %}selected{% endif %}>🚀 Volle Leistung – flüssigere Hintergründe, NUC wird warm</option>
+        {% set st = kiosk_leistung_stufe() %}
+        <option value="ruhig" {% if st == "ruhig" %}selected{% endif %}>❄️ Ganz ruhig – am kühlsten (empfohlen)</option>
+        <option value="spar" {% if st == "spar" %}selected{% endif %}>🌿 Sparsam – Animationen laufen ruckelnd weiter</option>
+        <option value="voll" {% if st == "voll" %}selected{% endif %}>🚀 Volle Leistung – flüssigere Hintergründe, NUC wird warm</option>
       </select>
+      <small style="color:#777;">❄️ Ganz ruhig: Nach 30 Sekunden ohne Tippen bleiben alle Animationen und der Hintergrund einfach stehen –
+        sieht genauso aus, nur ohne Bewegung. Ein Tipp, und alles bewegt sich wieder. Bildschirmschoner und Spiele laufen ganz normal.</small>
     </form>
     {# 23.11.2026: Nachricht an die Eltern beim Ausschalten/Neustart (auch am Ein/Aus-Knopf) – ab Werk an #}
     <form method="post" action="/system/aus-meldung" style="margin:14px 0 6px; padding:10px; border-radius:12px; background:var(--flaeche); text-align:left;">

@@ -6,6 +6,19 @@
     <input name="name" placeholder="Dein Name (z. B. Mama)" required>
     <input name="benutzername" placeholder="Benutzername (ohne Leerzeichen)" required>
     <input name="passwort" type="password" placeholder="Passwort (mind. 6 Zeichen)" required>
+    {# 03.12.2026 (Papa: „beim Einrichten … an oder aus“): Wandbildschirm gleich richtig einstellen – später änderbar #}
+    <label style="margin-top:12px;">⚡ Wandbildschirm</label>
+    <select name="leistung">
+      <option value="ruhig" selected>❄️ Ganz ruhig – am kühlsten (empfohlen)</option>
+      <option value="spar">🌿 Sparsam</option>
+      <option value="voll">🚀 Volle Leistung</option>
+    </select>
+    <label style="margin-top:12px;">👀 Bewegungsmelder / 📡 Radar</label>
+    <select name="bewegung">
+      <option value="aus" selected>Aus – ich habe (noch) keinen angeschlossen</option>
+      <option value="an">An – Melder suche ich danach unter Wandbildschirm aus</option>
+    </select>
+    <small style="color:#777;">Beides kannst du jederzeit ändern: System &amp; Wartung → ⚡ Leistung bzw. Wandbildschirm → 👀 Bewegungsmelder.</small>
     <button type="submit">Konto anlegen</button>
   </form>
 </div>

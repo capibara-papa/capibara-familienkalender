@@ -441,7 +441,7 @@
   var welten = [], letzt = 0;
   function ruht() {
     var h = document.documentElement;
-    return document.hidden || h.classList.contains("schoner-an") || h.classList.contains("nacht-an");
+    return document.hidden || h.classList.contains("schoner-an") || h.classList.contains("nacht-an") || h.classList.contains("still-jetzt");   // 03.12.: ❄️ Ganz ruhig
   }
   function finden() {
     document.querySelectorAll("canvas.sticki-welt").forEach(function (l) {

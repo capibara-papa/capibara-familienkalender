@@ -7,6 +7,8 @@
   "Oben: ALLE Spiele an oder aus. Aus = kein 🎮-Knopf, keine Spiele in der Auswahl – für alle.",
   "Unten: jedes Spiel einzeln. Ohne Haken taucht es nirgends mehr auf (nicht im Schoner-Wechsel, nicht in der Spielauswahl).",
   "Am Wandbildschirm wirkt die Änderung beim nächsten Seitenwechsel bzw. wenn der Bildschirmschoner das nächste Mal startet.",
+  "🕡 Spielfenster: ab der „bis“-Uhrzeit (z. B. 18:30) gibt es keine Spiele mehr – auch nicht im Bildschirmschoner. Ein laufendes Spiel wird spätestens nach 30 Sekunden beendet. Ab der „wieder ab“-Uhrzeit geht es weiter.",
+  "„⛔ Heute keine Spiele mehr“ sperrt sofort bis morgen früh.",
   "Blau markierte Spiele lassen sich gut mit dem 🎮 Controller steuern (System & Wartung → Controller)."
 ] %}{% include "neu_hilfe.html" %}{% endwith %}
 
@@ -18,6 +20,26 @@
     <input type="hidden" name="zurueck" value="/einstellungen/spiele">
     <input type="hidden" name="an" value="{{ '0' if spiele_an else '1' }}">
     <button type="submit" style="width:auto;">{{ "⏸ Alle Spiele ausschalten" if spiele_an else "▶️ Spiele einschalten" }}</button>
+  </form>
+</div>
+
+{# 03.12.2026 (Papa: „ab 18:30 keine Spiele mehr … variabel einstellbar … die Spiele für heute“) #}
+<div class="karte" id="spZeit">
+  <h2>🕡 Spielfenster – wann darf gespielt werden?</h2>
+  <p>{% if not spiele_an %}Die Spiele sind ganz ausgeschaltet (oben).
+     {% elif sz.heute_aus %}⛔ <b>Heute keine Spiele mehr</b> – ab morgen {{ sz.von }} Uhr wieder.
+     {% elif not sz.erlaubt %}🌙 <b>Gerade keine Spiele</b> – das Spielfenster ist zu, wieder ab {{ sz.von }} Uhr.
+     {% elif sz.bis %}✅ Spiele erlaubt bis <b>{{ sz.bis }} Uhr</b>.
+     {% else %}✅ Spiele ohne Uhrzeit-Sperre.{% endif %}</p>
+  <form method="post" action="/einstellungen/spielfenster" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin:0 0 10px;">
+    <label style="margin:0;">Spiele erlaubt bis<br><input type="time" name="bis" value="{{ sz.bis }}" style="width:auto;"></label>
+    <label style="margin:0;">wieder ab<br><input type="time" name="von" value="{{ sz.von }}" style="width:auto;"></label>
+    <button type="submit" name="aktion" value="speichern" style="width:auto; margin:0;">💾 Speichern</button>
+  </form>
+  <small style="color:#777;">„bis“ leer lassen = keine Abend-Sperre.</small>
+  <form method="post" action="/einstellungen/spielfenster" style="margin:10px 0 0;">
+    {% if sz.heute_aus %}<button type="submit" name="aktion" value="heute_wieder" style="width:auto;">▶️ Heute doch wieder Spiele</button>
+    {% else %}<button type="submit" name="aktion" value="heute_aus" style="width:auto;">⛔ Heute keine Spiele mehr</button>{% endif %}
   </form>
 </div>
 

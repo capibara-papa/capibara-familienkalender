@@ -18,7 +18,7 @@ Gebaut hat ihn eine KI. Ich habe gesagt, was ich will, und so lange „nee, ande
 > durchgespielt – wer es ausprobiert, schreibt gern ein Issue, wenn es irgendwo hakt.
 
 
-🚀 **Neu:** Der Controller zeigt seinen Akku und schläft nach 5 Minuten Ruhe von selbst ein → [alle Updates ganz unten](#-updates--was-ist-neu)
+🚀 **Neu:** 🕡 Spielfenster – ab 18:30 ist Spiele-Feierabend, und Flugzeuge fliegen live über die Karte → [alle Updates ganz unten](#-updates--was-ist-neu)
 
 ---
 
@@ -378,6 +378,16 @@ kein fremder Name. Wenn dich ein Spiel an früher erinnert: genau das war der Pl
 ---
 
 ## 🚀 Updates – was ist neu?
+
+### 03.12.2026 – Umzug in die Küche 🍳📺
+- ❄️ **Neu: „Ganz ruhig“ – der Kalender als Kühlschrank-Kumpel!** 30 Sekunden niemand tippt? Zack, alle Endlos-Animationen und der Hintergrund halten an – das Bild sieht genauso schön aus, der Rechner chillt. Ein Tipp, und alles tanzt wieder. Schoner und Spiele laufen ungebremst. Ab Werk an!
+- ⚡ **Turbo-Schalter reagiert sofort!** Ein Tipp – er springt um und bleibt so, auch wenn man vor Ungeduld nochmal draufhaut. 😄
+- 🛠️ **Einrichtung fragt jetzt gleich:** Wie viel Leistung? Bewegungsmelder an oder aus? Fertig eingestellt ab Minute eins.
+- 🕡 **Spielfenster – Feierabend für die Spiele!** Die Eltern legen fest, bis wann gespielt werden darf (z. B. 18:30) und ab wann es morgens wieder losgeht. Danach: kein 🎮, keine Spiel-Szenen im Bildschirmschoner – und ein laufendes Spiel endet binnen 30 Sekunden. Plus der Rettungsknopf **„⛔ Heute keine Spiele mehr“**. Familienfrieden per Klick!
+- ✈️ **Mamas Flieger LIVE auf der Karte!** Flug-Termin antippen – das Flugzeug fliegt über die Karte und rückt alle 30 Sekunden weiter, mit Höhe, Tempo und Restkilometern. Neue Quelle [adsb.fi](https://adsb.fi/) findet das Flugzeug sogar, wenn die Lufthansa mit Geheim-Rufzeichen wie „DLH5CH“ funkt. Radar-Feeling in der Küche!
+- 🧱 **Aufgeräumt bis in die Ecken:** Die ganze untere Kachelreihe ist jetzt einheitlich eckig, die Tageskästen satt und deckend auf tiefschwarzem Grund. Klare Kante!
+- 🖼️ **Schoner-Fotos ganz entspannt:** Die Fotos stehen jetzt ruhig (Bewegung lässt sich wieder einschalten) und werden nie größer gezogen, als sie sind – gestochen scharf statt pixelig.
+- 🛡️ **Bildschirm bleibt wach, wenn der Melder schläft!** Ist der Bewegungsmelder nicht angeschlossen oder die Batterie leer, schaltet er die Wand nicht mehr aus – sobald er wieder funkt, läuft alles automatisch. Plus Warnhinweis in den Einstellungen. Ausgefuchst!
 
 ### 02.12.2026 – Akku-Sparwunder 💤🎮
 - 💤 **Der Controller schläft von selbst ein!** 5 Minuten keine Taste, kein Stick – zack, Verbindung getrennt, Controller aus, Akku gerettet. PS-Taste drücken, weiter geht’s. Einstellbar: 5, 10, 15 Minuten oder nie.

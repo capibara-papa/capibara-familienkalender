@@ -924,6 +924,8 @@ def test_muell_tonnen_zuweisen_und_vorabend_aufgabe(leute):
     # Vorabend-Aufgabe nur, wenn eingeschaltet – und nur einmal
     e.post("/muell", data={"aktion": "erinnerung", "uhrzeit": "00:00"})
     con.execute("DELETE FROM einstellungen WHERE schluessel LIKE 'muell_aufgabe_%'"); con.commit()   # echte Erinnerung von heute nicht mitzählen
+    # 03.12.2026: am Vortag einer echten Gelbe-Tonne-Abfuhr steht die echte Aufgabe schon in der Kopie – nicht mitzählen
+    con.execute("DELETE FROM aufgaben WHERE titel = '🗑️ Gelbe Tonne rausstellen' AND beschreibung LIKE ?", (f"Am {morgen:%d.%m.}%",)); con.commit()
     assert N.muell_aufgaben_anlegen() == []
     e.post("/muell", data={"aktion": "erinnerung", "uhrzeit": "00:00", "erinnerung": "1", "aufgabe": "1"})
     jetzt = datetime.combine(date.today(), datetime.min.time()).replace(hour=19)
@@ -1269,14 +1271,19 @@ def test_flugnummer_fluginfo(monkeypatch):
     jetzt = datetime.now()
     class Antwort:
         def raise_for_status(self): pass
-        def json(self): return {"states": [["3c6444", "DLH1128 ", "Germany", 0, 0, 5.1, 45.2, 11000, False, 230, 220, 0, None, 11300]]}
+        status_code = 200
+        def __init__(self, d=None): self.d = d
+        def json(self): return self.d or {"states": [["3c6444", "DLH1128 ", "Germany", 0, 0, 5.1, 45.2, 11000, False, 230, 220, 0, None, 11300]]}
     import requests
     gefragt = []
-    monkeypatch.setattr(requests, "get", lambda url, params=None, **k: gefragt.append(params) or Antwort())
+    # 03.12.2026: adsb.fi wird zuerst gefragt – hier findet es nichts, dann springt OpenSky ein
+    monkeypatch.setattr(requests, "get", lambda url, params=None, **k: Antwort({"ac": []}) if "adsb.fi" in url
+                        else (gefragt.append(params) or Antwort()))
     N._OPENSKY.update(zuletzt=0.0, cache={})
+    N._ADSBFI.update(zuletzt=0.0, cache={})
     j = c.get(f"/flug/info.json?nr=LH 1128&von=FRA&nach=BCN&start={(jetzt - timedelta(minutes=30)).isoformat(timespec='minutes')}"
               f"&ende={(jetzt + timedelta(minutes=60)).isoformat(timespec='minutes')}").get_json()
-    assert j["live"]["lat"] == 45.2 and j["live"]["kmh"] == 828 and j["live"]["hoehe_m"] == 11300
+    assert j["live"]["lat"] == 45.2 and j["live"]["kmh"] == 828 and j["live"]["hoehe_m"] == 11300 and j["live"]["quelle"] == "OpenSky"
     assert gefragt and gefragt[0]["lamin"] < 41.3 and gefragt[0]["lamax"] > 50   # nur der Kartenausschnitt der Strecke
     w = anmelden(_leute()["eltern"][0]).get("/woche").data.decode()
     assert "/static/termin_ansehen.js" in w and 'data-start="' in w and 'querySelectorAll("dialog[open]")' in w   # 24.11.: gemeinsamer Baustein
@@ -1639,12 +1646,15 @@ def test_eingebundene_termine_alle_angaben(leute):
 def test_schoner_fotos_bewegen_sich(leute):
     import neu_funktionen as N
     e = _pin(anmelden(leute["eltern"][0]))
-    assert N.schoner_bewegung() == "leicht"
+    assert N.schoner_bewegung() == "aus"                       # 03.12.2026: Standard aus (Papa)
+    s = e.get("/woche").data.decode()
+    assert 'var BEWEGUNG = "aus"' in s and "object-fit:scale-down" in s   # Fotos nie größer ziehen
+    e.post("/meine-ansicht", data={"aktion": "darstellung", "schoner_bewegung": "leicht"})
     assert 'var BEWEGUNG = "leicht"' in e.get("/woche").data.decode()
     e.post("/meine-ansicht", data={"aktion": "darstellung", "schoner_bewegung": "deutlich"})
     assert 'var BEWEGUNG = "deutlich"' in e.get("/woche").data.decode()
     assert 'name="schoner_bewegung" value="deutlich" checked' in e.get("/gestaltung-familie").data.decode()
-    e.post("/meine-ansicht", data={"aktion": "darstellung", "schoner_bewegung": "leicht"})
+    e.post("/meine-ansicht", data={"aktion": "darstellung", "schoner_bewegung": "aus"})
 
 
 
@@ -4233,8 +4243,8 @@ def test_flightaware_flugdaten(leute, monkeypatch):
     gefragt = []
 
     def holen(url, **k):   # so antwortet AeroAPI (Zeiten in UTC), Beispiel LH 1347 Warschau → Frankfurt
-        if "opensky" in url:   # Live-Position (nur rund um den Flug) – hier nicht gezählt
-            return Antwort({"states": []})
+        if "opensky" in url or "adsb.fi" in url:   # Live-Position (nur rund um den Flug) – hier nicht gezählt
+            return Antwort({"states": [], "ac": []})
         gefragt.append((url, k.get("headers", {}).get("x-apikey"), k.get("params", {})))
         t = heute.isoformat()
         return Antwort({"flights": [
@@ -4301,8 +4311,8 @@ def test_airlabs_flugdaten_und_reserve(leute, monkeypatch):
     gefragt = []
 
     def holen(url, **k):
-        if "opensky" in url:   # Live-Position (nur rund um den Flug) – hier nicht gezählt
-            return Antwort({"states": []})
+        if "opensky" in url or "adsb.fi" in url:   # Live-Position (nur rund um den Flug) – hier nicht gezählt
+            return Antwort({"states": [], "ac": []})
         gefragt.append(url)
         if "airlabs" in url:   # echte AirLabs-Antwort (gekürzt), LH 1347 am 22.11.2026
             return Antwort({"response": {"flight_iata": "LH1347", "dep_iata": "WAW", "dep_terminal": "A", "dep_gate": "32",

@@ -19,6 +19,7 @@
         {% if raum %}<optgroup label="⭐ Melder im Raum (empfohlen)">{% for eid, name, zustand, k in raum %}{{ bw_option(eid, name, zustand, "⭐ ") }}{% endfor %}</optgroup>{% endif %}
         {% if kam %}<optgroup label="📷 Kameras (eher nicht – melden draußen / in anderen Zimmern)">{% for eid, name, zustand, k in kam %}{{ bw_option(eid, name, zustand, "") }}{% endfor %}</optgroup>{% endif %}
       </select></label>
+    {% for x in bws if x[0] == bw.sensor and bw.an and x[2] in ("unavailable", "unknown") %}<small style="color:#c62828;">⚠️ Der gewählte Melder ist gerade nicht erreichbar (nicht angeschlossen oder Batterie leer). Solange schaltet er den Bildschirm <b>nicht</b> aus – sobald er wieder funkt, läuft alles automatisch.</small>{% endfor %}
     {% if not bws %}<small style="color:#c62828;">Home Assistant meldet gerade keinen Bewegungsmelder (oder ist nicht erreichbar). Sobald der Sensor dort gekoppelt ist, steht er hier.</small>{% endif %}
     {% if rs is not none or bw.sensor == "radar" %}<small style="color:#666;">📡 Radar reagiert bis <b>{{ "%.1f"|format(bw.radar_cm / 100)|replace(".", ",") }} m</b> – einstellen unter System &amp; Wartung → <a href="/system/radar">📡 Radar</a>.</small>{% endif %}
     <label style="margin:0;">Ausschalten nach

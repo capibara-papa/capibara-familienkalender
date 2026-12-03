@@ -891,7 +891,7 @@
   // Schritt 172: Uhr läuft jetzt für alle Seiten in basis.html
 </script>
 <div id="schoner" style="display:none; position:fixed; inset:0; background:#000; z-index:9999; cursor:default;">
-  <img id="schonerBild" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; transition:opacity 1.2s; will-change:transform, opacity; backface-visibility:hidden; transform:translateZ(0);">
+  <img id="schonerBild" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:scale-down; opacity:0; transition:opacity 1.2s; will-change:transform, opacity; backface-visibility:hidden; transform:translateZ(0);">
   {# 29.11.2026 (Papa): Name des Spiels oben, durchscheinend in cooler Schrift – im Vorführ-Modus und beim Selbstspielen #}
   <div id="schonerSpielName" aria-hidden="true"></div>
   <div id="schonerInfo" style="display:none; position:absolute; z-index:5; left:16px; top:14px; max-width:60vw; color:#fff; font-size:.85rem; background:rgba(0,0,0,.45); padding:4px 10px; border-radius:8px;"></div>  {# test003 #}
@@ -2969,6 +2969,13 @@
   })();
 </script>
 
+{# 03.12.2026 (Papa: „unten nicht alle Kacheln eckig, einige rund“): ganze untere Reihe einheitlich eckig. :is(*, #…) gibt der
+   Regel das Gewicht einer Kennung – so gewinnt sie gegen „.unten-reihe > #flugKarte“ & Co. Runde Fotos/Knöpfe IN den Kacheln
+   sind keine direkten Kinder der Reihe und bleiben rund. #}
+<style>
+  html body .unten-reihe > :is(*, #_eckig), html body .unten-reihe > * > :is(.gb-kachel, #_eckig),
+  html body .unten-reihe :is(.kachel-innenrahmen, #_eckig) { border-radius: 0 !important; }
+</style>
 {# 17.11.2026 (Wunsch: „eine Besonderheit bei Mama und ihren Flugzeiten“): Flug-Karte unten bei den Karten #}
 <style>
   .unten-reihe > #flugKarte { flex: 0 0 240px; max-width: 240px; box-sizing: border-box; position: relative; overflow: hidden; border-radius: 16px;

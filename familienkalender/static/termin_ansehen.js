@@ -146,15 +146,46 @@
       var pos = null;
       if (f.live) {
         pos = [f.live.lat, f.live.lon];
-        var noch = f.nach ? Math.round(kmZwischen(f.live, f.nach)) : null;
-        status = f.live.boden ? "📡 Live: am Boden" : "📡 Live: " + f.live.hoehe_m.toLocaleString("de-DE") + " m Höhe · " + f.live.kmh + " km/h" +
-                 (noch !== null ? " · noch " + noch.toLocaleString("de-DE") + " km bis " + f.nach.stadt : "");
+        status = liveText(f.live, f);
       } else if (f.von && f.nach && anteil > 0 && anteil < 1) {
         pos = aufBogen(f.von, f.nach, anteil);
         if (f.live_gesucht) { status += " · live gerade nicht gefunden"; }
       }
-      if (status) { el("div", "flug-status", status); }
-      if (f.von && f.nach) { flugKarte(el("div", "flug-karte"), f, pos, !!f.live); }
+      var statusEl = status ? el("div", "flug-status", status) : null;
+      var karte = (f.von && f.nach) ? el("div", "flug-karte") : null;
+      if (karte) { flugKarte(karte, f, pos, !!f.live); }
+      // 03.12.2026: Quelle der Live-Position nennen und verlinken (Bedingung von adsb.fi)
+      var quelle = el("small", "flug-quelle"); quelle.style.color = "#778";
+      function quelleZeigen(l) {
+        quelle.textContent = "";
+        if (!l || !l.quelle) { return; }
+        quelle.appendChild(document.createTextNode("📡 Live-Position: "));
+        var a = document.createElement("a"); a.target = "_blank"; a.rel = "noopener";
+        a.href = l.quelle === "adsb.fi" ? "https://adsb.fi/" : "https://opensky-network.org/"; a.textContent = l.quelle;
+        quelle.appendChild(a);
+      }
+      quelleZeigen(f.live);
+      // 03.12.2026 (Papa: „Live-Funktion … mit Öffnen einer Karte“): solange das Fenster offen ist und der Flug im
+      // Live-Fenster liegt, alle 30 s die Position nachholen und nur Flugzeug + Statuszeile bewegen (Karte bleibt stehen).
+      if (f.live_gesucht) {
+        var nachfuehren = setInterval(function () {
+          var pp = document.getElementById("popup");
+          if (!box.isConnected || !pp || !pp.open) { clearInterval(nachfuehren); return; }
+          if (document.hidden) { return; }
+          fetch("/flug/info.json?" + q).then(function (r) { return r.json(); }).then(function (g) {
+            if (!g || !box.isConnected) { return; }
+            if (!g.live) {   // Gate 2: kein Live mehr → alten Live-Text nicht stehen lassen
+              if (statusEl && statusEl.textContent.indexOf("📡") === 0) { statusEl.textContent = "📡 live gerade nicht gefunden"; }
+              quelleZeigen(null);
+              return;
+            }
+            if (!statusEl) { statusEl = document.createElement("div"); statusEl.className = "flug-status"; box.insertBefore(statusEl, karte && karte.isConnected ? karte : quelle); }
+            statusEl.textContent = liveText(g.live, g);
+            quelleZeigen(g.live);
+            if (karte && karte._flugzeug) { karte._flugzeug(g.live); }
+          }).catch(function () {});
+        }, 30000);
+      }
       if (f.daten && !f.daten.fehler) {   // Stufe 2: echte Flugdaten vom eingerichteten Dienst
         var dd = f.daten, z = function (x) {
           if (!x) { return ""; }
@@ -182,6 +213,11 @@
         });
       }
     }).catch(function () { box.remove(); });
+  }
+  function liveText(l, f) {
+    var noch = f.nach ? Math.round(kmZwischen(l, f.nach)) : null;
+    return l.boden ? "📡 Live: am Boden" : "📡 Live: " + l.hoehe_m.toLocaleString("de-DE") + " m Höhe · " + l.kmh + " km/h" +
+           (noch !== null ? " · noch " + noch.toLocaleString("de-DE") + " km bis " + f.nach.stadt : "");
   }
   function kmZwischen(p, q) {
     var r = Math.PI / 180, a = Math.sin((q.lat - p.lat) * r / 2), b = Math.sin((q.lon - p.lon) * r / 2);
@@ -212,11 +248,18 @@
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 12, attribution: "© OpenStreetMap" }).addTo(k);
       L.polyline(bogen, { color: "#4f8cff", weight: 3, dashArray: "6 6" }).addTo(k);
       [f.von, f.nach].forEach(function (p) { L.circleMarker([p.lat, p.lon], { radius: 5, color: "#234", fillColor: "#fff", fillOpacity: 1 }).addTo(k).bindTooltip(p.iata, { permanent: true, direction: "top", offset: [0, -4] }); });
+      function symbol(kurs) {
+        return L.divIcon({ className: "flug-icon", html: '<span style="transform:rotate(' + (kurs - 45) + 'deg)">✈️</span>', iconSize: [26, 26] });
+      }
+      var flugzeug = null;
       if (pos) {
-        var kurs = live && f.live ? f.live.kurs : 0;
-        L.marker(pos, { icon: L.divIcon({ className: "flug-icon", html: '<span style="transform:rotate(' + (kurs - 45) + 'deg)">✈️</span>', iconSize: [26, 26] }) }).addTo(k)
+        flugzeug = L.marker(pos, { icon: symbol(live && f.live ? f.live.kurs : 0) }).addTo(k)
           .bindTooltip(live ? "live" : "laut Flugplan", { direction: "bottom" });
       }
+      div._flugzeug = function (l) {   // 03.12.2026: neue Live-Position (alle 30 s) – nur das Flugzeug wandert
+        if (!flugzeug) { flugzeug = L.marker([l.lat, l.lon], { icon: symbol(l.kurs) }).addTo(k).bindTooltip("live", { direction: "bottom" }); }
+        else { flugzeug.setLatLng([l.lat, l.lon]); flugzeug.setIcon(symbol(l.kurs)); flugzeug.setTooltipContent("live"); }
+      };
       k.fitBounds(L.latLngBounds(bogen).pad(0.35));
       setTimeout(function () { k.invalidateSize(); }, 50);
     }).catch(function () { div.remove(); });

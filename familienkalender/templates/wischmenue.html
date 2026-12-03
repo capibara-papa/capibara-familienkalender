@@ -64,7 +64,7 @@
     {% if current_user.ist_eltern %}<a class="wm-kachel" href="/termine"><span>📅</span>Termine</a>{% endif %}
   </div>
   {% if current_user.ist_eltern %}
-  <button type="button" class="wm-schalter{% if turbo_an() %} an{% endif %}" onclick="wmTurbo()"
+  <button type="button" class="wm-schalter wm-schalter-turbo{% if turbo_an() %} an{% endif %}" onclick="wmTurbo()"
           title="Turbo-Modus: keine Animationen, schlicht und schnell">
     <span>⚡ Turbo-Modus</span><span class="wm-pille" aria-hidden="true"></span></button>
   {% endif %}
@@ -121,6 +121,7 @@
   };
 
   window.wmTurbo = function () {  // Schnellschalter umschalten (nur Eltern) und Seite neu laden
+    if (window.turboUmschalten) { window.turboUmschalten(); return; }   // 03.12.2026: gleicher, gesperrter Weg
     fetch("/turbo", { method: "POST", credentials: "same-origin" })
       .then(function () { location.reload(); })
       .catch(function () { location.reload(); });

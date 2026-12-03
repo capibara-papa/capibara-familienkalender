@@ -449,7 +449,7 @@
     </div>
     {# test003 (Wunsch 16.11.): Fotos im Bildschirmschoner langsam bewegen (rein/raus zoomen, seitlich wandern) #}
     <div class="dm-zeile">
-      <div class="dm-name"><b>Bewegung der Fotos im Bildschirmschoner</b><br><small style="color:#777;">langsam hinein/hinaus zoomen und seitlich wandern</small></div>
+      <div class="dm-name"><b>Bewegung der Fotos im Bildschirmschoner</b><br><small style="color:#777;">langsam hinein/hinaus zoomen und seitlich wandern (Standard: aus). Fotos werden nie größer gezogen als sie sind.</small></div>
       <div>
         {% set sb = schoner_bewegung() %}
         {% for w, name in schoner_bewegung_wahl.items() %}

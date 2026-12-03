@@ -85,7 +85,8 @@
   // test003 (17.11.): Pi-Bildschirm (Kiosk) erkennen – dort gelten die sparsamen Einstellungen (weich ohne Ruckeln)
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) { document.documentElement.classList.add("kiosk"); window.KIOSK = true;
     // Pi: Sparmaßnahmen (am Pi gemessen); NUC/Intel: alles in vollem Takt
-    {% if kiosk_sparsam() %}document.documentElement.classList.add("kiosk-sparsam"); window.KIOSK_SPARSAM = true;{% endif %} }
+    {% if kiosk_sparsam() %}document.documentElement.classList.add("kiosk-sparsam"); window.KIOSK_SPARSAM = true;{% endif %}
+    {% if kiosk_ruhig() %}document.documentElement.classList.add("kiosk-ruhig");{% endif %} }
   window.PUNKTE_AN = {{ 'true' if punkte_an() else 'false' }};   // 29.11.2026: Modul „⭐ Punkte“ aus → Skripte zeigen kein ⭐
   // test003 (17.11., Wunsch „Countdowns stimmen nicht“): Übersichtsseiten bleiben am Pi tagelang offen – nach Mitternacht
   // waren Countdowns, „heute“ und das Kalenderblatt vom Vortag. Neuer Tag → neu laden, sobald 1 Minute niemand tippt.
@@ -102,6 +103,9 @@
     }, 30000);
   })();
 </script>
+<script src="{{ basis_js('68_ganz_ruhig') }}"></script>{# 03.12.2026: ❄️ Ganz ruhig – Stillstand nach 30 s ohne Tippen #}
+{% if ist_kiosk() %}<script>window.SPIELE_ERLAUBT = {{ 'true' if bereich_an('spiele') else 'false' }};</script>
+<script src="{{ basis_js('69_spielfenster') }}"></script>{# 03.12.2026: 🕡 Spielfenster – Spiele enden sofort #}{% endif %}
 {% if not ist_kiosk() %}
 <script>
   // 17.11.2026 (Wunsch): im Browser (Handy/PC) alles ohne Animation, stehende Emojis, schwarzer Hintergrund.

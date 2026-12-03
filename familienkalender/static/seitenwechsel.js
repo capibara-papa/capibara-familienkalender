@@ -409,6 +409,6 @@
     beobachter.forEach(function (o) { try { o.disconnect(); } catch (e) { /* egal */ } }); beobachter = [];
   }
   function alsGrund(fn) { var vor = aktiv; aktiv = 0; try { return fn(); } finally { aktiv = vor; } }
-  window.SW = { seiteRuhen: seiteRuhen, alsGrund: alsGrund, _aktiv: function () { return aktiv; }, _faellig: function () { neuLadenFaellig = true; }, seiteBeginn: seiteBeginn, seiteEnde: seiteEnde, aktiv: !!hatNav, neuLaden: function () { return laden(location.href, "reload"); }, auffrischen: auffrischen,
+  window.SW = { voll: voll, seiteRuhen: seiteRuhen, alsGrund: alsGrund, _aktiv: function () { return aktiv; }, _faellig: function () { neuLadenFaellig = true; }, seiteBeginn: seiteBeginn, seiteEnde: seiteEnde, aktiv: !!hatNav, neuLaden: function () { return laden(location.href, "reload"); }, auffrischen: auffrischen,
                 stand: function () { return { gen: gen, wechsel: wechsel, intervalle: intervalle.length, beobachter: beobachter.length }; } };
 })();

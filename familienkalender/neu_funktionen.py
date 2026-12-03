@@ -649,10 +649,43 @@ def bereich_an_roh(name):
         return True
 
 
+def _hhmm(w):
+    w = (w or "").strip()
+    import re as _r
+    return w if _r.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", w) else ""
+
+
+def spielfenster(jetzt=None):
+    """03.12.2026 (Papa: „ab 18:30 keine Spiele mehr … variabel einstellbar … die Spiele für heute“).
+    Einstellungen spiele_fenster_bis (HH:MM, leer = keine Abend-Sperre), spiele_fenster_von (wieder ab, Standard 06:00),
+    spiele_fenster_heute_aus (= heutiges Datum → heute keine Spiele mehr). Fenster über Mitternacht geht auch.
+    Deutsche Zeit (Europe/Berlin). Eine einzige Datenbank-Abfrage (bereich_an läuft bei jeder Anfrage)."""
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo
+    jetzt = jetzt or _dt.now(ZoneInfo("Europe/Berlin"))
+    try:
+        w = A.K.lesen_viele("spiele_fenster_")
+    except Exception:
+        w = {}
+    bis, von = _hhmm(w.get("spiele_fenster_bis")), _hhmm(w.get("spiele_fenster_von")) or "06:00"
+    heute_aus = (w.get("spiele_fenster_heute_aus") or "") == jetzt.date().isoformat()
+    uhr = jetzt.strftime("%H:%M")
+    if not bis or bis == von:
+        im_fenster = True
+    elif von < bis:
+        im_fenster = von <= uhr < bis
+    else:                      # über Mitternacht (z. B. bis 02:00, wieder ab 10:00)
+        im_fenster = uhr >= von or uhr < bis
+    return {"von": von, "bis": bis, "heute_aus": heute_aus, "erlaubt": im_fenster and not heute_aus}
+
+
 def bereich_an(name):
     """Bereich wirklich an? Eigener Schalter UND (falls in module_liste „braucht“ steht) der Bereich, an dem er hängt –
-    29.11.2026: Punkte aus ⇒ Belohnungen (Beloni, Podest, /punkte) rechnerisch mit aus."""
+    29.11.2026: Punkte aus ⇒ Belohnungen (Beloni, Podest, /punkte) rechnerisch mit aus.
+    03.12.2026: „Spiele“ zusätzlich nur im Spielfenster (spielfenster()) – dann greifen alle Spiel-Sperren."""
     if not bereich_an_roh(name):
+        return False
+    if name == "spiele" and not spielfenster()["erlaubt"]:
         return False
     noetig = ML.braucht().get(name)
     return noetig is None or bereich_an(noetig)
@@ -776,24 +809,39 @@ def kiosk_sparsam():
     import platform
     if platform.machine().lower() not in ("x86_64", "amd64"):
         return True
-    return (A._einst_wert("kiosk_leistung") or "spar") != "voll"
+    return kiosk_leistung_stufe() != "voll"
+
+
+KIOSK_STUFEN = ("ruhig", "spar", "voll")
+
+
+def kiosk_leistung_stufe():
+    """03.12.2026 (Papa: „hau das Sparprogramm rein als an“): ruhig (Standard) | spar | voll.
+    ruhig = sparsam + nach 30 s ohne Tippen stehen alle Animationen und der Seiten-Hintergrund still (Schoner/Spiele nicht)."""
+    w = A._einst_wert("kiosk_leistung") or "ruhig"
+    return w if w in KIOSK_STUFEN else "ruhig"
+
+
+def kiosk_ruhig():
+    return kiosk_leistung_stufe() == "ruhig"
 
 
 @A.app.route("/system/kiosk-leistung", methods=["POST"])
 @login_required
 def system_kiosk_leistung():
     _nur_eltern()
-    w = "voll" if request.form.get("leistung") == "voll" else "spar"
+    w = request.form.get("leistung") if request.form.get("leistung") in KIOSK_STUFEN else "ruhig"
     con = db.verbindung()
     con.execute("INSERT OR REPLACE INTO einstellungen (schluessel, wert) VALUES ('kiosk_leistung', ?)", (w,))
     con.execute("UPDATE test003_live SET zaehler = zaehler + 1 WHERE id = 1")
     con.commit()
     con.close()
-    _flash("⚡ Wandbildschirm: " + ("volle Leistung" if w == "voll" else "sparsam (kühler, leiser)"))
+    _flash("⚡ Wandbildschirm: " + {"voll": "volle Leistung", "spar": "sparsam (kühler, leiser)",
+                                     "ruhig": "❄️ ganz ruhig (am kühlsten)"}[w])
     return _redirect("/system")
 
 
-A.app.jinja_env.globals.update(kiosk_sparsam=kiosk_sparsam)
+A.app.jinja_env.globals.update(kiosk_sparsam=kiosk_sparsam, kiosk_ruhig=kiosk_ruhig, kiosk_leistung_stufe=kiosk_leistung_stufe)
 
 
 # ---------------------------------------------------------------------------
@@ -1238,7 +1286,7 @@ from bereich_energie import *  # noqa: E402,F401,F403
 from bereich_energie import _pv_zugang  # noqa: E402,F401
 from bereich_essen import *  # noqa: E402,F401,F403
 from bereich_flug import *  # noqa: E402,F401,F403
-from bereich_flug import _FLUG_CACHE, _LH_TOKEN, _OPENSKY  # noqa: E402,F401
+from bereich_flug import _FLUG_CACHE, _LH_TOKEN, _OPENSKY, _ADSBFI  # noqa: E402,F401
 from bereich_ideen import *  # noqa: E402,F401,F403
 from bereich_kalender import *  # noqa: E402,F401,F403
 from bereich_kopf import *  # noqa: E402,F401,F403

@@ -36,6 +36,11 @@ FLUGLINIEN = {   # IATA-Code -> (Name, ICAO-Rufzeichen-Vorsilben)
 }
 _FLUGHAEFEN = {}
 _OPENSKY = {"zuletzt": 0.0, "cache": {}}
+# 03.12.2026: adsb.fi (opendata.adsb.fi) – frei für private, nicht-kommerzielle Nutzung; höchstens 1 Anfrage je Sekunde,
+# Quelle muss genannt und verlinkt werden (macht termin_ansehen.js). Wir bleiben deutlich darunter.
+_ADSBFI = {"zuletzt": 0.0, "cache": {}, "sperre": __import__("threading").Lock()}
+ADSBFI_ABSTAND = 2.2       # Sekunden je Arbeitsprozess (gunicorn -w 2 → zusammen höchstens 1 Anfrage je 1,1 s)
+ADSBFI_MERKEN = 30         # Sekunden – so oft fragt die Karte nach
 
 
 def flughaefen():
@@ -93,6 +98,79 @@ def _opensky_suchen(rufzeichen, von, nach):
     return ergebnis
 
 
+def _adsbfi_holen(pfad):
+    """Eine Anfrage an adsb.fi. Kein Warten: ist die letzte Anfrage zu jung, wird übersprungen (False).
+    Liste der Flugzeuge, None bei Fehler (dann springt OpenSky ein)."""
+    import requests
+    with _ADSBFI["sperre"]:
+        if _time.time() - _ADSBFI["zuletzt"] < ADSBFI_ABSTAND:
+            return False
+        _ADSBFI["zuletzt"] = _time.time()
+    try:
+        r = requests.get("https://opendata.adsb.fi/api/v2/" + pfad, timeout=4, headers={"user-agent": "Familienkalender"})
+        if r.status_code != 200:
+            return None
+        d = r.json()
+        return d.get("ac") or d.get("aircraft") or []
+    except Exception:
+        return None
+
+
+def _adsbfi_suchen(rufzeichen, kennung=None, von=None, nach=None):
+    """03.12.2026: Live-Position über adsb.fi – zuerst über die feste Funk-Kennung des Flugzeugs (hex, liefert AirLabs),
+    sonst über die Rufzeichen (höchstens zwei). Lufthansa funkt oft mit Kurzrufzeichen (z. B. DLH5CH) – die findet nur
+    die Kennung. Gate 2: Ein Treffer zählt nur mit passendem Rufzeichen oder im Kartenausschnitt der Strecke (±3°) –
+    sonst fliegt dasselbe Flugzeug gerade noch den Flug davor/danach. Ergebnis 30 s gemerkt. None = nicht gefunden."""
+    kennung = (kennung or "").strip().lower()
+    if kennung and not _re.fullmatch(r"[0-9a-f]{6}", kennung):
+        kennung = ""
+    schl = (kennung, tuple(rufzeichen))
+    jetzt = _time.time()
+    alt = _ADSBFI["cache"].get(schl)
+    if alt and jetzt - alt[0] < ADSBFI_MERKEN:
+        return alt[1]
+    rufz = [r for r in rufzeichen if _re.fullmatch(r"[A-Z0-9]{3,8}", r)]
+    if kennung:
+        weg = "hex/" + kennung
+    elif rufz:   # nur EINE Anfrage je Abruf; mehrere Rufzeichen (z. B. DLH/CLH) kommen abwechselnd dran
+        weg = "callsign/" + rufz[int(jetzt // ADSBFI_MERKEN) % len(rufz)]
+    else:
+        return None
+    ergebnis = None
+    liste = _adsbfi_holen(weg)
+    if liste is False:                     # zu kurz nach der letzten Anfrage: Gemerktes zeigen, nichts neu fragen
+        return alt[1] if alt else None
+
+    def passt(f):
+        if (f.get("flight") or "").strip().upper() in rufzeichen:
+            return True
+        if not (von and nach):
+            return False
+        return (min(von["lat"], nach["lat"]) - 3 <= f["lat"] <= max(von["lat"], nach["lat"]) + 3 and
+                min(von["lon"], nach["lon"]) - 3 <= f["lon"] <= max(von["lon"], nach["lon"]) + 3)
+    try:
+        ergebnis = _adsbfi_treffer([f for f in (liste or []) if isinstance(f, dict)], passt)
+    except Exception:
+        ergebnis = None
+    _ADSBFI["cache"][schl] = (jetzt, ergebnis)
+    return ergebnis
+
+
+def _adsbfi_treffer(liste, passt):
+    for f in liste:
+        if not isinstance(f.get("lat"), (int, float)) or not isinstance(f.get("lon"), (int, float)) or not passt(f):
+            continue
+        boden = f.get("alt_baro") == "ground"
+        fuss = f.get("alt_geom") if isinstance(f.get("alt_geom"), (int, float)) else f.get("alt_baro")
+        fuss = fuss if isinstance(fuss, (int, float)) else 0
+        ergebnis = {"lat": f["lat"], "lon": f["lon"], "hoehe_m": 0 if boden else round(fuss * 0.3048),
+                    "boden": boden, "kmh": round((f.get("gs") or 0) * 1.852), "kurs": round(f.get("track") or 0),
+                    "rufzeichen": (f.get("flight") or "").strip(), "alter_s": round(f.get("seen_pos") or 0),
+                    "quelle": "adsb.fi"}
+        return ergebnis
+    return None
+
+
 @A.app.route("/flug/info.json")
 def neu_flug_info():
     """Fluginfo zu einer Flugnummer (+ Strecke aus dem Termin-Titel). Öffentlich wie der Kalender am Wandbildschirm –
@@ -121,7 +199,13 @@ def neu_flug_info():
         except Exception:
             aus["daten"] = None
     if linie and von and nach and start and ende and start - _timedelta(minutes=45) <= jetzt <= ende + _timedelta(minutes=60):
-        aus["live"] = _opensky_suchen([v + nummer for v in linie[1]], von, nach)
+        # 03.12.2026: zuerst adsb.fi (Kennung von AirLabs, sonst Rufzeichen), dann OpenSky als Ersatz
+        rufz = [v + nummer for v in linie[1]]
+        aus["live"] = _adsbfi_suchen(rufz, (aus.get("daten") or {}).get("hex"), von, nach)
+        if not aus["live"]:
+            aus["live"] = _opensky_suchen(rufz, von, nach)
+            if aus["live"]:
+                aus["live"]["quelle"] = "OpenSky"
         aus["live_gesucht"] = True
     return jsonify(aus)
 
@@ -402,7 +486,8 @@ def _al_auswerten(f, tag):
         return {"flughafen": f.get(p + "_iata"), "plan": hm(f.get(p + "_time")), "erwartet": hm(f.get(p + "_estimated")),
                 "ist": hm(f.get(p + "_actual")), "verspaetung": f.get(p + "_delayed"),
                 "terminal": f.get(p + "_terminal"), "gate": f.get(p + "_gate")}
-    return {"quelle": "AirLabs", "status": status, "ab": seite("dep"), "an": seite("arr")}
+    # 03.12.2026: „hex“ = feste Funk-Kennung des Flugzeugs – damit findet adsb.fi die Live-Position sicher
+    return {"quelle": "AirLabs", "status": status, "ab": seite("dep"), "an": seite("arr"), "hex": f.get("hex")}
 
 
 def _al_status(code, nummer, tag):

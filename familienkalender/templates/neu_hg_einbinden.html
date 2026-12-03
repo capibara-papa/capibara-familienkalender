@@ -29,6 +29,9 @@
   };
   // test003 (17.11.): Hintergrund ruhen lassen (z. B. solange der Bildschirmschoner alles zudeckt)
   window.hgRuhe = function (ruhe) {
+    // 03.12.2026 (Gate 2): ❄️ Ganz ruhig – solange alles stillsteht (html.still-jetzt), läuft der Hintergrund nicht von
+    // anderswo (Seitenwechsel, Schoner-/Nacht-Ende) wieder an; erst ein Tipp (68_ganz_ruhig.js → wecken) gibt ihn frei.
+    if (!ruhe && document.documentElement.classList.contains("still-jetzt")) return;
     const c = document.getElementById("hgCanvas");
     if (c && c._hgArbeiter) c._hgArbeiter.postMessage({ art: "sichtbar", versteckt: !!ruhe });
   };

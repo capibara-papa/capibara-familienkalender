@@ -159,6 +159,12 @@ def einrichtung():
                 "INSERT INTO personen (name, benutzername, passwort_hash, rolle, emoji) "
                 "VALUES (?, ?, ?, 'eltern', '👩')",
                 (name, benutzername, generate_password_hash(passwort)))
+            # 03.12.2026 (Papa: „beim Einrichten … an oder aus“): Leistung + Bewegungsmelder gleich mit festlegen
+            con.execute("CREATE TABLE IF NOT EXISTS einstellungen (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL)")   # Gate 2: frische DB
+            leistung = request.form.get("leistung") if request.form.get("leistung") in ("ruhig", "spar", "voll") else "ruhig"
+            con.execute("INSERT OR REPLACE INTO einstellungen (schluessel, wert) VALUES ('kiosk_leistung', ?)", (leistung,))
+            con.execute("INSERT OR REPLACE INTO einstellungen (schluessel, wert) VALUES ('bewegung_an', ?)",
+                        ("1" if request.form.get("bewegung") == "an" else "0",))
             con.commit()
             con.close()
             flash("Eltern-Konto angelegt. Bitte anmelden.")
@@ -5084,7 +5090,10 @@ def turbo_umschalten():
     from flask import abort
     if not current_user.ist_eltern:
         abort(403)
-    neu = "0" if turbo_an() else "1"
+    # 03.12.2026: Wunsch-Zustand mitgeschickt (an=1/0) → ein versehentlicher zweiter Tipp schaltet nicht zurück
+    neu = request.form.get("an") if request.form.get("an") in ("0", "1") else ("0" if turbo_an() else "1")
+    if neu == ("1" if turbo_an() else "0"):
+        return redirect(url_for("woche")) if not request.headers.get("X-Turbo") else ("", 204)
     con = db.verbindung()
     con.execute("INSERT OR REPLACE INTO einstellungen (schluessel, wert) VALUES ('turbo', ?)", (neu,))
     con.commit()
