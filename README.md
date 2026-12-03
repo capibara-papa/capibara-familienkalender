@@ -18,6 +18,8 @@ Gebaut hat ihn eine KI. Ich habe gesagt, was ich will, und so lange „nee, ande
 > durchgespielt – wer es ausprobiert, schreibt gern ein Issue, wenn es irgendwo hakt.
 
 
+🚀 **Neu:** Der Controller zeigt seinen Akku und schläft nach 5 Minuten Ruhe von selbst ein → [alle Updates ganz unten](#-updates--was-ist-neu)
+
 ---
 
 ## Hallo, ich bin ein Papa 👋
@@ -28,65 +30,6 @@ Alles, was ich gefunden habe, wollte ein Abo, eine Cloud oder meine Daten. Also 
 
 Herausgekommen ist das hier: ein Kalender **fürs eigene Heimnetz**. Ein Touch-Bildschirm an der Wand, dazu Handy und
 Browser. **Keine Cloud. Kein Abo. Keine Werbung.** Alles läuft auf einem kleinen Rechner im Haus.
-
----
-
-## 🚀 Updates – was ist neu?
-
-### 02.12.2026 – Akku-Sparwunder 💤🎮
-- 💤 **Der Controller schläft von selbst ein!** 5 Minuten keine Taste, kein Stick – zack, Verbindung getrennt, Controller aus, Akku gerettet. PS-Taste drücken, weiter geht’s. Einstellbar: 5, 10, 15 Minuten oder nie.
-- 🎚️ **Tastentest verbessert:** L2 und R2 zeigen jetzt sichtbar, wie fest du drückst.
-
-### 01.12.2026 – butterweich & kabellos 🧈🎮
-- 🔋 **Controller-Akku immer im Blick!** In der Spielleiste und unter System & Wartung → Controller steht jetzt der Ladestand – grün, gelb, und rot mit 🪫 unter 20 %. Nie wieder mitten im Bosskampf überrascht!
-- 🎮 **Steuerkreuz im Cockpit!** Die Pfeiltasten sitzen jetzt unten in der Spielleiste – nichts verdeckt mehr Uhr oder Aus-Knopf. Und die Stimme spricht ab sofort ganz dezent: nur Ton, keine Einblendung mehr.
-- 🏍️ **LeuchtBikes im Neon-Gitter-Look!** Pechschwarze Arena mit glühendem Raster, Lichtwände mit Schattenkante und weißem Kern, lange Leucht-Maschinen mit Radringen – und beim Crash ein Lichtring. Science-Fiction pur, mitten im Wohnzimmer!
-- ⏱️ **Fair Play mit Extra-Zeit!** Wer sich mit Sternen Spielzeit dazukauft, landet in einer eigenen Bestenliste „mit Extra-Zeit“ – die normale Rangliste bleibt blitzsauber. Zwei Wettbewerbe, doppelter Ehrgeiz!
-- 🛩️ **Sternen-Abwehr – das Upgrade des Jahres!** Ein nagelneuer Silberpfeil-Jäger mit Glaskanzel, blauen Triebwerksflammen und Kurvenlage (Wunsch vom Junior – und WIE cool der ist!). Dazu **drei Extra-Waffen** als leuchtende Kapseln: Doppel-Laser, Fächer und Blitzfeuer!
-- 👾 **BOSS-ALARM!** Jede dritte Welle rückt das gigantische Mutterschiff an – mit Lebensbalken, Dreier-Salven und immer mehr Wut. Wer es knackt: **500 Punkte** und eine Extra-Waffe obendrauf!
-- 🔥 **Selber ballern!** Neue FEUER-Taste – und am PS4-Controller X, R1 oder R2: schneller, öfter, ganz nach eigenem Takt.
-- 💥 **Treffer = KATASTROPHE!** BUUMM – BÄÄHN – KRABUM – ÄCHTS! Der Bildschirm bebt, alles glüht rot, Trümmer prasseln. Kinoreif? **NÖ – besser!**
-- 📊 **Die Spielleiste – Profi-Feeling für ALLE Spiele!** Links stehen jetzt Foto und Name, die ablaufende Zeit, Leben, Punkte, der **Live-Rang** („🏆 Platz 1 von 4“) und das eigene Sterne-Konto. Die Spielfläche rückt elegant daneben – nichts wird verdeckt!
-- 🏗️ **Turmbau mit Stockwerken:** Jede Ebene trägt ihre Nummer, oben rechts prangt groß „EBENE 12“. Wie hoch kommst DU?
-- 🆕 **Frischer Start garantiert:** Wer ein Spiel übernimmt, beginnt bei null – kein halbfertiger Turm mehr von der Vorführung.
-- ✈️ **Mehrtägiger Dienst endet mit der Landung:** Am letzten Tag zeigt der Kalender jetzt „00:00–07:05“ statt „ganztägig“. Präzise wie ein Flugplan!
-- 🌙 **Termine über Mitternacht – endlich glasklar!** Nachtflug 21:55 bis 07:05? Heute steht „21:55–24:00“, morgen „00:00–07:05“. Jeder Tag zeigt genau seinen Teil – an der Wand und am Handy. Perfekt für Schichtdienst und Langstrecke!
-- 🔇 **Leise raus:** Wer den Schoner mit ⏻ verlässt, bekommt keinen Spruch mehr hinterher – der Lob-Spruch kommt nur noch beim echten Spielende.
-- 🖨 **Radar-Gehäuse zum Selberdrucken!** Druckdatei, Bauplan und Anleitung jetzt direkt hier im Projekt – Ordner
-  `3d-druck/radar-gehaeuse/`. Klein, flach, und die USB-Buchse sitzt INNEN: Abziehen aus Versehen? Unmöglich! Zu viel Liebe zum Detail? **NÖ!**
-- 🔢 **Sudoku mit Röntgenblick!** Eine Zahl antippen – und ALLE gleichen Zahlen leuchten golden auf. Wo fehlt die 9 noch? Sieht man sofort! Und ist eine Zahl komplett, verschwindet sie aus der Leiste – Platz da für den Endspurt! Dazu der Fehlerzähler: ✅ 0 Fehler – wer schafft das perfekte Sudoku? Und mit 🔄 Neu starten gibt’s jederzeit ein frisches Rätsel.
-- 👋 **Termine wegtippen!** Der „Als Nächstes“-Kasten im Bildschirmschoner gleitet auf einen Tipp elegant nach rechts raus – und kommt erst beim nächsten Termin zurück. Ruhe beim Zocken!
-- 🔄 **Wasser sortieren mit Neustart-Knopf!** Verrannt? Ein Tipp unten rechts – frische Gläser, neues Glück. Nie wieder festhängen!
-- 🧈 **Kein Zucken mehr – nie wieder!** Wenn der Kalender sich neue Termine holt, merkt man das jetzt nur noch daran,
-  dass sie plötzlich da sind. Wir haben es Bild für Bild nachgemessen: vorher Zappeln, jetzt glatt wie Butter.
-- 🎮 **PS4-Controller jetzt kabellos!** Share + PS drücken, „🔗 Koppeln“ tippen – fertig. Beide Sticks, Steuerkreuz,
-  L2/R2 – der neue Tastentest zeigt jede Bewegung live. Und im Spielmenü leuchten die Controller-Spiele **blau**:
-  Keks-Igel, LeuchtBikes, Snake, Klötzchen, Bowling & Co. Zu viel Komfort? **NÖ!**
-- ⏱ **Länger zocken mit den eigenen Sternen!** Kurz vor Spielende erscheint „⭐ 1 → ⏱ +5 Min“ – ja, EIN Stern für fünf Minuten Extra-Zocken! Bezahlt wird mit
-  den selbst erarbeiteten Punkten, das Familien-Team-Ziel bleibt unangetastet. Mit Tageslimit, damit noch Zeit für
-  Hausaufgaben bleibt. Fair? **Total!**
-- 👾 **Spiele à la carte:** Neue Seite „Spiele“ – alle auf einmal aus (Hausaufgaben-Modus!) oder jedes der 33 Spiele
-  einzeln an- und abhaken. Controller-taugliche Spiele sind gleich blau markiert.
-- 📚 **Lernplan zum Selbst-Planen:** Jedes Lern-Häppchen bekommt Tag, Uhrzeit, Dauer (10–60 Min.) und einen Zettel
-  „was lernen“ – z. B. „Vokabeln S. 45–47“. Eigene Tests eintragen geht jetzt auch ohne WebUntis. Und Schummeln
-  mit Extra-Häppchen für Punkte? Geht nicht. 😎
-- 🍽 **Lange Essensnamen laufen** wie eine Leuchtreklame durch („Pfannkuchen mit Apfelmus und Zimt“ passt jetzt).
-- 🌈 **Essensplan in Farbe:** jeder Wochentag hat seinen eigenen Pastellton, heute leuchtet grün.
-- 🧭 **Menü bleibt, wo es hingehört:** Es klappt nicht mehr zu, wenn man eine PIN eingeben muss – und lange Wörter
-  wie „Wieder-herstellung“ werden sauber getrennt statt abgeschnitten.
-- 👋 **Der Capibara sagt jetzt einfach „Hallo Papa!“** – kurz, freundlich, ohne Vortrag. (Die frechen Sprüche gibt’s
-  auf Wunsch per Schalter zurück.)
-
-### 30.11.2026 – der Emoji-Urknall 🎉🤩🔥
-- 😀 **Heute richtig viele & tolle Emojis eingepflegt!** Die Emoji-Auswahl ist jetzt wie beim iPhone:
-  **1.898 Emojis** in 8 Kategorien – Smileys, Tiere, Essen, Aktivitäten, Reisen, Objekte, Symbole und **alle Flaggen** 🇩🇪🇦🇹🇨🇭.
-  Mit **Suche auf Deutsch**: „Hund“ 🐶, „Kuchen“ 🎂, „Glück“ 🍀 – und „Kaese“ findet trotzdem den 🧀. Etwas zu viel? **NÖ!**
-- 🎮 **Endlich PS4-Controller-Unterstützung dabei!** Mit Kabel sofort, kabellos per Bluetooth mit einem einzigen Knopf
-  „🔗 Koppeln“. Steuerkreuz, Stick, ✕ – alle Spiele hören aufs Pad. Mit Tastentest, damit man sieht, welcher Knopf leuchtet.
-  Am Anfang aus, ein Schalter unter *System & Wartung* – und los.
-- 🎳 **Bowling wie in echt:** schräg werfen, am Ende abknicken = **Kurve mit Drall**, gelbe Vorschau-Linie, echte Rinne 😱.
-  Mit Controller: L1/R1 halten + ✕ = Hakenwurf. Und überall fliegen Emojis: 💥✨ an den Pins, 🎳🔥⭐🤩 beim Strike.
-- 🧹 Nebenbei: Die Wand lädt sich nie mehr mitten im Spiel neu – wer zockt, wird nicht gestört.
 
 ---
 
@@ -423,6 +366,65 @@ Fünf Minuten, dann ist Schluss – mit Bestenliste für die ganze Familie. Drei
 Spielideen, die seit Jahrzehnten jeder nachbaut, und eine Spielidee gehört niemandem. **Code, Grafik, Figuren und Namen
 sind hier komplett eigen**: Jedes Spiel wird im Programm selbst gezeichnet – kein fremdes Bild, keine fremde Figur,
 kein fremder Name. Wenn dich ein Spiel an früher erinnert: genau das war der Plan.
+
+---
+
+## 🚀 Updates – was ist neu?
+
+### 02.12.2026 – Akku-Sparwunder 💤🎮
+- 💤 **Der Controller schläft von selbst ein!** 5 Minuten keine Taste, kein Stick – zack, Verbindung getrennt, Controller aus, Akku gerettet. PS-Taste drücken, weiter geht’s. Einstellbar: 5, 10, 15 Minuten oder nie.
+- 🎚️ **Tastentest verbessert:** L2 und R2 zeigen jetzt sichtbar, wie fest du drückst.
+
+### 01.12.2026 – butterweich & kabellos 🧈🎮
+- 🔋 **Controller-Akku immer im Blick!** In der Spielleiste und unter System & Wartung → Controller steht jetzt der Ladestand – grün, gelb, und rot mit 🪫 unter 20 %. Nie wieder mitten im Bosskampf überrascht!
+- 🎮 **Steuerkreuz im Cockpit!** Die Pfeiltasten sitzen jetzt unten in der Spielleiste – nichts verdeckt mehr Uhr oder Aus-Knopf. Und die Stimme spricht ab sofort ganz dezent: nur Ton, keine Einblendung mehr.
+- 🏍️ **LeuchtBikes im Neon-Gitter-Look!** Pechschwarze Arena mit glühendem Raster, Lichtwände mit Schattenkante und weißem Kern, lange Leucht-Maschinen mit Radringen – und beim Crash ein Lichtring. Science-Fiction pur, mitten im Wohnzimmer!
+- ⏱️ **Fair Play mit Extra-Zeit!** Wer sich mit Sternen Spielzeit dazukauft, landet in einer eigenen Bestenliste „mit Extra-Zeit“ – die normale Rangliste bleibt blitzsauber. Zwei Wettbewerbe, doppelter Ehrgeiz!
+- 🛩️ **Sternen-Abwehr – das Upgrade des Jahres!** Ein nagelneuer Silberpfeil-Jäger mit Glaskanzel, blauen Triebwerksflammen und Kurvenlage (Wunsch vom Junior – und WIE cool der ist!). Dazu **drei Extra-Waffen** als leuchtende Kapseln: Doppel-Laser, Fächer und Blitzfeuer!
+- 👾 **BOSS-ALARM!** Jede dritte Welle rückt das gigantische Mutterschiff an – mit Lebensbalken, Dreier-Salven und immer mehr Wut. Wer es knackt: **500 Punkte** und eine Extra-Waffe obendrauf!
+- 🔥 **Selber ballern!** Neue FEUER-Taste – und am PS4-Controller X, R1 oder R2: schneller, öfter, ganz nach eigenem Takt.
+- 💥 **Treffer = KATASTROPHE!** BUUMM – BÄÄHN – KRABUM – ÄCHTS! Der Bildschirm bebt, alles glüht rot, Trümmer prasseln. Kinoreif? **NÖ – besser!**
+- 📊 **Die Spielleiste – Profi-Feeling für ALLE Spiele!** Links stehen jetzt Foto und Name, die ablaufende Zeit, Leben, Punkte, der **Live-Rang** („🏆 Platz 1 von 4“) und das eigene Sterne-Konto. Die Spielfläche rückt elegant daneben – nichts wird verdeckt!
+- 🏗️ **Turmbau mit Stockwerken:** Jede Ebene trägt ihre Nummer, oben rechts prangt groß „EBENE 12“. Wie hoch kommst DU?
+- 🆕 **Frischer Start garantiert:** Wer ein Spiel übernimmt, beginnt bei null – kein halbfertiger Turm mehr von der Vorführung.
+- ✈️ **Mehrtägiger Dienst endet mit der Landung:** Am letzten Tag zeigt der Kalender jetzt „00:00–07:05“ statt „ganztägig“. Präzise wie ein Flugplan!
+- 🌙 **Termine über Mitternacht – endlich glasklar!** Nachtflug 21:55 bis 07:05? Heute steht „21:55–24:00“, morgen „00:00–07:05“. Jeder Tag zeigt genau seinen Teil – an der Wand und am Handy. Perfekt für Schichtdienst und Langstrecke!
+- 🔇 **Leise raus:** Wer den Schoner mit ⏻ verlässt, bekommt keinen Spruch mehr hinterher – der Lob-Spruch kommt nur noch beim echten Spielende.
+- 🖨 **Radar-Gehäuse zum Selberdrucken!** Druckdatei, Bauplan und Anleitung jetzt direkt hier im Projekt – Ordner
+  `3d-druck/radar-gehaeuse/`. Klein, flach, und die USB-Buchse sitzt INNEN: Abziehen aus Versehen? Unmöglich! Zu viel Liebe zum Detail? **NÖ!**
+- 🔢 **Sudoku mit Röntgenblick!** Eine Zahl antippen – und ALLE gleichen Zahlen leuchten golden auf. Wo fehlt die 9 noch? Sieht man sofort! Und ist eine Zahl komplett, verschwindet sie aus der Leiste – Platz da für den Endspurt! Dazu der Fehlerzähler: ✅ 0 Fehler – wer schafft das perfekte Sudoku? Und mit 🔄 Neu starten gibt’s jederzeit ein frisches Rätsel.
+- 👋 **Termine wegtippen!** Der „Als Nächstes“-Kasten im Bildschirmschoner gleitet auf einen Tipp elegant nach rechts raus – und kommt erst beim nächsten Termin zurück. Ruhe beim Zocken!
+- 🔄 **Wasser sortieren mit Neustart-Knopf!** Verrannt? Ein Tipp unten rechts – frische Gläser, neues Glück. Nie wieder festhängen!
+- 🧈 **Kein Zucken mehr – nie wieder!** Wenn der Kalender sich neue Termine holt, merkt man das jetzt nur noch daran,
+  dass sie plötzlich da sind. Wir haben es Bild für Bild nachgemessen: vorher Zappeln, jetzt glatt wie Butter.
+- 🎮 **PS4-Controller jetzt kabellos!** Share + PS drücken, „🔗 Koppeln“ tippen – fertig. Beide Sticks, Steuerkreuz,
+  L2/R2 – der neue Tastentest zeigt jede Bewegung live. Und im Spielmenü leuchten die Controller-Spiele **blau**:
+  Keks-Igel, LeuchtBikes, Snake, Klötzchen, Bowling & Co. Zu viel Komfort? **NÖ!**
+- ⏱ **Länger zocken mit den eigenen Sternen!** Kurz vor Spielende erscheint „⭐ 1 → ⏱ +5 Min“ – ja, EIN Stern für fünf Minuten Extra-Zocken! Bezahlt wird mit
+  den selbst erarbeiteten Punkten, das Familien-Team-Ziel bleibt unangetastet. Mit Tageslimit, damit noch Zeit für
+  Hausaufgaben bleibt. Fair? **Total!**
+- 👾 **Spiele à la carte:** Neue Seite „Spiele“ – alle auf einmal aus (Hausaufgaben-Modus!) oder jedes der 33 Spiele
+  einzeln an- und abhaken. Controller-taugliche Spiele sind gleich blau markiert.
+- 📚 **Lernplan zum Selbst-Planen:** Jedes Lern-Häppchen bekommt Tag, Uhrzeit, Dauer (10–60 Min.) und einen Zettel
+  „was lernen“ – z. B. „Vokabeln S. 45–47“. Eigene Tests eintragen geht jetzt auch ohne WebUntis. Und Schummeln
+  mit Extra-Häppchen für Punkte? Geht nicht. 😎
+- 🍽 **Lange Essensnamen laufen** wie eine Leuchtreklame durch („Pfannkuchen mit Apfelmus und Zimt“ passt jetzt).
+- 🌈 **Essensplan in Farbe:** jeder Wochentag hat seinen eigenen Pastellton, heute leuchtet grün.
+- 🧭 **Menü bleibt, wo es hingehört:** Es klappt nicht mehr zu, wenn man eine PIN eingeben muss – und lange Wörter
+  wie „Wieder-herstellung“ werden sauber getrennt statt abgeschnitten.
+- 👋 **Der Capibara sagt jetzt einfach „Hallo Papa!“** – kurz, freundlich, ohne Vortrag. (Die frechen Sprüche gibt’s
+  auf Wunsch per Schalter zurück.)
+
+### 30.11.2026 – der Emoji-Urknall 🎉🤩🔥
+- 😀 **Heute richtig viele & tolle Emojis eingepflegt!** Die Emoji-Auswahl ist jetzt wie beim iPhone:
+  **1.898 Emojis** in 8 Kategorien – Smileys, Tiere, Essen, Aktivitäten, Reisen, Objekte, Symbole und **alle Flaggen** 🇩🇪🇦🇹🇨🇭.
+  Mit **Suche auf Deutsch**: „Hund“ 🐶, „Kuchen“ 🎂, „Glück“ 🍀 – und „Kaese“ findet trotzdem den 🧀. Etwas zu viel? **NÖ!**
+- 🎮 **Endlich PS4-Controller-Unterstützung dabei!** Mit Kabel sofort, kabellos per Bluetooth mit einem einzigen Knopf
+  „🔗 Koppeln“. Steuerkreuz, Stick, ✕ – alle Spiele hören aufs Pad. Mit Tastentest, damit man sieht, welcher Knopf leuchtet.
+  Am Anfang aus, ein Schalter unter *System & Wartung* – und los.
+- 🎳 **Bowling wie in echt:** schräg werfen, am Ende abknicken = **Kurve mit Drall**, gelbe Vorschau-Linie, echte Rinne 😱.
+  Mit Controller: L1/R1 halten + ✕ = Hakenwurf. Und überall fliegen Emojis: 💥✨ an den Pins, 🎳🔥⭐🤩 beim Strike.
+- 🧹 Nebenbei: Die Wand lädt sich nie mehr mitten im Spiel neu – wer zockt, wird nicht gestört.
 
 ---
 
