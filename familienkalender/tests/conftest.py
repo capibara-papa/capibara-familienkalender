@@ -54,6 +54,7 @@ with sqlite3.connect(KOPIE / "familie/daten/familie.db") as _c:
     # Prüfkopie schickt nie etwas nach außen (echte Handys, Alexa, Lautsprecher) – auch Kurznachrichten nicht
     _c.execute("UPDATE einstellungen SET wert = '0' WHERE schluessel IN ('ntfy_aktiv', 'alexa_aktiv', 'ansage_aktiv')")
     _c.execute("DELETE FROM einstellungen WHERE schluessel LIKE 'bereich_aus_%'")   # Prüfung: alle Bereiche an
+    _c.execute("DELETE FROM einstellungen WHERE schluessel LIKE 'spiele_fenster_%'")   # 03.12.2026: Spielfenster der Familie (z. B. ab 18:30 gesperrt) nicht mitprüfen
     # 22.11.2026: echte Flugdaten-Zugänge nie in der Prüfkopie (sonst fragen Tests echte Dienste und verbrauchen Guthaben)
     _c.execute("DELETE FROM einstellungen WHERE schluessel IN ('flug_avs_key', 'flug_fa_key', 'flug_al_key', 'flug_lh_id', 'flug_lh_geheim')")
     _c.execute("UPDATE module SET aktiv = 1")

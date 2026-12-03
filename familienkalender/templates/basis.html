@@ -235,7 +235,7 @@
                 font: 800 15px/1.15 "Segoe UI", Arial, sans-serif; letter-spacing: .09em; text-transform: uppercase;
                 color: rgba(255,255,255,.93); padding: 3px 9px; border: 2px solid rgba(255,255,255,.85); border-radius: 6px;
                 box-shadow: inset 0 0 0 2px rgba(255,255,255,.18), 0 1px 4px rgba(0,0,0,.18);
-                background: rgba(0,0,0,.10); text-shadow: 0 1px 2px rgba(0,0,0,.45); backdrop-filter: blur(1px); }
+                background: rgba(0,0,0,.10); text-shadow: 0 1px 2px rgba(0,0,0,.45); }   /* 03.12.2026: kein Weichzeichner (Leistung) */
   /* Schrift der Countdown-Karten (Einstellung „Schrift auf den Countdown-Karten“) */
   .cd-schrift-dunkel { color: #1d1d1f !important; text-shadow: 0 1px 0 rgba(255,255,255,.55) !important; }
   .cd-schrift-regenbogen > div:not(.kachel-innenrahmen):not(.cd-bild), .cd-schrift-regenbogen > small {
@@ -1164,7 +1164,7 @@ html.von-unten main { transform: translateY(110vh); }  /* Schritt 149: Kalender 
 </script>
 {% endif %}
 {# 23.11.2026: Musik-Spieler im Grundgerüst – spielt beim Seitenwechsel weiter, ohne „Hülle“ (siehe static/spieler.js) #}
-<script src="/static/spieler.js?v=4"></script>
+<script src="/static/spieler.js?v=5"></script>
 <script src="/static/nachlauf.js?v=2"></script>   {# 24.11.2026: Ziehen mit Schwung am Kiosk – überall #}
 <script src="{{ basis_js('32_hier_inhalt_der') }}"></script>
 <main{% if einst %} class="einst-layout"{% endif %}>

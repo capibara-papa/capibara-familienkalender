@@ -151,8 +151,8 @@
       miniEl = document.createElement("div");
       miniEl.id = "fsMini";
       miniEl.style.cssText = "position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:2147483600;display:none;align-items:center;gap:6px;" +
-        "max-width:min(560px,calc(100vw - 20px));padding:5px 8px 5px 5px;border-radius:26px;background:rgba(20,22,40,.88);color:#fff;" +
-        "box-shadow:0 6px 20px rgba(0,0,0,.35);font:600 14px/1.2 'Segoe UI',Arial,sans-serif;backdrop-filter:blur(6px);";
+        "max-width:min(560px,calc(100vw - 20px));padding:5px 8px 5px 5px;border-radius:26px;background:rgb(20,22,40);color:#fff;" +   // 03.12.2026: deckend, kein Weichzeichner (Leistung)
+        "box-shadow:0 6px 20px rgba(0,0,0,.35);font:600 14px/1.2 'Segoe UI',Arial,sans-serif;";
       miniEl.innerHTML = "<span data-b style='width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:#4f8cff center/cover;display:flex;align-items:center;justify-content:center;font-size:20px;'></span>" +
         "<span data-t style='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;padding:0 4px;' title='Zur Musik'></span>" +
         ["zurueck:⏮", "play:⏯", "weiter:⏭", "stopp:⏹"].map(x => { const [k, z2] = x.split(":"); return "<button type='button' data-k='" + k + "' style='width:34px;height:34px;margin:0;padding:0;border:none;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:16px;cursor:pointer;'>" + z2 + "</button>"; }).join("") +
