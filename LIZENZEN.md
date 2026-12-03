@@ -23,14 +23,14 @@ Der Lizenztext liegt jeweils direkt neben der Datei.
 
 | Baustein | Datei | Lizenz | Lizenztext |
 |---|---|---|---|
-| lottie-web (Animationen) | `static/lottie/lottie.min.js` | MIT | [`static/lottie.LICENSE`](static/lottie.LICENSE) |
-| qrcode.js (QR-Code anzeigen) | `static/qrcode.min.js` | MIT | [`static/qrcode.LICENSE`](static/qrcode.LICENSE) |
-| ZXing (QR-Code scannen) | `static/zxing.min.js` | Apache-2.0 | [`static/zxing.LICENSE`](static/zxing.LICENSE) |
-| SunCalc (Sonnenauf- und -untergang) | `static/suncalc.js` | BSD-2-Clause | [`static/suncalc.LICENSE`](static/suncalc.LICENSE) |
-| Emoji-Liste (Unicode/CLDR) | `static/emoji_daten.js` | Unicode License v3 | [`static/emoji_daten.LICENSE`](static/emoji_daten.LICENSE) |
-| Flughafen-Liste ([OurAirports](https://ourairports.com/data/)) | `static/flughaefen.json` | gemeinfrei (Public Domain) | – |
+| lottie-web (Animationen) | `familienkalender/static/lottie/lottie.min.js` | MIT | [`familienkalender/static/lottie.LICENSE`](familienkalender/static/lottie.LICENSE) |
+| qrcode.js (QR-Code anzeigen) | `familienkalender/static/qrcode.min.js` | MIT | [`familienkalender/static/qrcode.LICENSE`](familienkalender/static/qrcode.LICENSE) |
+| ZXing (QR-Code scannen) | `familienkalender/static/zxing.min.js` | Apache-2.0 | [`familienkalender/static/zxing.LICENSE`](familienkalender/static/zxing.LICENSE) |
+| SunCalc (Sonnenauf- und -untergang) | `familienkalender/static/suncalc.js` | BSD-2-Clause | [`familienkalender/static/suncalc.LICENSE`](familienkalender/static/suncalc.LICENSE) |
+| Emoji-Liste (Unicode/CLDR) | `familienkalender/static/emoji_daten.js` | Unicode License v3 | [`familienkalender/static/emoji_daten.LICENSE`](familienkalender/static/emoji_daten.LICENSE) |
+| Flughafen-Liste ([OurAirports](https://ourairports.com/data/)) | `familienkalender/static/flughaefen.json` | gemeinfrei (Public Domain) | – |
 
-Python-Pakete aus [`requirements.txt`](requirements.txt) liegen **nicht** im Projekt. Sie werden bei der
+Python-Pakete aus [`familienkalender/requirements.txt`](familienkalender/requirements.txt) liegen **nicht** im Projekt. Sie werden bei der
 Installation aus dem Internet geladen und bringen ihre eigenen Lizenzen mit.
 
 ## Markennamen

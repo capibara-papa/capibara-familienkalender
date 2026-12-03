@@ -207,6 +207,13 @@ es reagieren soll.
 
 ## 🧱 So ist es aufgebaut
 
+**Was liegt wo?** 📁
+- [`familienkalender/`](familienkalender/) – das komplette Programm: Code, Vorlagen, Bilder der Oberfläche, Tests und
+  die Dienst-Dateien für den Rechner (`betrieb/`)
+- [`3d-druck/`](3d-druck/) – Gehäuse zum Selberdrucken
+- [`github_bilder/`](github_bilder/) – die Bilder für diese Seite
+- [`LICENSE`](LICENSE) und [`LIZENZEN.md`](LIZENZEN.md) – die Lizenz und alle Fremd-Bausteine
+
 ```mermaid
 flowchart LR
   subgraph NUC["🖥 Rechner zu Hause (Debian)"]
@@ -261,7 +268,8 @@ sudo apt install -y git python3-venv sqlite3 cage chromium fonts-noto-color-emoj
 ### Schritt 3 – Den Kalender holen
 ```bash
 mkdir -p ~/familie && cd ~/familie
-git clone https://github.com/capibara-papa/capibara-familienkalender app
+git clone https://github.com/capibara-papa/capibara-familienkalender quelle
+ln -s quelle/familienkalender app      # der Kalender selbst liegt im Ordner familienkalender/
 python3 -m venv venv
 venv/bin/pip install -r app/requirements.txt
 ```
