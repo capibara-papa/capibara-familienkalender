@@ -201,6 +201,75 @@ def neu_schoner_wahl():
     return jsonify({"ok": True})
 
 
+# 04.12.2026 (Papa: „wenn wir beim Essen sitzen und ich den Monitor über den Button ausstelle, geht er immer wieder an“):
+# 🤫 Ruhe. Der Knopf „Monitor aus“ ruft /monitor/ruhe: Monitor aus + Datei daten/monitor_ruhe (Zeitpunkt „Ruhe bis“ als
+# Sekunden seit 1970 – von beiden gunicorn-Prozessen lesbar, atomar geschrieben). Solange sie gilt, weckt der
+# Bewegungsmelder NICHT (/monitor-wach mit {"grund": "bewegung"}). Ein echter Fingertipp (jeder andere Aufruf) weckt und
+# hebt die Ruhe auf. Spätestens nach RUHE_STUNDEN endet sie von selbst. Unlesbare Datei = keine Ruhe (sichere Richtung).
+RUHE_STUNDEN = 3
+RUHE_DATEI = MONITOR_DATEI.parent / "monitor_ruhe"
+_LOG_GEDROSSELT = {"zeit": 0.0}
+
+
+def ruhe_bis():
+    """Zeitpunkt (Sekunden) bis zu dem Ruhe gilt – oder None (keine/abgelaufen/unlesbar)."""
+    try:
+        bis = float(RUHE_DATEI.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+    return bis if bis > _time.time() else None
+
+
+def ruhe_setzen():
+    import os
+    bis = _time.time() + RUHE_STUNDEN * 3600
+    tmp = RUHE_DATEI.with_name(RUHE_DATEI.name + f".{os.getpid()}.tmp")
+    try:
+        tmp.write_text(str(bis), encoding="utf-8")
+        os.replace(tmp, RUHE_DATEI)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return bis
+
+
+def ruhe_aufheben():
+    try:
+        RUHE_DATEI.unlink()
+    except OSError:
+        pass
+
+
+def _wach_log(text):
+    try:
+        with open(MONITOR_DATEI.parent / "monitor_wach.log", "a", encoding="utf-8") as f:
+            f.write(_datetime.now().strftime("%Y-%m-%d %H:%M:%S") + " " + text + "\n")
+    except Exception:
+        pass
+
+
+def _monitor_sh(zustand):
+    try:
+        _subprocess.run([str(MONITOR_DATEI.parent.parent / "monitor.sh"), zustand], capture_output=True, text=True, timeout=10)
+        return True
+    except Exception:
+        return False
+
+
+@A.app.route("/monitor/ruhe", methods=["POST"])
+def neu_monitor_ruhe():
+    """Knopf „Monitor aus“: aus + Ruhe vor dem Bewegungsmelder (bis Fingertipp, höchstens RUHE_STUNDEN)."""
+    from flask import jsonify
+    if request.remote_addr not in ("127.0.0.1", "::1"):
+        return jsonify({"ok": False}), 403
+    try:
+        bis = ruhe_setzen()
+    except OSError:
+        bis = None
+    ok = _monitor_sh("aus")
+    _wach_log("Knopf – Monitor aus, Ruhe bis " + (_datetime.fromtimestamp(bis).strftime("%H:%M") if bis else "? (Datei nicht schreibbar)"))
+    return jsonify({"ok": ok, "ruhe_bis": bis})
+
+
 # 23.11.2026 (Prüfung „wacht der Monitor per Fingertipp auf, wenn er aus ist?“): jeder Tipp am Wandbildschirm meldet sich
 # hier (höchstens alle 15 s); ist der Monitor aus, wird er eingeschaltet. Protokoll in daten/monitor_wach.log.
 @A.app.route("/monitor-wach", methods=["POST"])
@@ -208,18 +277,21 @@ def neu_monitor_wach():
     from flask import jsonify
     if request.remote_addr not in ("127.0.0.1", "::1"):
         return jsonify({"ok": False}), 403
+    j = request.get_json(silent=True) if request.is_json else None
+    grund = j.get("grund") if isinstance(j, dict) else None   # alles Unklare zählt als Tipp (weckt)
+    if grund == "bewegung" and ruhe_bis():   # 04.12.2026: 🤫 Ruhe per Knopf – Bewegung weckt nicht
+        if _time.time() - _LOG_GEDROSSELT["zeit"] > 600:
+            _LOG_GEDROSSELT["zeit"] = _time.time()
+            _wach_log("Bewegung – Ruhe per Knopf, Monitor bleibt aus")
+        return jsonify({"ok": True, "ruhe": True})
+    if grund != "bewegung":
+        ruhe_aufheben()   # echter Fingertipp beendet die Ruhe
     d = monitor_modi()
     an = bool(d and d.get("an"))
     if d and not an:
-        try:
-            _subprocess.run([str(MONITOR_DATEI.parent.parent / "monitor.sh"), "an"], capture_output=True, text=True, timeout=10)
-        except Exception:
-            pass
-    try:
-        with open(MONITOR_DATEI.parent / "monitor_wach.log", "a", encoding="utf-8") as f:
-            f.write(_datetime.now().strftime("%Y-%m-%d %H:%M:%S") + (" Tipp – Monitor war an" if an else " Tipp – Monitor war AUS → eingeschaltet") + "\n")
-    except Exception:
-        pass
+        _monitor_sh("an")
+    wer = "Bewegung" if grund == "bewegung" else "Tipp"
+    _wach_log(wer + (" – Monitor war an" if an else " – Monitor war AUS → eingeschaltet"))
     return jsonify({"ok": True, "war_an": an})
 
 

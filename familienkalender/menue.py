@@ -27,7 +27,6 @@ MENUE = [
         ("/hintergruende", "🎨", "Hintergrund & Farbe", "alle"),
         ("/meine-ansicht", "🖌", "Meine Gestaltung", "alle"),
         ("/ich/bedienung", "🕹", "Bedienung & PIN", "alle"),
-        ("/sprache-toene", "🗣", "Sprache & Stimme", "alle"),
         ("/abo", "📲", "Kalender aufs Handy (Abo)", "alle"),
         ("/ideen", "📮", "Ideen an Papa", "alle"),
     ]),
@@ -70,7 +69,7 @@ MENUE = [
     ("🔔 Ton & Nachrichten", ALLE, [
         ("/benachrichtigungen", "📱", "Handy-Erinnerungen", "eltern"),
         ("/einstellungen/sprache", "🔊", "Alexa & Lautsprecher", "eltern"),
-        ("/system/stimmen", "🎙", "Stimmen-Testlabor", "eltern"),
+        ("/einstellungen/spieltoene", "🎵", "Spiel-Töne", "eltern"),
     ]),
     ("👪 Familie & Zugang", ALLE, [
         ("/personen", "👤", "Personen, Passwörter & PIN", "eltern"),

@@ -4,9 +4,9 @@
 <script type="application/json" id="hgDaten">{{ hg_daten()|tojson }}</script>
 {% if not browser_schlicht() %}{# 20.11.2026: im schnellen Browser kein Hintergrund-Programm (65 KB + Rechenzeit) #}
 {# 29.11.2026 (Wunsch „passende Töne bei allen Spielen“): Klang-Bibliothek SPIELTON vor hintergrund.js; Einstellungen
-   (🎵 Spiel-Töne, Stimme an, Lautstärke, Ruhezeit) stehen direkt in der Seite, beim Spielstart holt SPIELTON sie frisch. #}
+   (🎵 Spiel-Töne, Lautstärke, Ruhezeit – bereich_spieltoene.py) stehen direkt in der Seite, beim Spielstart holt SPIELTON sie frisch. #}
 <script type="application/json" id="spielTonDaten">{{ (spiel_ton_daten() if spiel_ton_daten is defined else {})|tojson }}</script>
-<script src="/static/spiel_toene.js?v=2"></script>
+<script src="/static/spiel_toene.js?v=3"></script>
 <script src="/static/hintergrund.js?v=64"></script>
 <script>
   // gemeinsam: Hintergrund auf einer Leinwand starten (auch für den Übergang nach der Anmeldung)

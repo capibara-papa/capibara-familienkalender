@@ -2023,15 +2023,14 @@ def _pin_ablauf():
 
 
 # S5 (Sicherheitsprüfung 30.11.2026): Grenze für hochgeladene Daten bleibt GLOBAL 12 MB (oben gesetzt). Größer nur hier:
-#   Hörspiele/MP3 (Grenze 400 MB in familyos/medien.py), mehrere Fotos auf einmal, Elternbrief-Scan (15 MB in scan.py),
-#   Stimmen-Aufnahme. Vorher galten 420 MB für ALLE Anfragen (seit 18.11.).
+#   Hörspiele/MP3 (Grenze 400 MB in familyos/medien.py), mehrere Fotos auf einmal, Elternbrief-Scan (15 MB in scan.py).
+#   Vorher galten 420 MB für ALLE Anfragen (seit 18.11.).
 UPLOAD_GRENZEN = {
     "/api/v1/audio": 420 * 1024 * 1024,
     "/fotos/hochladen": 100 * 1024 * 1024,
     "/schnell/mehr": 100 * 1024 * 1024,
     "/api/v1/scan": 16 * 1024 * 1024,
     "/scan/termine": 16 * 1024 * 1024,   # Gate 2: Termin-Scan erlaubt laut bereich_termine bis 15 MB
-    "/system/stimmen/aufnahme": 64 * 1024 * 1024,
 }
 
 

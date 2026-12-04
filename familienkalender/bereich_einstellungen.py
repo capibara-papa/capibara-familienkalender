@@ -194,7 +194,7 @@ def neu_bereiche():
             A.protokoll("hat ein Modul " + ("eingeschaltet" if an else "ausgeschaltet"), None, titel)
             _flash(f"{titel}: " + ("eingeschaltet ✅" if an else "ausgeschaltet – für alle unsichtbar."))
         einst = request.form.get("einstellung")
-        if einst in ML.einst_schalter():   # G1c: Modul = vorhandener Haupt-Schalter (Stimme → sprache_an)
+        if einst in ML.einst_schalter():   # G1c: Modul = vorhandener Haupt-Schalter (04.12.2026: Stimme ausgebaut, derzeit keins)
             an = request.form.get("an") == "1"
             con = db.verbindung()
             try:

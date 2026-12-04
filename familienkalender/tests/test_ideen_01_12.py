@@ -43,18 +43,6 @@ def test_essen_name_laeuft_nur_wenn_zu_lang(leute):
     assert 'querySelectorAll(".sk-datum .essen-unter")' in s
 
 
-def test_begruessung_nur_hallo(leute, monkeypatch):
-    """01.12.2026 (Papa: „lass ihn nur Hallo du sagen, nicht was ansteht“)."""
-    import bereich_sprache as sp
-    werte = {"sprache_begruessung_lustig": "0"}
-    monkeypatch.setattr(sp, "_einst", lambda k, std="": werte.get(k, std))
-    assert {sp.text_begruessung(s, "Lena") for s in ("riese", "schwarm", "butler", "pixel")} == {"Hallo Lena!"}
-    werte["sprache_begruessung_lustig"] = "1"
-    assert sp.text_begruessung("riese", "Lena") != "Hallo Lena!"
-    c = _pin(anmelden(leute["eltern"][0]))
-    assert 'name="begruessung_lustig"' in c.get("/sprache-toene").get_data(as_text=True)
-
-
 def test_lange_menuewoerter_brechen_um_und_bleiben_suchbar(leute):
     """01.12.2026 (Idee #9, Foto vom Wandmonitor: „Sicherung & Wiederherstellu…“ abgeschnitten – DejaVu ist breiter)."""
     s = _seite(anmelden(leute["eltern"][0]), "/woche")

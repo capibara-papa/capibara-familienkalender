@@ -1,0 +1,25 @@
+{% extends "basis.html" %}
+{% block inhalt %}
+{# 04.12.2026: 🎵 Spiel-Töne – eigene kleine Seite, seit die Sprache ausgebaut ist (bereich_spieltoene.py). #}
+{% with hid="h_spieltoene", titel="So klingen die Spiele", punkte=[
+  "Wer im Bildschirmschoner mit 🎮 selbst spielt, hört passende, selbst erzeugte Klänge (Punkte, Treffer, Rekord …).",
+  "Sie klingen nur beim Selbstspielen am Wandbildschirm – nie im Vorführ-Spiel und nie in der Ruhezeit.",
+  "Lauter oder leiser geht mit dem Lautstärke-Regler. Ruhezeit von 21:00 bis 07:00 heißt: über Nacht still.",
+  "Wann überhaupt gespielt werden darf, stellst du unter 🎮 Spiele → 🕡 Spielfenster ein.",
+] %}{% include "neu_hilfe.html" %}{% endwith %}
+<style>
+  .st-zeile { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #eef1f5; flex-wrap: wrap; }
+  .st-zeile label { display: flex; align-items: center; gap: 10px; font-weight: bold; cursor: pointer; }
+  .st-zeile input[type=checkbox] { width: 26px; height: 26px; }
+</style>
+<form method="post">
+<div class="karte">
+  <h2>🎵 Spiel-Töne</h2>
+  <div class="st-zeile"><label><input type="checkbox" name="spiel_toene" {% if d.an %}checked{% endif %}> 🎵 Spiel-Töne an</label></div>
+  <div class="st-zeile"><label>🔉 Lautstärke <input type="range" name="laut" min="10" max="100" value="{{ d.laut }}" style="width:200px"></label></div>
+  <div class="st-zeile"><label>🌙 Ruhezeit von <input type="time" name="ruhe_von" value="{{ d.ruhe_von }}" style="width:auto"></label>
+    <label>bis <input type="time" name="ruhe_bis" value="{{ d.ruhe_bis }}" style="width:auto"></label></div>
+</div>
+<button type="submit">💾 Speichern</button>
+</form>
+{% endblock %}

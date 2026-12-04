@@ -7,7 +7,8 @@
       e.preventDefault(); e.stopPropagation();
       k.style.opacity = "1";
       setTimeout(function () {   // kurz warten, bis der Finger weg ist – sonst weckt ihn derselbe Tipp gleich wieder
-        fetch("/monitor/aus", { method: "POST" }).catch(function () {}).then(function () {
+        // 04.12.2026: 🤫 Ruhe – danach weckt der Bewegungsmelder nicht, nur ein Tipp (höchstens 3 Stunden)
+        fetch("/monitor/ruhe", { method: "POST" }).catch(function () {}).then(function () {
           k.style.opacity = "";
           if (window.__wachFrei) { window.__wachFrei(); }
         });

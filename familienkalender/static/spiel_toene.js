@@ -3,10 +3,11 @@
 //                 Alle Klänge sind EIGENE, hier per Web Audio API erzeugte Synthese-Klänge – keine Tondateien, keine Nachahmung
 //                 bekannter Spiel-Melodien oder -Geräusche.
 // KLANGKETTE:     ein AudioContext (erst bei der ersten Nutzer-Geste) → Stimme → [trocken + selbst erzeugter Hall] → Wärme-Filter
-//                 → Rumpel-Filter → sanfter Kompressor → Gesamtlautstärke (sprache_laut × eigener Faktor) → Lautsprecher.
+//                 → Rumpel-Filter → sanfter Kompressor → Gesamtlautstärke (Einstellung sprache_laut × eigener Faktor) → Lautsprecher.
 // REGELN (darf):  Ton nur, wenn (1) jemand selbst spielt (SPIELTON.beginn(id) wurde beim 🎮-Start gerufen – nie im automatischen
-//                 Schoner-Spiel), (2) Einstellung spiel_toene an, (3) Modul „Stimme“ an (sprache_an), (4) keine Ruhezeit
-//                 (sprache_ruhe_von/-bis, wie bereich_sprache.ruhezeit), (5) die Seite sichtbar ist.
+//                 Schoner-Spiel), (2) Einstellung spiel_toene an, (3) keine Ruhezeit
+//                 (sprache_ruhe_von/-bis, wie bereich_spieltoene.ruhezeit), (4) die Seite sichtbar ist. (04.12.2026: Kopplung an
+//                 Modul „Stimme“ entfällt – die Sprache ist ausgebaut; Regeln + Seite in bereich_spieltoene.py)
 // LEISTUNG:       höchstens 12 gleichzeitige Stimmen, Mindestabstand je Klang (schnelle Punkte werden gedrosselt), jede Stimme wird
 //                 nach dem Ausklingen vom Graphen getrennt; Dauerklänge (schub/summen/puls) laufen nur zwischen start und stopp.
 // SCHNITTSTELLE:  SPIELTON.beginn(spielId) · SPIELTON.schluss() · SPIELTON.darf() · SPIELTON.spiele(name, opt) → true/false
@@ -24,7 +25,7 @@
     schild: 300, welle: 600, katastrophe: 900 };
 
   // ---------------------------------------------------------------------------------------------- Einstellungen
-  const EINST = { an: true, sprache: true, laut: 85, ruhe_von: "21:00", ruhe_bis: "07:00" };
+  const EINST = { an: true, laut: 85, ruhe_von: "21:00", ruhe_bis: "07:00" };
   function datenLesen() {
     try { const e = document.getElementById("spielTonDaten"); if (e) { Object.assign(EINST, JSON.parse(e.textContent) || {}); } } catch (x) { /* Standard */ }
   }
@@ -33,7 +34,7 @@
     try { return new Date().toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hour12: false }); }
     catch (x) { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
   }
-  function ruhezeit() {   // genau wie bereich_sprache.ruhezeit(): von > bis = über Mitternacht
+  function ruhezeit() {   // genau wie bereich_spieltoene.ruhezeit(): von > bis = über Mitternacht
     const von = EINST.ruhe_von, bis = EINST.ruhe_bis, j = uhrJetzt();
     if (!von || !bis || von === bis) { return false; }
     return von > bis ? (von <= j || j < bis) : (von <= j && j < bis);
@@ -47,14 +48,13 @@
     if (log.length > 300) { log.splice(0, log.length - 300); }
   }
   function darf() {
-    if (EINST.an === false || EINST.sprache === false) { return false; }
+    if (EINST.an === false) { return false; }
     if (!aktiv && Date.now() > nachlauf) { return false; }
     if (document.hidden) { return false; }
     return !ruhezeit();
   }
   function grundNein() {
     if (EINST.an === false) { return "aus"; }
-    if (EINST.sprache === false) { return "stimme_aus"; }
     if (!aktiv && Date.now() > nachlauf) { return "kein_spieler"; }
     if (document.hidden) { return "versteckt"; }
     return "ruhezeit";
@@ -467,7 +467,7 @@
   function einstellen(neu) { Object.assign(EINST, neu || {}); if (K) { K.master.gain.setTargetAtTime(lautstaerke(), K.c.currentTime, 0.05); } }
   function auffrischen() {   // Einstellungen frisch vom Server (Kiosk lädt die Seite selten neu)
     if (!window.fetch) { return Promise.resolve(EINST); }
-    return fetch("/sprache/spieltoene.json", { credentials: "same-origin" }).then(r => r.ok ? r.json() : null)
+    return fetch("/spieltoene.json", { credentials: "same-origin" }).then(r => r.ok ? r.json() : null)
       .then(d => { if (d) { einstellen(d); } return EINST; }).catch(() => EINST);
   }
 

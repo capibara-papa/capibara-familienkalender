@@ -18,7 +18,7 @@ Gebaut hat ihn eine KI. Ich habe gesagt, was ich will, und so lange „nee, ande
 > durchgespielt – wer es ausprobiert, schreibt gern ein Issue, wenn es irgendwo hakt.
 
 
-🚀 **Neu:** 🕡 Spielfenster – ab 18:30 ist Spiele-Feierabend, und Flugzeuge fliegen live über die Karte → [alle Updates ganz unten](#-updates--was-ist-neu)
+🚀 **Neu:** 🤫 Ruhe beim Essen – Monitor-Knopf hält den Bewegungsmelder still, und die Sprachausgabe ist raus → [alle Updates ganz unten](#-updates--was-ist-neu)
 
 ---
 
@@ -120,7 +120,7 @@ die man wegklicken kann.
 | ⏳ **Countdowns** | Wie lange noch bis Geburtstag, Ferien, Urlaub? Als Kacheln unter dem Kalender. |
 | 😊 **Stimmung des Tages** | Jeder tippt einmal am Tag, wie es ihm geht. Kleines Bläschen am Gesicht. |
 | 🎵 **Musik** | MP3s, Hörspiele und Radio – direkt an der Wand. Mit Schlaf-Timer: nach einer Weile oder zu einer festen Uhrzeit ist Ruhe. |
-| 🗣 **Stimme** | Die Wand spricht: Begrüßung, Erinnerungen, Lob. Alles lokal, ohne Cloud-Stimme. |
+| 🎵 **Spiel-Töne** | Selbst erzeugte Klänge beim Spielen – mit Lautstärke und Ruhezeit. Keine Tondateien, keine Cloud. |
 | 🖼 **Fotos & Bildschirmschoner** | Eure Fotos, das Bild des Tages oder ruhige Szenen, wenn gerade keiner hinschaut. |
 | 🕐 **Nächster Termin im Schoner** | Auch im Schoner steht klein, was als Nächstes ansteht („in 25 Min.“). |
 | 👨‍👩‍👧‍👦 **Spalte „Familie“** | Auf Wunsch eine eigene Spalte für gemeinsame Termine, Ferien und Feiertage. Aus: Das steht dann direkt bei jeder Person (so nutzen wir es gerade). |
@@ -201,7 +201,6 @@ es reagieren soll.
 | Datenbank | **SQLite** – eine Datei, kein Datenbank-Server |
 | Wandbildschirm | **Chromium** im Kiosk-Modus, gestartet von **cage** (ein Mini-Fenstersystem nur für ein Programm, Wayland) |
 | Oberfläche | Jinja-Vorlagen + **reines JavaScript** (keine Frameworks, kein Build-Schritt) |
-| Sprache | Piper und Pocket TTS – laufen lokal, keine Cloud-Stimmen |
 
 ---
 
@@ -378,6 +377,12 @@ kein fremder Name. Wenn dich ein Spiel an früher erinnert: genau das war der Pl
 ---
 
 ## 🚀 Updates – was ist neu?
+
+### 04.12.2026 – Psst! 🤫🔇
+- 🤫 **Endlich Ruhe beim Essen!** Monitor per ⏻ aus – und er BLEIBT aus! Bisher hat der Bewegungsmelder ihn beim Abendbrot immer wieder aufgeweckt. Jetzt gilt: Knopf = Ruhe, Bewegung weckt nicht mehr, nur ein Fingertipp – und nach spätestens 3 Stunden ist alles wieder wie gewohnt. 🍽️😌
+- 🔇 **Die Wand hat ausgeredet!** Die komplette Sprachausgabe fliegt raus – keine Ansagen, keine Sprech-Figur, kein Stimmen-Labor mehr. Papas Urteil: „nervt mittlerweile – LÖSCHEN“. Gesagt, getan! 💨
+- 🪶 **Federleicht:** Der Kalender-Rechner hat jetzt **1,5 GB mehr Luft** im Arbeitsspeicher und **über 4 GB** weniger auf der Platte. Weniger Ballast = mehr Tempo.
+- 🎵 **Die Spiel-Töne bleiben!** Punkte-Pling, Rekord-Fanfare & Co. haben jetzt ihre eigene kleine Seite: an/aus, Lautstärke, Ruhezeit – fertig.
 
 ### 03.12.2026 – Umzug in die Küche 🍳📺
 - ❄️ **Neu: „Ganz ruhig“ – der Kalender als Kühlschrank-Kumpel!** 30 Sekunden niemand tippt? Zack, alle Endlos-Animationen und der Hintergrund halten an – das Bild sieht genauso schön aus, der Rechner chillt. Ein Tipp, und alles tanzt wieder. Schoner und Spiele laufen ungebremst. Ab Werk an!

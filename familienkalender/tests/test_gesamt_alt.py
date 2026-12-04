@@ -2663,62 +2663,6 @@ def test_hausaufgabe_abhaken():
         con.commit(); con.close()
 
 
-def test_sprache_und_toene(leute):
-    """26.11.2026: 🔊 Sprache & Töne – nur am Wandbildschirm, Ruhezeit, Anlässe, Petzen nur bei Kindern, Begrüßung, Einstellungen."""
-    import sys
-    sp = sys.modules["bereich_sprache"]
-    sp._einst_setzen({"sprache_ruhe_von": "00:00", "sprache_ruhe_bis": "00:00", "sprache_an": "1", "sprache_spiele": "1", "sprache_kacheln": "1"})   # Ruhezeit aus, Anlässe an – unabhängig von den echten Einstellungen
-    wand = A.app.test_client()
-    lan = {"REMOTE_ADDR": "192.168.1.50"}
-    assert wand.post("/sprache/anlass", json={"anlass": "kachel", "titel": "Dänemark Urlaub", "tage": 12}, environ_base=lan).get_json() == {"aus": True}
-    r = wand.post("/sprache/anlass", json={"anlass": "kachel", "titel": "Dänemark Urlaub", "tage": 12, "richtung": "noch", "emoji": "✈️"}).get_json()
-    assert r["teile"][0]["url"] == "/sprache/datei/g_meer.wav" and r["teile"][1]["url"].endswith(".wav")
-    assert wand.get(r["teile"][1]["url"]).status_code == 200 and wand.get(r["teile"][0]["url"]).mimetype == "audio/wav"
-    assert wand.get(r["teile"][1]["url"], environ_base=lan).status_code == 403
-    assert wand.get("/sprache/datei/..%2F..%2Fetc%2Fpasswd").status_code == 404
-    assert "teile" in wand.post("/sprache/anlass", json={"anlass": "spiel", "punkte": 0}).get_json()
-    # Schalter aus → still
-    sp._einst_setzen({"sprache_spiele": "0"})
-    assert wand.post("/sprache/anlass", json={"anlass": "spiel", "punkte": 5}).get_json() == {"aus": True}
-    sp._einst_setzen({"sprache_spiele": "1"})
-    # Ruhezeit
-    sp._einst_setzen({"sprache_ruhe_von": "00:00", "sprache_ruhe_bis": "23:59"})
-    assert wand.post("/sprache/anlass", json={"anlass": "spiel", "punkte": 5}).get_json() == {"aus": True}
-    sp._einst_setzen({"sprache_ruhe_von": "00:00", "sprache_ruhe_bis": "00:00"})
-    # Petzen: Kind ja, Eltern nein
-    kind = anmelden(leute["kind"][0])
-    assert "teile" in kind.post("/sprache/anlass", json={"anlass": "petzen"}).get_json()
-    papa = anmelden(leute["eltern"][0])
-    assert papa.post("/sprache/anlass", json={"anlass": "petzen"}).get_json() == {"aus": True}
-    # Begrüßung: direkt nach dem Anmelden am Wandbildschirm fragt die Seite einmal nach
-    assert 'SPRACHE.anlass("anmeldung")' in kind.get("/woche", follow_redirects=True).get_data(as_text=True)
-    assert 'SPRACHE.anlass("anmeldung")' not in kind.get("/woche", follow_redirects=True).get_data(as_text=True)
-    assert "teile" in kind.post("/sprache/anlass", json={"anlass": "anmeldung"}).get_json()
-    # Texte
-    assert sp.kachel_art("Papa 52", "🎁") == "geburtstag" and sp.kachel_art("Dänemark Urlaub", "✈️") == "urlaub"
-    assert sp._zahl_sprechbar("um 16:45 und 9:00") == "um 16 Uhr 45 und 9 Uhr"
-    for s in sp.STIMMEN:
-        assert sp.text_begruessung(s, "Lena") and sp.text_spiel(s, "Lena", 3, False) and sp.text_petzen(s, "Lena")
-    # Einstellungen: Seite + Speichern (Eltern), Kind nur eigene Stimme
-    assert "Sprache &amp; Stimme" in papa.get("/sprache-toene").get_data(as_text=True)   # 30.11.2026: Überschrift = Menüname
-    papa.post("/sprache-toene", data={"an": "1", "begruessung": "1", "familie": "schwarm", "meine_stimme": "butler", "laut": "70",
-                                       "ruhe_von": "00:00", "ruhe_bis": "00:00"})
-    assert sp.stimme_fuer(None) == "schwarm" and sp.stimme_fuer(leute["eltern"][0]["id"]) == "butler" and not sp.an_roh("spiele")
-    kind.post("/sprache-toene", data={"meine_stimme": "schwarm", "an": ""})
-    assert sp.stimme_fuer(leute["kind"][0]["id"]) == "schwarm" and sp._einst("sprache_an") == "1"
-    assert wand.post("/sprache/probe", json={"stimme": "schwarm"}).get_json()["stimme"] == "schwarm"
-    assert {"schwarm", "butler", "roboter", "laborki_suess", "juwel_klar"} <= set(sp.STIMMEN) and len(sp.STIMMEN) == 13 and "bordcomputer" in sp.STIMMEN and sp.STIMMEN["riese"]["hq"] == "riese_14e" and not {"protokoll", "kasten", "kasten_lakonisch", "mutter", "mutter_streng"} & set(sp.STIMMEN)   # 27.11.: Papas Auswahl
-    assert all(sp.text_probe(k) != "Hallo." for k in sp.STIMMEN), "jede Stimme braucht einen echten Probesatz"
-    assert sp.text_probe("bordcomputer") == "Computer bereit. Was möchtest du wissen?"
-    assert "Bohnen" in sp.text_probe("riese") and "Bohnen" in sp.text_erinnerungen("riese", "Lena", {"termine": [], "ha": ["Mathe"]})
-    import re as _re   # 27.11.: Papa mag kein Siezen – keine Stimme sagt „Sie/Ihre“
-    _quelle = open(sp.__file__, encoding="utf-8").read()
-    assert not _re.findall(r"\"[^\"\n]*\b(?:Sie|Ihre?n?|Ihnen)\b[^\"\n]*\"", _quelle), "Stimmen sollen duzen"
-    _c = sp.db.verbindung(); _c.execute("DELETE FROM einstellungen WHERE schluessel LIKE 'sprache_raum_%'"); _c.commit(); _c.close()   # Standardwerte
-    assert all(v.get("hq") for v in sp.STIMMEN.values()) and not sp.raum_an("autoki") and sp.raum_an("autoki_freundlich")   # 8-a ohne Raum
-    assert wand.post("/sprache/probe", json={"stimme": "pixel"}).status_code == 404
-    assert "/sprache-toene" in kind.get("/einstellungen").get_data(as_text=True)   # Kinder finden es unter „Meine Einstellungen“
-
 def test_gesichter_kachel_eigene_countdowns(leute):
     """20.11.: Jeder wählt bis zu 3 Countdowns für seine Kachel oben; mit Auswahl nur der erste Vorname."""
     import neu_funktionen as N
@@ -2748,151 +2692,6 @@ def test_gesichter_kachel_eigene_countdowns(leute):
         con.execute("DELETE FROM countdowns WHERE id = ?", (cid,))
         con.execute("DELETE FROM einstellungen WHERE schluessel = ?", (f"kopf_cd_p{p['id']}",))
         con.commit(); con.close()
-
-
-def test_stimmen_labor(leute):
-    """26.11.2026: 🎛 Stimmen-Labor – Seite, Anhören mit Reglern, Speichern nur Eltern, gespeicherte Einstellung wirkt, Zurücksetzen."""
-    import sys
-    sp = sys.modules["bereich_sprache"]
-    papa, kind = anmelden(leute["eltern"][0]), anmelden(leute["kind"][0])
-    html = papa.get("/sprache/labor").get_data(as_text=True)
-    assert "Stimmen-Labor" in html and 'id="r_hall"' in html and 'id="r_raum"' in html and "kokoro:" not in html   # britische Stimmen raus (26.11.)
-    p = {"modell": "de_DE-kerstin-low", "tempo": 1.1, "tonhoehe": 200, "hall": 60, "raum": 80, "vorhall": 40, "echo_ms": 120, "echo": 0.3,
-         "roboter": 40, "verzerrung": 2, "hochpass": 200, "tiefpass": 6000, "bass": 3, "hoehen": -2}
-    d = sp.labor_daten(p)
-    assert "reverb 60 50 80 100 40 0" in d["fx"] and "pitch 200" in d["fx"] and "echo 0.8 0.9 120 0.30" in d["fx"] and "tremolo" in d["fx"]
-    assert sp.labor_daten({"hall": 999, "tonhoehe": -99999})["fx"].startswith("pitch -800")   # Grenzen
-    r = kind.post("/sprache/labor/hoeren", json={"text": "Test im Labor", "p": p, "ziel": "schwarm"}).get_json()
-    assert r["teile"][0]["url"].endswith(".wav") and r["anim"] == "schwarm"
-    assert kind.post("/sprache/labor/speichern", json={"ziel": "schwarm", "p": p}).status_code == 403
-    assert papa.post("/sprache/labor/speichern", json={"ziel": "butler", "p": p}).get_json()["ok"]
-    assert papa.get("/sprache/labor/stimme/butler").get_json()["eigen"] and "reverb 60" in sp.stimm_daten("butler")["fx"]
-    assert sp.stimm_daten("butler")["anim"] == "butler"
-    papa.post("/sprache/labor/speichern", json={"ziel": "butler", "zuruecksetzen": True})
-    assert not papa.get("/sprache/labor/stimme/butler").get_json()["eigen"] and {k: v for k, v in sp.stimm_daten("butler").items() if k != "pocket_ersatz"} == sp.STIMMEN["butler"]
-    assert A.app.test_client().get("/sprache/labor").status_code == 302   # nur angemeldet
-
-
-def test_stimmen_testlabor(leute):
-    """27.11.2026: 🎙 Stimmen-Testlabor unter System – nur Eltern, Sofort-Stimme mit Rechenzeit, Ersatz behält die Bibliothek,
-    Grafikkarten-Sätze verstellen und speichern."""
-    import sys
-    sp = sys.modules["bereich_sprache"]
-    papa, kind = anmelden(leute["eltern"][0]), anmelden(leute["kind"][0])
-    assert kind.get("/system/stimmen").status_code in (302, 403) and A.app.test_client().get("/system/stimmen").status_code == 302
-    assert papa.get("/system/stimmen").status_code == 302   # System-PIN nötig
-    papa = _pin(papa)
-    html = papa.get("/system/stimmen").get_data(as_text=True)
-    assert "Stimmen-Testlabor" in html and 'id="so_lebendig"' in html and 'id="so_rhythmus"' in html and 'id="gr_tonhoehe"' in html
-    assert any(x[0] == "/system/stimmen" for n, _, seiten in A.EINST_BEREICHE if "Ton" in n for x in seiten)   # C1
-    d = sp.sofort_daten({"tempo": 2, "lebendig": 0.3, "rhythmus": 0.5, "tonhoehe": -12, "bass": 4, "hall": 50})
-    assert d["extra"][d["extra"].index("--length-scale") + 1] == "0.625" and d["noise"] == "0.300"   # Grenzen: Tempo 1,6
-    assert "rubberband=tempo=1.000:pitch=0.6300" in d["fx"] and "bass=g=4" in d["fx"] and "aecho=" in d["fx"] and d["cinema"] == ""
-    r = papa.post("/system/stimmen/sofort", json={"stimme": "riese", "text": "Test eins zwei drei", "p": {"tonhoehe": -3, "hall": 20}}).get_json()
-    assert r["teile"][0]["url"].endswith(".wav") and r["sekunden"] >= 0 and r["anim"] == "riese"
-    assert papa.get(r["teile"][0]["url"]).status_code == 200
-    assert kind.post("/system/stimmen/speichern", json={"stimme": "riese", "art": "sofort", "p": {}}).status_code in (302, 403)
-    assert papa.post("/system/stimmen/speichern", json={"stimme": "riese", "art": "sofort", "p": {"modell": "de_DE-karlsson-low", "rhythmus": 1.1}}).get_json()["ok"]
-    s = sp.stimm_daten("riese")
-    assert s["hq"] == "riese_14e" and "1.100" in s["extra"] and s["pfad"].endswith("de_DE-karlsson-low.onnx")   # Bibliothek bleibt!
-    papa.post("/system/stimmen/speichern", json={"stimme": "riese", "art": "sofort", "zuruecksetzen": True})
-    assert {k: v for k, v in sp.stimm_daten("riese").items() if k != "pocket_ersatz"} == sp.STIMMEN["riese"]
-    assert papa.post("/system/stimmen/gross", json={"stimme": "riese", "text": "Gibt es nicht", "p": {}}).status_code == 404
-    saetze = papa.get("/system/stimmen/saetze/riese").get_json()["saetze"]
-    if saetze:   # nur wo die Bibliothek liegt (NUC)
-        r = papa.post("/system/stimmen/gross", json={"stimme": "riese", "text": saetze[0], "p": {"tempo": 1.1, "tonhoehe": -2}, "raum": True}).get_json()
-        assert r["teile"][0]["url"].endswith(".wav") and papa.get(r["teile"][0]["url"]).status_code == 200
-    assert papa.post("/system/stimmen/speichern", json={"stimme": "riese", "art": "gross", "p": {"tonhoehe": -2, "raum": 999}}).get_json()["ok"]
-    assert sp.gross_einstellung("riese") == {"tempo": 1.0, "tonhoehe": -2.0, "bass": 0.0, "hoehen": 0.0, "raum": 100.0}
-    papa.post("/system/stimmen/speichern", json={"stimme": "riese", "art": "gross", "zuruecksetzen": True})
-    assert sp.gross_einstellung("riese") == {}
-
-def test_eigene_stimmen_pocket_aufnahme(leute):
-    """28.11.2026: ⚡ Pocket (sofort), 🎤 Aufnahme → Vorlage (nur mit Einverständnis), 🧪 Grafikkarten-Auftrag,
-    👪 eigene Stimme speichern → überall in STIMMEN, Probe, Löschen."""
-    import io
-    import subprocess
-    import sys
-    import tempfile
-    sp = sys.modules["bereich_sprache"]
-    st = sys.modules["bereich_stimmen_test"]
-    papa = _pin(anmelden(leute["eltern"][0]))
-    kind = anmelden(leute["kind"][0])
-    html = papa.get("/system/stimmen").get_data(as_text=True)
-    assert 'id="pkVorlage"' in html and 'id="auDatei"' in html and 'capture="user"' in html and 'id="eiForm"' in html
-    d = sp.pocket_daten({"lebendig": 5, "tempo": 1.2, "tonhoehe": -2, "hall": 30}, "/x/vorlage.wav", "unbekannt")
-    assert d["engine"] == "pocket" and d["lebendig"] == "1.00" and d["pstimme"] == "juergen" and "rubberband=tempo=1.200" in d["fx"] and "aecho" in d["fx"]
-    vl = papa.get("/system/stimmen/vorlagen").get_json()["vorlagen"]
-    assert any(v["id"] == "probe_riese" for v in vl), "erfundene Riesen-Probe als Vorlage"
-    # ⚡ Pocket sofort (echter Dienst auf dem NUC; sonst springt Piper ein – Ton kommt in jedem Fall)
-    r = papa.post("/system/stimmen/pocket", json={"stimme": "riese", "text": "Prüfsatz für Pocket.", "vorlage": "probe_riese", "p": {}}).get_json()
-    assert r["teile"][0]["url"].endswith(".wav") and papa.get(r["teile"][0]["url"]).status_code == 200
-    # 🎤 Aufnahme: ohne Einverständnis nein, mit ja; zu kurz → Fehlermeldung
-    tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False); tmp.close()
-    subprocess.run(["sox", "-n", "-r", "24000", "-c", "1", tmp.name, "synth", "6", "sine", "220", "gain", "-12"], check=True)
-    roh = open(tmp.name, "rb").read()
-    assert papa.post("/system/stimmen/aufnahme", data={"datei": (io.BytesIO(roh), "a.wav"), "name": "Test"},
-                     content_type="multipart/form-data").status_code == 400
-    a = papa.post("/system/stimmen/aufnahme", data={"datei": (io.BytesIO(roh), "a.wav"), "name": "Prüf-Aufnahme", "einverstanden": "1",
-                                                   "text": "Hallo"}, content_type="multipart/form-data").get_json()
-    assert a["ok"], a
-    vid = a["id"]
-    assert kind.post("/system/stimmen/vorlage/" + vid + "/loeschen").status_code in (302, 403)
-    assert papa.get("/system/stimmen/vorlage/" + vid + ".wav").status_code == 200
-    subprocess.run(["sox", "-n", "-r", "24000", "-c", "1", tmp.name, "synth", "1", "sine", "220"], check=True)
-    r = papa.post("/system/stimmen/aufnahme", data={"datei": (io.BytesIO(open(tmp.name, "rb").read()), "k.wav"), "einverstanden": "1"},
-                  content_type="multipart/form-data")
-    assert r.status_code == 400 and "zu kurz" in r.get_json()["fehler"]
-    # 28.11.: Grafikkarte am PC wieder raus (Papa: „entweder es läuft auf dem NUC oder gar nicht“)
-    assert papa.post("/system/stimmen/gpu", json={"stimme": "riese"}).status_code == 404 and not hasattr(st, "AUFTRAEGE")
-    assert "gpModell" not in html and "Grafikkarte am PC" not in html
-    assert papa.get("/system/stimmen/status").get_json()["pocket"] in (True, False)
-    # ⚡ fehlt einer Figur ein Satz, spricht Pocket mit ihrer Vorlage (danach Raum/Klang wie die fertigen Sätze)
-    assert sp.stimm_daten("riese")["pocket_ersatz"].endswith("14-e_Riese_schnauze.wav")
-    if sp.pocket_bereit():
-        import time as _t
-        satz = f"Pocket springt ein, Prüfung {int(_t.time())}."
-        name = sp.erzeugen(satz, "riese")
-        assert name and (sp.CACHE / name).exists() and not sp.hq_datei("riese_14e", sp._dramatisch(satz)).exists()
-    # 👪 eigene Stimme aus der Aufnahme + Abwandlung des Riesen
-    assert papa.post("/system/stimmen/eigene", json={"name": "x"}).status_code == 400
-    e1 = papa.post("/system/stimmen/eigene", json={"name": "Papa Prüf", "emoji": "🧔", "anim": "riese", "charakter": "riese",
-                                                  "quelle": "pocket", "vorlage": vid, "p": {"tonhoehe": -1}}).get_json()
-    e2 = papa.post("/system/stimmen/eigene", json={"name": "Riese tief", "quelle": "pocket", "vorlage": "probe_riese", "basis": "riese",
-                                                  "p": {"tonhoehe": -2}}).get_json()
-    k1, k2 = e1["id"], e2["id"]
-    assert k1.startswith("eigen_") and k2.startswith("eigen_") and k1 != k2
-    assert sp.STIMMEN[k1]["engine"] == "pocket" and sp.STIMMEN[k1]["vorlage"].endswith(vid + ".wav") and sp.STIMMEN[k1]["anim"] == "riese"
-    assert sp.STIMMEN[k2]["hq"] == "riese_14e" and sp.gross_einstellung(k2)["tonhoehe"] == -2.0
-    assert sp._ch(k1) == "riese" and "Bohnen" in sp.text_probe(k1)    # Sprüche-Art Riese
-    assert "Riese tief" in sp.text_probe(k2)                              # neutrale eigene Stimme stellt sich vor
-    assert k1 in papa.get("/sprache-toene").get_data(as_text=True)   # steht in der Stimmen-Auswahl
-    r = papa.post("/sprache/probe", json={"stimme": k1}).get_json()
-    assert r["teile"][0]["url"].endswith(".wav")
-    assert papa.post("/system/stimmen/vorlage/" + vid + "/loeschen").status_code == 400   # noch benutzt
-    for k in (k1, k2):
-        assert papa.post(f"/system/stimmen/eigene/{k}/loeschen").get_json()["ok"]
-    assert k1 not in sp.STIMMEN and k2 not in sp.STIMMEN
-    assert papa.post("/system/stimmen/vorlage/" + vid + "/loeschen").get_json()["ok"] and not sp.vorlage_finden(vid)
-    import os
-    os.unlink(tmp.name)
-
-def test_stimmen_testlabor_skript_felder():
-    """28.11.2026 (Papa: „hier geht was nicht“ – ein übrig gebliebener Verweis auf ein entferntes Feld legte das ganze
-    Seiten-Skript lahm): jedes Feld, das das Skript mit $("…") anspricht, muss es auf der Seite geben."""
-    import re
-    t = (Path(A.app.template_folder) / "neu_stimmen_test.html").read_text(encoding="utf-8")
-    ids = set(re.findall(r'id="([^"{]+)"', t))
-    benutzt = set(re.findall(r'\$\("([A-Za-z0-9_]+)"\)', t))
-    assert benutzt and not sorted(i for i in benutzt if i not in ids), sorted(i for i in benutzt if i not in ids)
-    for vor in ("so_", "gr_", "pk_"):   # Regler-Felder entstehen aus Schleifen: so_{{ k }} …
-        assert re.search(vor + r"\{\{ k \}\}", t) or vor not in t
-
-def test_blinki_entfernt():
-    """29.11.2026 (Papa: „was ist blinki?? weg bitte“): die Ja/Nein-Kugel ist komplett entfernt."""
-    import bereich_sprache as sp
-    assert "blinki" not in [x[0] for x in sp.ANLAESSE]
-    assert all("/sprache/blinki" != r.rule for r in A.app.url_map.iter_rules())
 
 
 def test_aenderungs_hinweis_und_verlauf(leute):
@@ -3360,61 +3159,6 @@ def test_serien_und_teamziel(leute):
     assert "Pizzaabend" in k.get("/teamziel").get_data(as_text=True)
     papa.post("/teamziel", data={"aus": "1"})
     assert sr.teamziel() is None and "sk-teamziel" not in papa.get("/woche").get_data(as_text=True)
-
-def test_assistenten_und_morgen(leute):
-    """26./27.11.2026: Stimme je Anlass (nur noch Schwarm/Butler), Morgen-Briefing einmal am Tag."""
-    import sys
-    from datetime import datetime as _dt
-    sp = sys.modules["bereich_sprache"]
-    sp._einst_setzen({"sprache_ruhe_von": "00:00", "sprache_ruhe_bis": "00:00", "sprache_an": "1", "sprache_morgen": "1",
-                      "sprache_anlass_tests": "schwarm", "sprache_stimme_familie": "butler"})
-    kid = leute["kind"][0]["id"]
-    sp._einst_setzen({f"sprache_stimme_{kid}": ""})
-    assert sp.stimme_fuer_anlass("tests", kid) == "schwarm" and sp.stimme_fuer_anlass("spiele", kid) == "butler"
-    sp._einst_setzen({"sprache_anlass_tests": "pixel"})   # entfernte Stimme → Familien-Stimme
-    assert sp.stimme_fuer_anlass("tests", kid) == "butler"
-    sp._einst_setzen({f"sprache_stimme_{kid}": "schwarm"})
-    assert sp.stimme_fuer_anlass("tests", kid) == "schwarm"   # eigene Stimme hat Vorrang
-    wand = A.app.test_client()
-    sp._einst_setzen({"sprache_morgen_tag": ""})
-    text, _ = sp.morgen_text("butler")
-    assert text.startswith("Guten Morgen! Heute ist")
-    r = wand.post("/sprache/anlass", json={"anlass": "morgen"}).get_json()
-    if _dt.now().hour < 11:
-        assert "teile" in r and wand.post("/sprache/anlass", json={"anlass": "morgen"}).get_json() == {"aus": True}
-    else:
-        assert r == {"aus": True}
-    html = anmelden(leute["eltern"][0]).get("/sprache-toene").get_data(as_text=True)
-    assert 'name="anlass_stimme_tests"' in html and 'name="raum_schwarm"' in html
-
-
-def test_bibliothek_schwarm_butler(leute, tmp_path):
-    """27.11.2026: 📚 Bibliothek – vorhandener Satz kommt in Grafikkarten-Qualität (mit/ohne Raum), fehlender wird vorgemerkt."""
-    import shutil
-    import sys
-    sp = sys.modules["bereich_sprache"]
-    alt = sp.BIBLIOTHEK
-    sp.BIBLIOTHEK = tmp_path / "bibliothek"
-    try:
-        text = sp._dramatisch(sp._zahl_sprechbar("Zugriff verweigert. Netter Versuch."))
-        ziel = sp.hq_datei("schwarm_1c", text)
-        ziel.parent.mkdir(parents=True)
-        shutil.copy(sp.GERAEUSCHE / "ding.wav" if (sp.GERAEUSCHE / "ding.wav").exists() else sp.ORDNER / "geraeusche" / sp.geraeusch("ding")[2:], ziel)
-        sp._einst_setzen({"sprache_raum_schwarm": "1"})
-        mit = sp.erzeugen("Zugriff verweigert. Netter Versuch.", "schwarm")
-        sp._einst_setzen({"sprache_raum_schwarm": "0"})
-        ohne = sp.erzeugen("Zugriff verweigert. Netter Versuch.", "schwarm")
-        assert mit and ohne and mit != ohne and (sp.CACHE / mit).exists() and (sp.CACHE / ohne).exists()
-        # fehlender Satz: trotzdem Ton (bisherige Stimme) + Warteliste
-        assert sp.erzeugen("Diesen Satz gibt es noch nicht in der Bibliothek.", "butler")
-        zeilen = (sp.BIBLIOTHEK / "warteschlange.jsonl").read_text(encoding="utf-8").splitlines()
-        assert any('"butler_2b"' in z and "noch nicht" in z for z in zeilen)
-        sp.erzeugen("Diesen Satz gibt es noch nicht in der Bibliothek.", "butler")   # kein doppelter Eintrag
-        assert len((sp.BIBLIOTHEK / "warteschlange.jsonl").read_text(encoding="utf-8").splitlines()) == len(zeilen)
-    finally:
-        sp.BIBLIOTHEK = alt
-        sp._einst_setzen({"sprache_raum_schwarm": "1"})
-
 
 def test_zappelmaenner_schalter(leute):
     """21.11.: Zappelmänner je Person an/aus – nur in der HEUTIGEN Kachel der eigenen Spalte, standardmäßig aus."""
@@ -4827,7 +4571,7 @@ def test_monitor_aus_knopf():
     """24.11.: Knopf „Monitor aus“ am Kiosk (unten rechts, über dem Schoner); der nächste Tipp weckt sofort (__wachFrei)."""
     s = A.app.test_client().get("/login", environ_base={"REMOTE_ADDR": "127.0.0.1"}).data.decode()
     if 'id="monitorAusKnopf"' in s:   # nur wenn die Kopie als Kiosk gilt
-        assert 'fetch("/monitor/aus"' in s and "z-index: 10050" in s
+        assert 'fetch("/monitor/ruhe"' in s and "z-index: 10050" in s
     b = A.app.test_client().get("/login").data.decode()
     assert "window.__wachFrei" in b
 

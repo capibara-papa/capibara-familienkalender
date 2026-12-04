@@ -8,7 +8,7 @@ b) Wächter: jeder „Einstellungen dazu“-Pfad steht in menue.MENUE und gehör
 c) Modul aus → seine Einstellungs-Pfade fehlen im ⚙️-Menü (Eltern) und seine Seiten sind gesperrt wie heute;
    Modul-Tabelle aus → alt_seiten verschwinden aus Leisten/Menüs.
 d) Seite /einstellungen/bereiche: AN-Modul zeigt „Einstellungen dazu“ mit Menü-Nummer, AUS-Modul nicht; Kind 403.
-e) G1c: neue Module Spiele, Bewegte Szenen im Schoner, Stimme (= sprache_an) und Belohnungen (beloni + /punkte):
+e) G1c: neue Module Spiele, Bewegte Szenen im Schoner, Stimme (04.12.2026 ausgebaut) und Belohnungen (beloni + /punkte):
    AN = wie vorher, AUS = Wirkung wie in der Karte („Aus: …“) beschrieben.
 Alle Schalter werden danach zurückgesetzt (Ausgang der Prüfkopie: alles an).
 """
@@ -52,7 +52,7 @@ ALT_GLEICHES = {"essen": "essen", "rucksack": "schule", "countdowns": "geburtsta
 ALT_REIHENFOLGE = ["aufgaben", "essen", "beloni", "nachrichten", "rucksack", "countdowns", "musik", "fotos"]
 
 # --- G1c (29.11.2026): bewusste Änderungen gegenüber oben (alles andere bleibt genau gleich) ---
-G1C_NEU = {"spiele", "schoner_szenen", "stimme", "punkte"}   # 29.11.: + „⭐ Punkte“ (test_punkte_aus.py)
+G1C_NEU = {"spiele", "schoner_szenen", "punkte"}   # 29.11.: + „⭐ Punkte“ (test_punkte_aus.py)
 G1C_BELONI = ("beloni", "🎁", "Belohnungen (Beloni & Podest)", "Punkte gegen Belohnungen einlösen (Beloni), die Punkte-Rangliste "
               "(Podest) und die Seite „Punkte & Belohnungen“. Aus: diese Seiten sind gesperrt und verschwinden aus Menü und Leisten. "
               "Aufgaben bringen weiter Punkte – sie zählen still weiter und sind beim Einschalten wieder da.",
@@ -73,7 +73,7 @@ def _alles_an():
     try:
         con.execute("DELETE FROM einstellungen WHERE schluessel LIKE 'bereich_aus_%'")
         con.execute("UPDATE module SET aktiv = 1")
-        for k in ML.einst_schalter().values():   # G1c: Haupt-Schalter (sprache_an) – die echte Kopie kann ihn aus haben
+        for k in ML.einst_schalter().values():   # G1c: Haupt-Schalter (derzeit keiner)
             con.execute("INSERT OR REPLACE INTO einstellungen (schluessel, wert) VALUES (?, '1')", (k,))
         con.commit()
     finally:
@@ -123,7 +123,7 @@ def test_module_ableitung_wie_vorher():
     alt = list(ALT_MODUL_EIGENE) + [b[0] for b in ALT_BEREICHE]
     alt.sort(key=lambda k: ALT_REIHENFOLGE.index(k) if k in ALT_REIHENFOLGE else 99)
     assert [m["schluessel"] for m in ML.MODULE if m["schluessel"] not in G1C_NEU] == alt
-    assert ML.einst_schalter() == {"stimme": "sprache_an"}   # Stimme = der vorhandene Haupt-Schalter, keine zweite Wahrheit
+    assert ML.einst_schalter() == {} and ML.modul("stimme") is None   # 04.12.2026: Modul „Stimme“ mit der Sprache ausgebaut
 
 
 def test_module_aus_pfade_wie_vorher(zuruecksetzen):
@@ -271,11 +271,11 @@ def _einst(schluessel, wert=None):
 def test_g1c_karten_sagen_was_aus_heisst(leute, zuruecksetzen):
     import module_liste as ML
     s = _eltern(leute).get("/einstellungen/bereiche").data.decode()
-    for k in ("beloni", "stimme", "schoner_szenen", "spiele", "punkte"):
+    for k in ("beloni", "schoner_szenen", "spiele", "punkte"):
         assert "Aus:" in ML.modul(k)["text"], k
         karte = _karte(s, k)
         assert "Aus:" in karte and ">AN<" in karte, k                      # ab Werk an
-    assert 'name="einstellung" value="stimme"' in _karte(s, "stimme")
+    assert 'value="stimme"' not in s   # 04.12.2026: keine Stimme-Karte mehr
 
 
 def test_g1c_spiele(leute, zuruecksetzen):
@@ -321,33 +321,6 @@ def test_g1c_schoner_szenen(leute, zuruecksetzen):
         assert wand.get("/schoner/quellen.json").get_json()["hg"] is True
     finally:
         _einst("schoner_quellen", vorher if vorher is not None else "")
-
-
-def test_g1c_stimme_ist_sprache_an(leute, zuruecksetzen, monkeypatch):
-    import sys
-    import neu_funktionen as N
-    sp = sys.modules["bereich_sprache"]
-    monkeypatch.setattr(sp, "erzeugen", lambda text, stimme, daten=None: "0" * 20 + ".wav")   # ohne echte Sprach-Erzeugung
-    e, wand = _eltern(leute), A.app.test_client()
-    ruhe = {k: _einst(k) for k in ("sprache_ruhe_von", "sprache_ruhe_bis", "sprache_spiele")}
-    _einst("sprache_ruhe_von", "00:00")
-    _einst("sprache_ruhe_bis", "00:00")                                         # Ruhezeit aus für den Test
-    _einst("sprache_spiele", "1")                                               # Anlass „Spiele“ an
-    try:
-        assert N.modul_an_liste()["stimme"] is True and sp.an("spiele")
-        assert "teile" in wand.post("/sprache/anlass", json={"anlass": "spiel", "punkte": 0}).get_json()
-        _schalten(e, "stimme", False)
-        assert _einst("sprache_an") == "0" and not sp.an("spiele")                  # genau der vorhandene Schalter
-        assert wand.post("/sprache/anlass", json={"anlass": "spiel", "punkte": 0}).get_json() == {"aus": True}
-        seite = e.get("/sprache-toene").data.decode()
-        assert re.search(r'name="an" >', seite) and "derselbe Schalter wie die Karte" in seite   # Haken weg, Selbsthilfe
-        _einst("sprache_an", "1")                                                   # andersherum: Haken in „Sprache & Stimme“
-        assert N.modul_an_liste()["stimme"] is True and ">AN<" in _karte(e.get("/einstellungen/bereiche").data.decode(), "stimme")
-        _einst("sprache_an", "")                                                    # keine Zeile = an (wie bereich_sprache)
-        assert N.modul_an_liste()["stimme"] is True
-    finally:
-        for k, v in ruhe.items():
-            _einst(k, v if v is not None else "")
 
 
 def test_g1c_belohnungen(leute, zuruecksetzen):

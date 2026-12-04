@@ -54,8 +54,6 @@ def test_kern_einstellungen():
             assert A._einstellung("zz_pruef_d1_c") is None and A.einst_wert("zz_pruef_d1_c", "std") == "std"
         assert A.einst_wert("zz_pruef_d1_b", "std") == ""
         assert A.einst_wert("zz_pruef_d1_fehlt", "std") == "std"
-        import bereich_sprache as sp
-        assert sp._einst("zz_pruef_d1_a", "x") == "eins" and sp._einst("zz_pruef_d1_fehlt", "x") == "x"
         # Ferienland: mit Wert und ohne Eintrag
         con.execute("INSERT OR REPLACE INTO einstellungen (schluessel, wert) VALUES ('ferien_land', 'DE-BY')")
         con.commit()
@@ -425,57 +423,6 @@ def _alt_ereignisse(wer):
     return raus
 
 
-def _alt_daten_heute(pid, jetzt):
-    import re as _re
-    from datetime import timedelta as _timedelta
-    import db
-    import kern_einstellungen as K
-    heute = jetzt.date()
-    con = db.verbindung()
-    try:
-        std_land = K.ferienland(con=con)
-        mit = {z[0] for z in con.execute("SELECT termin_id FROM termin_personen WHERE person_id = ?", (pid,))} \
-            if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'termin_personen'").fetchone() else set()
-        zeilen = con.execute("SELECT t.*, p.ferien_land AS pland FROM termine t LEFT JOIN personen p ON p.id = t.person_id "
-                             "WHERE substr(t.start,1,10) <= ? AND (substr(t.start,1,10) >= ? OR length(t.wiederholung) > 0)",
-                             (heute.isoformat(), heute.isoformat())).fetchall()
-        termine = []
-        for t in zeilen:
-            if not (t["person_id"] == pid or t["id"] in mit):
-                continue
-            try:
-                tage = A.termin_tage(t, heute, heute, con, std_land)
-            except Exception:
-                tage = [heute] if t["start"][:10] == heute.isoformat() else []
-            if heute in tage and not t["ganztaegig"] and t["start"][11:16] >= jetzt.strftime("%H:%M"):
-                termine.append((t["start"][11:16], t["titel"]))
-        qs = [z[0] for z in con.execute("SELECT id FROM kalender_quellen WHERE person_id = ?", (pid,))]
-        ha, tests = [], []
-        if qs:
-            marke = ",".join("?" * len(qs))
-            fertig = {z[0] for z in con.execute("SELECT schluessel FROM hausaufgaben_haken")} \
-                if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'hausaufgaben_haken'").fetchone() else set()
-            from bereich_kalender import HA_ANFANG, ha_schluessel
-            for e in con.execute(f"SELECT * FROM externe_termine WHERE quelle_id IN ({marke}) AND substr(start,1,10) BETWEEN ? AND ? "
-                                 "ORDER BY start", (*qs, heute.isoformat(), (heute + _timedelta(days=5)).isoformat())):
-                titel, tag = e["titel"] or "", date.fromisoformat(e["start"][:10])
-                if titel.startswith(HA_ANFANG):
-                    rest = titel[len(HA_ANFANG):].strip()
-                    fach = rest.split(":")[0].strip()
-                    if _re.search(r"\b(test|arbeit|klausur|lzk|klassenarbeit|vokabeltest)", rest, _re.I):
-                        tests.append((tag + _timedelta(days=1), fach, "Test"))
-                    if tag == heute and ha_schluessel(e["quelle_id"], e["start"], titel) not in fertig:
-                        ha.append(fach)
-                elif "📝" in titel:
-                    tests.append((tag, titel.replace("📝", "").split("·")[0].strip(), "Arbeit"))
-                elif tag == heute and not e["ganztaegig"] and e["start"][11:16] >= jetzt.strftime("%H:%M") \
-                        and not titel.startswith(("🔄", "❌")):
-                    termine.append((e["start"][11:16], titel))
-        return {"termine": sorted(termine)[:3], "ha": ha, "tests": sorted(set(tests))[:2]}
-    finally:
-        con.close()
-
-
 def _alt_erinnerungen(jetzt):
     import math
     import db
@@ -573,12 +520,11 @@ def _d3_fest_klasse():
 
 
 def test_d3_bereiche_gleich_wie_vorher(leute, monkeypatch):
-    """29.11. (D3): Schoner, Losfahren, Abo, Sprache, Erinnerungen, Nachtuhr lesen über kern_termine – Ergebnis wie vorher."""
+    """29.11. (D3): Schoner, Losfahren, Abo, Erinnerungen, Nachtuhr lesen über kern_termine – Ergebnis wie vorher."""
     from datetime import datetime as _dtm
     import bereich_abo
     import bereich_losfahren
     import bereich_schoner_termin
-    import bereich_sprache
     heute = date.today()
     t = lambda n: (heute + timedelta(days=n)).isoformat()   # noqa: E731
     p = [x["id"] for x in leute["eltern"] + leute["kind"]][:3]
@@ -677,13 +623,7 @@ def test_d3_bereiche_gleich_wie_vorher(leute, monkeypatch):
         assert t(0) not in tage["Prüf-D3-Ausnahme"] and t(1) in tage["Prüf-D3-Ausnahme"]
         lt = {f["titel"] for f in bereich_losfahren.heutige_fahrten(heute)}
         assert {"Prüf-D3-BisHeute", "Prüf-D3-BisMorgen"} <= lt and not {"Prüf-D3-Ferienpause", "Prüf-D3-Ausnahme"} & lt
-        # 4. Sprache: „nur eigene“ (Kinder-Regel, 29.11. Papa) wie vorher; Eltern-Regel: test_briefing_eltern_alle_kinder_eigene
-        monkeypatch.setattr(bereich_sprache, "_datetime", _d3_fest_klasse())
-        for x in leute["eltern"] + leute["kind"]:
-            assert bereich_sprache.daten_heute(x["id"], nur_eigene=True) == _alt_daten_heute(x["id"], fest), x["name"]
-        # 30.11.2026: die Sprache nennt nur die ersten 3 Termine – echte Termine vor 09:00 dürfen den Prüf-Termin verdrängen
-        st = bereich_sprache.daten_heute(p1, nur_eigene=True)["termine"]
-        assert ("09:00", "Prüf-D3-Frueh") in st or (len(st) == 3 and max(st) <= ("09:00", "Prüf-D3-Frueh")), st
+        # (4. Sprache – 04.12.2026 ausgebaut)
         # 5. Erinnerungen und Nachtuhr (app) – zu mehreren Uhrzeiten
         monkeypatch.setattr(A, "datetime", _d3_fest_klasse())
         for minuten in (1, 8 * 60 + 59, 9 * 60, 15 * 60 + 5, 18 * 60 + 30, 23 * 60 + 58):
@@ -693,9 +633,6 @@ def test_d3_bereiche_gleich_wie_vorher(leute, monkeypatch):
             assert er == _alt_erinnerungen(fest), minuten
             assert A.naechster_termin() == _alt_naechster_termin(fest), minuten
             assert bereich_schoner_termin.naechste_termine(fest, 5) == _alt_naechste_termine(fest, 5), minuten
-            for x in leute["eltern"] + leute["kind"]:
-                assert bereich_sprache.daten_heute(x["id"], nur_eigene=True) == _alt_daten_heute(x["id"], fest), \
-                    (minuten, x["name"])
             if minuten == 1:
                 et = {e["titel"] for e in er}
                 assert {"Prüf-D3-Frueh", "Prüf-D3-Erinnerung2", "Prüf-D3-BisHeute"} <= et
@@ -1014,47 +951,6 @@ def test_sperre_eltern_pin_gleiche_regel(monkeypatch):
 # ---------------------------------------------------------------------------
 # 29.11.2026 (Papa): Briefing beim Anmelden – „Eltern alle, Kinder nur die eigenen“
 # ---------------------------------------------------------------------------
-def test_briefing_eltern_alle_kinder_eigene(leute, monkeypatch):
-    """Eltern: Kind-Termin (mit Namen), Familien- und eigener Termin; Kind: nur der eigene."""
-    import bereich_sprache as sp
-    from datetime import datetime as _dtm
-    eltern, kind = leute["eltern"][0], leute["kind"][0]
-    anderes = (leute["kind"][1:] or leute["eltern"][1:] or [None])[0]
-    heute = date.today().isoformat()
-    con = sqlite3.connect(KOPIE / "familie/daten/familie.db", timeout=20)
-    neu = []
-
-    def termin(titel, zeit, person):
-        neu.append(con.execute("INSERT INTO termine (titel, person_id, start, ende, ganztaegig, erstellt_von) "
-                               "VALUES (?, ?, ?, ?, 0, ?)",
-                               (titel, person, f"{heute}T{zeit}", f"{heute}T23:59", eltern["id"])).lastrowid)
-
-    class _Fest(_dtm):
-        @classmethod
-        def now(cls, tz=None):
-            return _dtm.combine(date.today(), _dtm.min.time())   # 00:00 – alles von heute liegt noch vorn
-    try:
-        termin("Prüf-Br-Kind", "00:10", kind["id"])
-        termin("Prüf-Br-Familie", "00:11", None)
-        termin("Prüf-Br-Eltern", "00:12", eltern["id"])
-        if anderes:
-            termin("Prüf-Br-Anderes", "00:13", anderes["id"])
-        con.commit()
-        monkeypatch.setattr(sp, "_datetime", _Fest)
-        vor = kind["name"].split(" ")[0]
-        e = [t for _, t in sp.daten_heute(eltern["id"])["termine"]]
-        assert f"{vor}: Prüf-Br-Kind" in e and "Prüf-Br-Familie" in e and "Prüf-Br-Eltern" in e, e   # eigene ohne Namen
-        k = [t for _, t in sp.daten_heute(kind["id"])["termine"]]
-        assert "Prüf-Br-Kind" in k and not {"Prüf-Br-Familie", "Prüf-Br-Eltern", "Prüf-Br-Anderes"} & set(k), k
-        # Morgen-Briefing am Wandbildschirm geht Person für Person – dort nur die eigenen (sonst käme alles doppelt)
-        assert not any(t.endswith("Prüf-Br-Kind") for _, t in sp.daten_heute(eltern["id"], nur_eigene=True)["termine"])
-        assert f"Heute noch: 00:10 {vor}: Prüf-Br-Kind" in sp.text_erinnerungen("", "X", sp.daten_heute(eltern["id"]))
-    finally:
-        for i in neu:
-            con.execute("DELETE FROM termine WHERE id = ?", (i,))
-        con.commit(); con.close()
-
-
 def test_e2_like_genau(monkeypatch):
     """LIKE-Muster: „_“ ist kein Platzhalter mehr – „ntfyX…“ und „schonerX…“ werden nicht mehr mitgelesen."""
     import db as D

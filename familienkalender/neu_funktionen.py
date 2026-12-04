@@ -462,7 +462,7 @@ A.GESCHUETZT = A.GESCHUETZT + ("/muell",)   # wie /kalender: nur mit Eltern-PIN
 NUR_ELTERN_SEITEN = set()
 A.EINST_TEXTE["/hintergruende-familie"] = "Hintergrund für die ganze Familie und den Kiosk: Bild, Farbe, Tempo, Helligkeit."
 A.EINST_TEXTE["/gestaltung-familie"] = "Leiste oben, Kalender-Bild, Geburtstags-Kachel und Darstellung – für alle."
-A.EINST_TEXTE["/sprache-toene"] = "Der Wandbildschirm spricht: 6 Stimmen, Begrüßung, Erinnerungen, Tests, Kacheln, Spiele – je an/aus."
+A.EINST_TEXTE["/einstellungen/spieltoene"] = "Klänge beim Selbstspielen im Schoner (🎮): an/aus, Lautstärke, Ruhezeit."
 A.EINST_TEXTE["/webuntis"] = "Stundenplan von Lena und Max aus WebUntis in den Kalender – je Kind an/aus."
 A.EINST_TEXTE["/muell"] = "Abfuhrkalender einbinden, Tonnen erkennen und einer Person zuweisen, Vorabend-Aufgabe."
 A.EINST_TEXTE["/kalender"] = "Kalender von Google, iCloud, Outlook, WEB.DE, GMX, WebUntis & Co. einbinden."
@@ -722,7 +722,7 @@ def modul_an_liste(module=None):
     def _an(m):
         if m["schalter"] == "bereich":
             return bereich_an(m["schluessel"])
-        if m["schalter"] == "einstellung":   # G1c: vorhandener Haupt-Schalter (z. B. sprache_an) – keine Zeile = an
+        if m["schalter"] == "einstellung":   # G1c: vorhandener Haupt-Schalter (seit 04.12.2026 keiner mehr belegt) – keine Zeile = an
             try:
                 return (A._einst_wert(m["einst"]) or "1") == "1"
             except Exception:
@@ -778,9 +778,9 @@ def _bereich_gesperrt():
 MODUL_EIGENE = ML.modul_eigene()
 
 
-A.EINST_TEXTE["/einstellungen/bereiche"] = "Module und Bereiche (Aufgaben, Essen, Belohnungen, Nachrichten, Rucksack, Countdowns, Musik, Stimme, Spiele, Schoner-Szenen …) für alle ein- oder ausschalten."
+A.EINST_TEXTE["/einstellungen/bereiche"] = "Module und Bereiche (Aufgaben, Essen, Belohnungen, Nachrichten, Rucksack, Countdowns, Musik, Spiele, Schoner-Szenen …) für alle ein- oder ausschalten."
 STICHWORTE["/einstellungen/bereiche"] = ("bereich bereiche ausschalten einschalten abschalten ausblenden module modul essen einkaufen beloni podest "
-                                         "nachrichten rucksack countdowns kacheln belohnungen punkte stimme sprache spiele spiel schoner szenen")
+                                         "nachrichten rucksack countdowns kacheln belohnungen punkte spiele spiel schoner szenen")
 
 
 # ---------------------------------------------------------------------------
@@ -1298,8 +1298,7 @@ from bereich_musik import _RADIOTEXT, _dauer_text, _oeffentliche_adresse  # noqa
 from bereich_nachrichten import *  # noqa: E402,F401,F403
 from bereich_schule import *  # noqa: E402,F401,F403
 from bereich_spiele import *  # noqa: E402,F401,F403
-import bereich_sprache  # noqa: E402,F401  (26.11.2026: 🔊 Sprache & Töne)
-import bereich_stimmen_test  # noqa: E402,F401  (27.11.2026: 🎙 Stimmen-Testlabor unter System)
+import bereich_spieltoene  # noqa: E402,F401  (04.12.2026: 🎵 Spiel-Töne – die Sprache ist ausgebaut)
 import bereich_lernplan  # noqa: E402,F401  (29.11.2026: 📚 Lernplan vor Tests)
 import bereich_claude_arbeit  # noqa: E402,F401  (29.11.2026: 🤖 Was macht Claude gerade?)
 import bereich_serien  # noqa: E402,F401  (29.11.2026: 🔥 Serien + 🤝 Team-Ziel)

@@ -861,10 +861,6 @@
     var letzte = null, zeit = 0;
     document.addEventListener("pointerup", function (e) {
       var k = e.target.closest ? e.target.closest("[data-ziel]") : null;
-      // 26.11.2026: einmal antippen = die Kachel spricht (Urlaub mit Meeresrauschen …) – für alle, nur am Wandbildschirm
-      if (k && k.dataset.sprTitel && window.SPRACHE && !(letzte === k && Date.now() - zeit < 450)) {
-        SPRACHE.anlass("kachel", { titel: k.dataset.sprTitel, tage: k.dataset.sprTage, richtung: k.dataset.sprRichtung, emoji: k.dataset.sprEmoji });
-      }
       if (!k || !k.dataset.ziel || !IST_ELTERN) { letzte = null; return; }
       var jetzt = Date.now();
       if (letzte === k && jetzt - zeit < 450) {     // zweiter Tipp auf dieselbe Kachel kurz nacheinander
@@ -1308,12 +1304,11 @@
       bestBox.innerHTML = html; bestBox.style.display = "block";
       clearTimeout(bestUhr); bestUhr = setTimeout(function () { bestBox.style.display = "none"; }, dauer || 6000);
     }
-    function punkteMelden(titel, punkte, dauer, endKlang, still) {   // still: kein Spruch (⏻)
+    function punkteMelden(titel, punkte, dauer, endKlang) {   // 04.12.2026: 5. Wert (still) entfällt mit der Sprache
       var sagen = function (rekord) {
         // 29.11.2026 (Spiel-Töne): neuer Rekord = festliches Motiv, sonst der übergebene Abschluss-Klang (z. B. „ende“)
         if (window.SPIELTON && (rekord || endKlang)) { SPIELTON.spiele(rekord ? "rekord" : endKlang); }
-        // 01.12.2026 (Papa: „wenn ich aus dem Bildschirmschoner gehe, kommt immer die Animation von Butler“ → j): beim ⏻ kein Spruch
-        if (window.SPRACHE && !still) { SPRACHE.anlass("spiel", { punkte: punkte || 0, rekord: !!rekord, person_id: spielPerson ? spielPerson.id : null }); } };   // 26.11.: Lob/Sprüche
+      };   // 04.12.2026: Lob-Sprüche entfallen (Sprache ausgebaut)
       if (!spielPerson || !punkte) { bestenlisteZeigen(titel, punkte || 0, null, dauer); sagen(false); return; }
       fetch("/spiele/punkte", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
         body: JSON.stringify({ spiel: spielPaket, person_id: spielPerson.id, punkte: punkte, extra: spielGekauft }) })
@@ -1342,7 +1337,7 @@
       if (window.PAD) { PAD.stopp(); }
       if (window.SPIELTON) { SPIELTON.schluss(); }   // 29.11.2026: Dauerklänge aus, nur noch Abschluss-/Rekord-Klang
       spielUhr.style.display = "none"; box.classList.remove("spielt"); window.dispatchEvent(new Event("resize"));
-      punkteMelden(zeitUm ? "⏰ Zeit um!" : "🏁 Spiel beendet", st.punkte, undefined, "ende", !!schonerAus);
+      punkteMelden(zeitUm ? "⏰ Zeit um!" : "🏁 Spiel beendet", st.punkte, undefined, "ende");
       nachSpielLeicht(schonerAus);
       setTimeout(spielKnopfPruefen, 300);
     }

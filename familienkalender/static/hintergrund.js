@@ -1676,7 +1676,7 @@
   const LEBEN_SPIELE = ["retro_snake", "retro_asteroiden", "retro_abwehr", "retro_mauer", "spiel_hoehle", "spiel_frucht", "spiel_helix", "spiel_flipper", "spiel_lander", "spiel_leuchtbikes", "spiel_keksigel"];
   // 29.11.2026 (Wunsch „bei allen Spielen passende Töne, wenn das Spiel übernommen wird – richtig schöne“): Klänge kommen aus
   // static/spiel_toene.js (window.SPIELTON). ton() klingt NUR, wenn jemand genau dieses Spiel selbst spielt (selbst(id));
-  // SPIELTON prüft dazu Schalter „🎵 Spiel-Töne“, Modul „Stimme“ und Ruhezeit. Im Worker und im Auto-Spiel bleibt es still.
+  // SPIELTON prüft dazu Schalter „🎵 Spiel-Töne“ und Ruhezeit. Im Worker und im Auto-Spiel bleibt es still.
   // Punkte, Leben und Spielende klingen zentral (3. Argument = Klangname, false = still); dazu wenige gezielte Stellen je Spiel.
   function ton(id, name, opt) { if (IM_WORKER || !selbst(id) || !self.SPIELTON) return false; try { return SPIELTON.spiele(name, opt); } catch (e) { return false; } }
   function dauerTon(id, name, wert) {   // Dauerklang (schub, summen, puls): läuft, solange selbst gespielt wird; wert 0 = still
@@ -3079,7 +3079,7 @@
 
   // 27.11.2026 (Papa: „Farb-Echo braucht vier Töne“): jedes Feld hat seinen Ton, Fehler = tiefes Brummen. Nur wenn wirklich jemand spielt – im Schoner-Demo bleibt es still.
   // 29.11.2026 (Spiel-Töne): eigene Tonfolge G-C-E-A (C-Dur-Pentatonik, kein Nachbau eines bekannten Merkspiels) und warmer
-  // Glocken-Klang aus spiel_toene.js – damit gelten Schalter „🎵 Spiel-Töne“, Modul „Stimme“ und Ruhezeit auch hier.
+  // Glocken-Klang aus spiel_toene.js – damit gelten Schalter „🎵 Spiel-Töne“ und Ruhezeit auch hier.
   const ECHO_TOENE = [392.0, 261.63, 329.63, 440.0];   // grün, rot, gelb, blau
   function echoTon(freq, dauer, art) {
     if (IM_WORKER || !self.SPIELTON) return;

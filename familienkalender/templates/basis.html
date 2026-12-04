@@ -2204,9 +2204,10 @@ html.von-unten main { transform: translateY(110vh); }  /* Schritt 149: Kalender 
    kommt der Kalender von selbst wieder. HA läuft über den HA-Umweg (localhost:8124, nur am NUC). Der Rahmen-Name
    „kalender:<Pfad>“ sagt dem Umweg, welche HA-Seiten erlaubt sind. Einstellungen: Wochenansicht (nur Eltern). #}
 {# 24.11.2026 (Wunsch): Knopf „Monitor aus“ – unten rechts links neben den Kreisen (🩺 🏠 🌙), auch im Bildschirmschoner
-   sichtbar. Der Monitor bleibt aus, bis jemand auf den Bildschirm tippt (/monitor-wach). #}
+   sichtbar. Der Monitor bleibt aus, bis jemand auf den Bildschirm tippt (/monitor-wach).
+   04.12.2026: 🤫 Ruhe – auch der Bewegungsmelder weckt ihn dann nicht mehr (höchstens 3 Stunden, bereich_wandbildschirm). #}
 {% set kreise_n = kiosk_kreise() | length %}
-<button type="button" id="monitorAusKnopf" title="Monitor ausschalten (Antippen weckt ihn)" aria-label="Monitor ausschalten"
+<button type="button" id="monitorAusKnopf" title="Monitor aus mit Ruhe: Bewegung weckt ihn nicht – Antippen weckt ihn (Ruhe höchstens 3 Stunden)" aria-label="Monitor ausschalten"
         style="--nr: {{ kreise_n + 1 }};"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>
         <path d="M12 7v3.2"/><path d="M9.6 8.4a3 3 0 1 0 4.8 0"/></svg></button>
@@ -2257,8 +2258,6 @@ html.von-unten main { transform: translateY(110vh); }  /* Schritt 149: Kalender 
 <script src="{{ basis_js('67_seite_ganz_schliessen') }}"></script>
 {% endif %}
 {% endif %}
-{# 26.11.2026: 🔊 Sprache & Töne – Ansagen mit Animation (bereich_sprache.py, static/sprache.js) #}
-<script src="/static/sprache.js?v=12"></script>
 {# 29.11.2026: 👀 Bewegungsmelder (Wandbildschirm → Bewegungsmelder): Bewegung weckt den Monitor, Ruhe schaltet ihn aus #}
 {% set _bw = bewegung_einst() %}{% if _bw.an and _bw.sensor %}
 <script>(function () {
@@ -2271,7 +2270,8 @@ html.von-unten main { transform: translateY(110vh); }  /* Schritt 149: Kalender 
       if (!d || d.fehler || d.aus) { return; }
       if (d.bewegung) {
         letzteAktion = Date.now();
-        if (aus || Date.now() - geweckt > 60000) { geweckt = Date.now(); aus = false; fetch("/monitor-wach", { method: "POST" }).catch(function () {}); }
+        if (aus || Date.now() - geweckt > 60000) { geweckt = Date.now(); aus = false;
+          fetch("/monitor-wach", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"grund":"bewegung"}' }).catch(function () {}); }   // 04.12.: Ruhe per Knopf respektieren
         return;
       }
       var ruhe = Math.min(Date.now() - letzteAktion, d.seit * 1000);
@@ -2279,7 +2279,5 @@ html.von-unten main { transform: translateY(110vh); }  /* Schritt 149: Kalender 
     }).catch(function () {});
   }, 4000);
 })();</script>{% endif %}
-<script>window.SPRACHE_NAMEN = {{ sprache_namen|tojson }};
-{% if sprache_hallo() %}setTimeout(function () { window.SPRACHE && SPRACHE.anlass("anmeldung"); }, 700);{% endif %}</script>
 </body>
 </html>

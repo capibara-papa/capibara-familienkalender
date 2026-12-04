@@ -8,7 +8,7 @@ ABLEITUNG: neu_funktionen.BEREICHE, _BEREICH_PFADE, MODUL_PFADE, MODUL_EIGENE un
          gepflegt (Test: tests/test_module.py, alte Werte als Kopie == neue).
 FELDER:  schalter     "bereich" = gespeichert als einstellungen.bereich_aus_<schluessel> = '1'
                       "modul"   = nur Tabelle `module` (aktiv 0/1), kein eigener Bereichs-Schalter
-                      "einstellung" = ein schon vorhandener Haupt-Schalter (Feld einst, z. B. sprache_an): '0' = aus,
+                      "einstellung" = ein schon vorhandener Haupt-Schalter (Feld einst; 04.12.2026: Stimme ausgebaut, derzeit keins): '0' = aus,
                                   '1' oder keine Zeile = an. So gibt es keine zweite Wahrheit (G1c).
          einst        nur bei schalter "einstellung": Schlüssel in der Tabelle einstellungen
          seiten       Bereich aus: Seiten gesperrt (auch per direktem Link) und aus Leisten/Menüs ausgeblendet
@@ -63,13 +63,6 @@ MODULE = [
     {"schluessel": "musik", "symbol": "🎵", "titel": "Musik",
      "text": "MP3s, Hörspiele und Radio.",
      "schalter": "modul", "seiten": [], "alt_modul": "musik", "alt_seiten": ["/musik", "/podcasts"], "einstellungen": []},
-    # G1c (29.11.2026): Stimme = GENAU der vorhandene Haupt-Schalter „Sprache am Wandbildschirm“ (sprache_an, /sprache-toene)
-    {"schluessel": "stimme", "symbol": "🗣", "titel": "Stimme",
-     "text": "Der Wandbildschirm spricht: Begrüßung, Erinnerungen, Test-Alarm, Countdown-Kacheln, Lob nach Spielen, "
-             "Petzen. Aus: Er bleibt ganz still – keine Ansagen und keine Sprech-Figur. Gleicher Schalter wie "
-             "„Sprache am Wandbildschirm an“ in „Sprache & Stimme“.",
-     "schalter": "einstellung", "einst": "sprache_an", "seiten": [], "alt_modul": None, "alt_seiten": [],
-     "einstellungen": ["/sprache-toene", "/system/stimmen"]},
     {"schluessel": "fotos", "symbol": "🖼", "titel": "Fotos & Bildschirmschoner",
      "text": "Fotos im Bildschirmschoner.",
      "schalter": "modul", "seiten": [], "alt_modul": "fotos", "alt_seiten": [], "einstellungen": []},
